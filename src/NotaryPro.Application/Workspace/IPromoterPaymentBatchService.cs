@@ -10,6 +10,13 @@ public interface IPromoterPaymentBatchService
         DateOnly periodEnd,
         CancellationToken cancellationToken = default);
 
+    Task<PromoterPaymentBatchSnapshot> CreateDraftAsync(
+        Guid promoterPartyId,
+        DateOnly periodStart,
+        DateOnly periodEnd,
+        IReadOnlySet<Guid>? selectedCandidateIds,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<PromoterPaymentBatchSnapshot>> ListAsync(
         CancellationToken cancellationToken = default);
 
@@ -26,6 +33,10 @@ public interface IPromoterPaymentBatchService
         CancellationToken cancellationToken = default);
 
     Task<PromoterPaymentBatchSnapshot> ApproveAsync(
+        Guid batchId,
+        CancellationToken cancellationToken = default);
+
+    Task<PromoterPaymentBatchSnapshot> CancelDraftAsync(
         Guid batchId,
         CancellationToken cancellationToken = default);
 }

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>NotaryPro.Web</AssemblyName>
+    <RootNamespace>NotaryPro.Web</RootNamespace>
+    <InvariantGlobalization>false</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NotaryPro.Domain\NotaryPro.Domain.csproj" />
+    <ProjectReference Include="..\NotaryPro.Application\NotaryPro.Application.csproj" />
+    <ProjectReference Include="..\NotaryPro.Infrastructure\NotaryPro.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

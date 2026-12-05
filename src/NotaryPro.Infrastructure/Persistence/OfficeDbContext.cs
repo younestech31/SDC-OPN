@@ -746,7 +746,7 @@ public sealed class OfficeDbContext(DbContextOptions<OfficeDbContext> options) :
                 .HasConversion<string>().HasMaxLength(16).IsRequired();
             entity.Property(chequeEvent => chequeEvent.OccurredAtUtcUnixMs).HasColumnName("occurred_at_utc_unix_ms").IsRequired();
             entity.Property(chequeEvent => chequeEvent.RecordedAtUtcUnixMs).HasColumnName("recorded_at_utc_unix_ms").IsRequired();
-            entity.Property(chequeEvent => chequeEvent.ChequeNumber).HasColumnName("cheque_number").HasMaxLength(40);
+            entity.Property(chequeEvent => chequeEvent.ChequeNumber).HasColumnName("cheque_number").HasMaxLength(40).UseCollation("NOCASE");
             entity.Property(chequeEvent => chequeEvent.ChequeDate).HasColumnName("cheque_date")
                 .HasConversion(
                     date => date.HasValue ? date.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) : null,
@@ -765,6 +765,9 @@ public sealed class OfficeDbContext(DbContextOptions<OfficeDbContext> options) :
                 .OnDelete(DeleteBehavior.Restrict);
             entity.HasIndex(chequeEvent => new { chequeEvent.ChequeId, chequeEvent.Sequence })
                 .IsUnique().HasDatabaseName("UX_deposit_settlement_cheque_events_sequence");
+            entity.HasIndex(chequeEvent => new { chequeEvent.TreasuryAccountId, chequeEvent.ChequeNumber })
+                .IsUnique().HasFilter("cheque_number IS NOT NULL")
+                .HasDatabaseName("UX_deposit_settlement_cheque_events_account_number");
             entity.HasIndex(chequeEvent => chequeEvent.TreasuryLedgerEntryId)
                 .IsUnique().HasFilter("treasury_ledger_entry_id IS NOT NULL")
                 .HasDatabaseName("UX_deposit_settlement_cheque_events_ledger_entry");

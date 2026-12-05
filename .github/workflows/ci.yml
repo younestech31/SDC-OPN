@@ -1,0 +1,106 @@
+name: ComptaOPN CI (.NET 10 Single Server + React SPA)
+
+on:
+  push:
+    branches: [main, "arena/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  linux-dotnet-web-and-sqlcipher:
+    name: Linux .NET 10 Web Server & SQLCipher v4 Tests (Schema v17)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Provision .NET 10 SDK in user-space (Google AI Studio mode)
+        run: |
+          DOTNET_INSTALL_DIR="$PWD/.dotnet" bash scripts/ensure-dotnet.sh
+
+      - name: Build NotaryPro.Web & NotaryPro.Domain.Tests
+        run: |
+          set +e
+          DOTNET_INSTALL_DIR="$PWD/.dotnet" node scripts/run-dotnet.mjs build:dotnet > dotnet-build.log 2>&1
+          CODE=$?
+          cat dotnet-build.log
+          if [ "$CODE" -ne 0 ]; then
+            python3 -c 'log=open("dotnet-build.log",errors="replace").read()[-3800:].replace("%","%25").replace("\r","%0D").replace("\n","%0A"); print(f"::error title=LinuxBuildLog::{log}")'
+            exit "$CODE"
+          fi
+
+      - name: Run xunit.v3 Domain, SQLCipher, Cross-Workflow Invariant & Web Vault Tests
+        run: |
+          set +e
+          DOTNET_INSTALL_DIR="$PWD/.dotnet" node scripts/run-dotnet.mjs test > dotnet-test.log 2>&1
+          CODE=$?
+          cat dotnet-test.log
+          if [ "$CODE" -ne 0 ]; then
+            python3 -c 'log=open("dotnet-test.log",errors="replace").read()[-3800:].replace("%","%25").replace("\r","%0D").replace("\n","%0A"); print(f"::error title=LinuxTestLog::{log}")'
+            exit "$CODE"
+          fi
+
+  windows-full-solution:
+    name: Windows Full Solution Build (WPF Desktop + Web + Tests)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build full ComptaOPN.sln & run xunit.v3 tests on Windows
+        shell: pwsh
+        run: |
+          node scripts/run-dotnet.mjs build:dotnet *> win-build.log
+          $code = $LASTEXITCODE
+          Get-Content win-build.log
+          if ($code -ne 0) {
+            $raw = (Get-Content win-build.log -Raw)
+            if ($raw.Length -gt 3800) { $raw = $raw.Substring($raw.Length - 3800) }
+            $escaped = $raw.Replace("%","%25").Replace("`r","%0D").Replace("`n","%0A")
+            Write-Output "::error title=WinBuildLog::$escaped"
+            exit $code
+          }
+          node scripts/run-dotnet.mjs test *> win-test.log
+          $tcode = $LASTEXITCODE
+          Get-Content win-test.log
+          if ($tcode -ne 0) {
+            $raw = (Get-Content win-test.log -Raw)
+            if ($raw.Length -gt 3800) { $raw = $raw.Substring($raw.Length - 3800) }
+            $escaped = $raw.Replace("%","%25").Replace("`r","%0D").Replace("`n","%0A")
+            Write-Output "::error title=WinTestLog::$escaped"
+            exit $tcode
+          }
+
+  frontend-spa:
+    name: React 19 SPA Typecheck, Offline Fonts & Vitest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install frontend dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Audit npm dependencies
+        run: npm audit --audit-level=moderate
+
+      - name: TypeScript strict check (tsc --noEmit)
+        run: npm run lint
+
+      - name: Run Vitest frontend & bootstrapper tests
+        run: npm run test:ui
+
+      - name: Build production SPA bundle (dist/)
+        run: npm run build:ui

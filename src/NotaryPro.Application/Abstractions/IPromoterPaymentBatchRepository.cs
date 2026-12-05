@@ -24,4 +24,8 @@ public interface IPromoterPaymentBatchRepository
     Task<PromoterPaymentBatchSnapshot> ApproveAsync(
         Guid batchId,
         CancellationToken cancellationToken = default);
+
+    Task<PromoterPaymentBatchSnapshot> CancelDraftAsync(
+        Guid batchId,
+        CancellationToken cancellationToken = default);
 }

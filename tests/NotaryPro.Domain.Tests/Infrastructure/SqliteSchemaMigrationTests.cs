@@ -21,7 +21,10 @@ public sealed class SqliteSchemaMigrationTests
             await database.InitializeAsync(CancellationToken);
 
             using var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(path, Key);
-            Assert.Equal(16, ReadUserVersion(connection));
+            Assert.Equal(17, ReadUserVersion(connection));
+            Assert.Equal(1L, ExecuteScalarLong(
+                connection,
+                "SELECT COUNT(*) FROM schema_migrations WHERE version = 17 AND migration_id = '20261205_0016_cross_workflow_accounting_invariants';"));
             Assert.Equal(1L, ExecuteScalarLong(
                 connection,
                 "SELECT COUNT(*) FROM schema_migrations WHERE version = 2 AND migration_id = '20261202_0001_schema_migration_history';"));
@@ -79,6 +82,51 @@ public sealed class SqliteSchemaMigrationTests
                 WHERE type = 'trigger'
                     AND name = 'TR_office_deposits_reject_preallocated_source_update';
                 """));
+            Assert.Equal(1L, ExecuteScalarLong(connection, """
+                SELECT COUNT(*) FROM sqlite_master
+                WHERE type = 'index'
+                    AND name = 'UX_deposit_settlement_cheque_events_account_number';
+                """));
+            Assert.Equal(1L, ExecuteScalarLong(connection, """
+                SELECT COUNT(*) FROM sqlite_master
+                WHERE type = 'trigger'
+                    AND name = 'TR_sdc_allocation_holds_block_deposit_source_insert';
+                """));
+            Assert.Equal(1L, ExecuteScalarLong(connection, """
+                SELECT COUNT(*) FROM sqlite_master
+                WHERE type = 'trigger'
+                    AND name = 'TR_office_deposits_reject_held_source_insert';
+                """));
+            Assert.Equal(1L, ExecuteScalarLong(connection, """
+                SELECT COUNT(*) FROM sqlite_master
+                WHERE type = 'trigger'
+                    AND name = 'TR_deposit_settlement_cheque_events_disbursement_exclusive_insert';
+                """));
+            Assert.Equal(1L, ExecuteScalarLong(connection, """
+                SELECT COUNT(*) FROM sqlite_master
+                WHERE type = 'trigger'
+                    AND name = 'TR_promoter_payment_cheque_events_disbursement_exclusive_insert';
+                """));
+            Assert.Equal(1L, ExecuteScalarLong(connection, """
+                SELECT COUNT(*) FROM sqlite_master
+                WHERE type = 'trigger'
+                    AND name = 'TR_sdc_client_ledger_entries_disbursement_exclusive_insert';
+                """));
+            Assert.Equal(1L, ExecuteScalarLong(connection, """
+                SELECT COUNT(*) FROM sqlite_master
+                WHERE type = 'trigger'
+                    AND name = 'TR_promoter_payment_cheques_cross_number_unique_insert';
+                """));
+            Assert.Equal(1L, ExecuteScalarLong(connection, """
+                SELECT COUNT(*) FROM sqlite_master
+                WHERE type = 'trigger'
+                    AND name = 'TR_deposit_settlement_cheque_events_cross_number_unique_insert';
+                """));
+            Assert.Equal(1L, ExecuteScalarLong(connection, """
+                SELECT COUNT(*) FROM sqlite_master
+                WHERE type = 'trigger'
+                    AND name = 'TR_promoter_payment_batches_cancelled_immutable';
+                """));
         }
         finally
         {
@@ -108,7 +156,7 @@ public sealed class SqliteSchemaMigrationTests
             }
 
             using var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(path, Key);
-            Assert.Equal(16, ReadUserVersion(connection));
+            Assert.Equal(17, ReadUserVersion(connection));
             Assert.Equal(1L, ExecuteScalarLong(connection, "SELECT COUNT(*) FROM office_files;"));
             Assert.Equal(1L, ExecuteScalarLong(connection, "SELECT COUNT(*) FROM schema_migrations WHERE version = 2;"));
         }
@@ -192,7 +240,7 @@ public sealed class SqliteSchemaMigrationTests
             }
 
             using var verification = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(restoredPath, Key);
-            Assert.Equal(16, ReadUserVersion(verification));
+            Assert.Equal(17, ReadUserVersion(verification));
         }
         finally
         {

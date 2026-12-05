@@ -625,6 +625,26 @@ public sealed class SqlitePromoterPaymentBatchRepository(
             return await LoadSnapshotAsync(context, batch.Id, token);
         }, cancellationToken);
 
+    public Task<PromoterPaymentBatchSnapshot> CancelDraftAsync(
+        Guid batchId,
+        CancellationToken cancellationToken = default) =>
+        _database.WithContextAsync(async (context, token) =>
+        {
+            await using var transaction = await context.Database.BeginTransactionAsync(token);
+            var batch = await context.PromoterPaymentBatches
+                .SingleOrDefaultAsync(item => item.Id == batchId, token)
+                ?? throw new KeyNotFoundException("The promoter batch does not exist.");
+
+            if (batch.Status != PromoterPaymentBatchStatus.Draft)
+                throw new InvalidOperationException("Only a draft promoter batch can be cancelled.");
+
+            batch.Status = PromoterPaymentBatchStatus.Cancelled;
+            batch.ApprovedAtUtcUnixMs = null;
+            await context.SaveChangesAsync(token);
+            await transaction.CommitAsync(token);
+            return await LoadSnapshotAsync(context, batch.Id, token);
+        }, cancellationToken);
+
     private static string? NormalizeReason(string? reason)
     {
         var value = reason?.Trim();

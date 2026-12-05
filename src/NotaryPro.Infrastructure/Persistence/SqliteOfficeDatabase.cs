@@ -10,7 +10,7 @@ namespace NotaryPro.Infrastructure.Persistence;
 /// </summary>
 public sealed class SqliteOfficeDatabase : IDisposable
 {
-    internal const int CurrentSchemaVersion = 16;
+    public const int CurrentSchemaVersion = 17;
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _passphrase;
@@ -1733,6 +1733,200 @@ internal static class SqliteSchemaMigrator
                     )
                 BEGIN
                     SELECT RAISE(ABORT, 'A receipt already allocated to a client cannot be linked as an office deposit source.');
+                END;
+                """
+            ]),
+        new(
+            17,
+            "20261205_0016_cross_workflow_accounting_invariants",
+            [
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS UX_deposit_settlement_cheque_events_account_number
+                    ON deposit_settlement_cheque_events(treasury_account_id, cheque_number COLLATE NOCASE)
+                    WHERE cheque_number IS NOT NULL;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_sdc_allocation_holds_block_deposit_source_insert
+                BEFORE INSERT ON sdc_allocation_holds
+                WHEN EXISTS (
+                    SELECT 1 FROM office_deposits
+                    WHERE source_ledger_entry_id = NEW.source_ledger_entry_id
+                )
+                BEGIN
+                    SELECT RAISE(ABORT, 'A posted SDC receipt linked as a deposit source cannot be held for allocation.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_sdc_allocation_holds_block_deposit_source_update
+                BEFORE UPDATE OF source_ledger_entry_id ON sdc_allocation_holds
+                WHEN EXISTS (
+                    SELECT 1 FROM office_deposits
+                    WHERE source_ledger_entry_id = NEW.source_ledger_entry_id
+                )
+                BEGIN
+                    SELECT RAISE(ABORT, 'A posted SDC receipt linked as a deposit source cannot be held for allocation.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_office_deposits_reject_held_source_insert
+                BEFORE INSERT ON office_deposits
+                WHEN NEW.source_ledger_entry_id IS NOT NULL
+                    AND EXISTS (
+                        SELECT 1
+                        FROM sdc_allocation_holds AS hold
+                        WHERE hold.source_ledger_entry_id = NEW.source_ledger_entry_id
+                            AND hold.amount_centimes > COALESCE((
+                                SELECT SUM(rel.amount_centimes)
+                                FROM sdc_allocation_hold_releases AS rel
+                                WHERE rel.hold_id = hold.id
+                            ), 0)
+                    )
+                BEGIN
+                    SELECT RAISE(ABORT, 'An SDC receipt with an active allocation hold cannot be linked as a deposit source.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_office_deposits_reject_held_source_update
+                BEFORE UPDATE OF source_ledger_entry_id ON office_deposits
+                WHEN NEW.source_ledger_entry_id IS NOT NULL
+                    AND NEW.source_ledger_entry_id IS NOT OLD.source_ledger_entry_id
+                    AND EXISTS (
+                        SELECT 1
+                        FROM sdc_allocation_holds AS hold
+                        WHERE hold.source_ledger_entry_id = NEW.source_ledger_entry_id
+                            AND hold.amount_centimes > COALESCE((
+                                SELECT SUM(rel.amount_centimes)
+                                FROM sdc_allocation_hold_releases AS rel
+                                WHERE rel.hold_id = hold.id
+                            ), 0)
+                    )
+                BEGIN
+                    SELECT RAISE(ABORT, 'An SDC receipt with an active allocation hold cannot be linked as a deposit source.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_deposit_settlement_cheque_events_disbursement_exclusive_insert
+                BEFORE INSERT ON deposit_settlement_cheque_events
+                WHEN NEW.treasury_ledger_entry_id IS NOT NULL
+                    AND (
+                        EXISTS (
+                            SELECT 1 FROM promoter_payment_cheque_events
+                            WHERE treasury_ledger_entry_id = NEW.treasury_ledger_entry_id
+                        )
+                        OR EXISTS (
+                            SELECT 1 FROM sdc_client_ledger_entries
+                            WHERE source_ledger_entry_id = NEW.treasury_ledger_entry_id
+                                AND entry_type = 'Payment'
+                        )
+                    )
+                BEGIN
+                    SELECT RAISE(ABORT, 'This posted disbursement is already linked to a promoter cheque or client payment.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_promoter_payment_cheque_events_disbursement_exclusive_insert
+                BEFORE INSERT ON promoter_payment_cheque_events
+                WHEN NEW.treasury_ledger_entry_id IS NOT NULL
+                    AND (
+                        EXISTS (
+                            SELECT 1 FROM deposit_settlement_cheque_events
+                            WHERE treasury_ledger_entry_id = NEW.treasury_ledger_entry_id
+                        )
+                        OR EXISTS (
+                            SELECT 1 FROM sdc_client_ledger_entries
+                            WHERE source_ledger_entry_id = NEW.treasury_ledger_entry_id
+                                AND entry_type = 'Payment'
+                        )
+                    )
+                BEGIN
+                    SELECT RAISE(ABORT, 'This posted SDC disbursement is already linked to a settlement cheque or client payment.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_sdc_client_ledger_entries_disbursement_exclusive_insert
+                BEFORE INSERT ON sdc_client_ledger_entries
+                WHEN NEW.entry_type = 'Payment'
+                    AND (
+                        EXISTS (
+                            SELECT 1 FROM deposit_settlement_cheque_events
+                            WHERE treasury_ledger_entry_id = NEW.source_ledger_entry_id
+                        )
+                        OR EXISTS (
+                            SELECT 1 FROM promoter_payment_cheque_events
+                            WHERE treasury_ledger_entry_id = NEW.source_ledger_entry_id
+                        )
+                    )
+                BEGIN
+                    SELECT RAISE(ABORT, 'This posted SDC disbursement is already linked to a cleared cheque and cannot be reused for a client payment.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_sdc_client_ledger_entries_disbursement_exclusive_update
+                BEFORE UPDATE OF source_ledger_entry_id, entry_type ON sdc_client_ledger_entries
+                WHEN NEW.entry_type = 'Payment'
+                    AND (
+                        EXISTS (
+                            SELECT 1 FROM deposit_settlement_cheque_events
+                            WHERE treasury_ledger_entry_id = NEW.source_ledger_entry_id
+                        )
+                        OR EXISTS (
+                            SELECT 1 FROM promoter_payment_cheque_events
+                            WHERE treasury_ledger_entry_id = NEW.source_ledger_entry_id
+                        )
+                    )
+                BEGIN
+                    SELECT RAISE(ABORT, 'This posted SDC disbursement is already linked to a cleared cheque and cannot be reused for a client payment.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_promoter_payment_cheques_cross_number_unique_insert
+                BEFORE INSERT ON promoter_payment_cheques
+                WHEN EXISTS (
+                    SELECT 1
+                    FROM deposit_settlement_cheque_events AS ev
+                    WHERE ev.treasury_account_id = NEW.treasury_account_id
+                        AND ev.cheque_number IS NOT NULL
+                        AND lower(trim(ev.cheque_number)) = lower(trim(NEW.cheque_number))
+                )
+                BEGIN
+                    SELECT RAISE(ABORT, 'This cheque number is already registered on a deposit settlement cheque for the same treasury account.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_deposit_settlement_cheque_events_cross_number_unique_insert
+                BEFORE INSERT ON deposit_settlement_cheque_events
+                WHEN NEW.cheque_number IS NOT NULL
+                    AND EXISTS (
+                        SELECT 1
+                        FROM promoter_payment_cheques AS pc
+                        WHERE pc.treasury_account_id = NEW.treasury_account_id
+                            AND lower(trim(pc.cheque_number)) = lower(trim(NEW.cheque_number))
+                    )
+                BEGIN
+                    SELECT RAISE(ABORT, 'This cheque number is already registered on a promoter payment cheque for the same treasury account.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_promoter_payment_batches_cancel_draft_only
+                BEFORE UPDATE OF status ON promoter_payment_batches
+                WHEN NEW.status = 'Cancelled' AND (OLD.status <> 'Draft' OR NEW.approved_at_utc_unix_ms IS NOT NULL)
+                BEGIN
+                    SELECT RAISE(ABORT, 'Only a draft promoter batch can be cancelled.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_promoter_payment_batches_cancelled_immutable
+                BEFORE UPDATE ON promoter_payment_batches
+                WHEN OLD.status = 'Cancelled'
+                BEGIN
+                    SELECT RAISE(ABORT, 'A cancelled promoter batch is immutable.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_promoter_payment_batches_no_delete
+                BEFORE DELETE ON promoter_payment_batches
+                BEGIN
+                    SELECT RAISE(ABORT, 'Promoter payment batches cannot be deleted.');
                 END;
                 """
             ]),

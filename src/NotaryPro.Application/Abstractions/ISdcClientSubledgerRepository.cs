@@ -15,8 +15,10 @@ public interface ISdcClientSubledgerRepository
     Task AddClientLedgerEntryAsync(SdcClientLedgerEntry entry, CancellationToken cancellationToken = default);
     Task<SdcClientLedgerEntry?> GetClientLedgerEntryAsync(Guid entryId, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SdcClientLedgerEntry>> ListClientLedgerEntriesAsync(Guid partyId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<SdcClientLedgerEntry>> ListAllClientLedgerEntriesAsync(CancellationToken cancellationToken = default);
     Task AddAllocationHoldAsync(SdcAllocationHold hold, CancellationToken cancellationToken = default);
     Task AddAllocationHoldReleaseAsync(SdcAllocationHoldRelease release, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SdcAllocationHoldView>> ListAllocationHoldsAsync(CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<SdcAllocationHoldRelease>> ListAllHoldReleasesAsync(CancellationToken cancellationToken = default);
     Task<SdcClientDistributionTotals> GetDistributionTotalsAsync(CancellationToken cancellationToken = default);
 }

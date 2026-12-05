@@ -18,6 +18,13 @@ public interface IPromoterPaymentChequeRepository
         Guid batchId,
         CancellationToken cancellationToken = default);
 
+    Task<PromoterPaymentChequeLifecycleSnapshot?> GetLifecycleByIdAsync(
+        Guid chequeId,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<PromoterPaymentChequeLifecycleSnapshot>> ListAllLifecyclesAsync(
+        CancellationToken cancellationToken = default);
+
     Task AddEventAsync(
         PromoterPaymentChequeEvent chequeEvent,
         CancellationToken cancellationToken = default);

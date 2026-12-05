@@ -210,10 +210,16 @@ public sealed class SqliteDepositSettlementRepository(
 
             if (chequeEvent.EventType == DepositSettlementChequeEventType.Issued)
             {
+                var normalizedChequeNumber = chequeEvent.ChequeNumber?.Trim() ?? string.Empty;
+                var normalizedLower = normalizedChequeNumber.ToLowerInvariant();
                 var numberAlreadyUsed = await context.DepositSettlementChequeEvents.AsNoTracking()
                     .AnyAsync(item => item.TreasuryAccountId == cheque.TreasuryAccountId
-                        && item.ChequeNumber == chequeEvent.ChequeNumber, token);
-                if (numberAlreadyUsed)
+                        && item.ChequeNumber != null
+                        && item.ChequeNumber.ToLower() == normalizedLower, token);
+                var numberUsedInPromoterCheques = await context.PromoterPaymentCheques.AsNoTracking()
+                    .AnyAsync(item => item.TreasuryAccountId == cheque.TreasuryAccountId
+                        && item.ChequeNumber.ToLower() == normalizedLower, token);
+                if (numberAlreadyUsed || numberUsedInPromoterCheques)
                     throw new InvalidOperationException("This cheque number is already registered for the selected treasury account.");
             }
 
@@ -230,6 +236,16 @@ public sealed class SqliteDepositSettlementRepository(
                     || ledgerEntry.Direction != LedgerDirection.Disbursement
                     || ledgerEntry.AmountCentimes != cheque.AmountCentimes)
                     throw new InvalidOperationException("The clearing ledger entry must be a posted disbursement for the exact cheque amount in the same treasury account.");
+
+                var linkedInSettlement = await context.DepositSettlementChequeEvents.AsNoTracking()
+                    .AnyAsync(item => item.TreasuryLedgerEntryId == ledgerEntryId, token);
+                var linkedInPromoter = await context.PromoterPaymentChequeEvents.AsNoTracking()
+                    .AnyAsync(item => item.TreasuryLedgerEntryId == ledgerEntryId, token);
+                var linkedInClientPayment = await context.SdcClientLedgerEntries.AsNoTracking()
+                    .AnyAsync(item => item.SourceLedgerEntryId == ledgerEntryId
+                        && item.EntryType == SdcClientLedgerEntryType.Payment, token);
+                if (linkedInSettlement || linkedInPromoter || linkedInClientPayment)
+                    throw new InvalidOperationException("This posted disbursement is already linked to another cleared cheque or client payment.");
             }
 
             context.DepositSettlementChequeEvents.Add(ToRecord(chequeEvent, cheque.TreasuryAccountId));

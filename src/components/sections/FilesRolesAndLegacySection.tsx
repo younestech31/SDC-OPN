@@ -354,8 +354,9 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
               value={movFileId}
               onChange={(e) => setMovFileId(e.target.value)}
               className="h-8 px-2 border border-[#CBD5E1] rounded-lg text-xs bg-white"
+              required
             >
-              <option value="">بدون ملف (اختياري)</option>
+              <option value="">اختر ملف التوثيق...</option>
               {snapshot.officeFiles.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.reference}
@@ -474,8 +475,9 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
               value={legFileId}
               onChange={(e) => setLegFileId(e.target.value)}
               className="h-8 px-2 border border-[#CBD5E1] rounded-lg text-xs bg-white"
+              required
             >
-              <option value="">بدون ملف</option>
+              <option value="">اختر ملف التوثيق...</option>
               {snapshot.officeFiles.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.reference}

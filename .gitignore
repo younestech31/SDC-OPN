@@ -1,0 +1,44 @@
+# .NET build & test outputs
+[Bb]in/
+[Oo]bj/
+[Tt]est[Rr]esults/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# User-space .NET SDK & NuGet caches (Google AI Studio / container environments)
+.dotnet/
+.nuget/
+artifacts/
+
+# Node / Vite / Frontend
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Encrypted SQLite / SQLCipher runtime databases & backups
+data/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.enc-bak
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# OS / Scratch
+.DS_Store
+Thumbs.db
+Unselected files/
