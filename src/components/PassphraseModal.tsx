@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Lock, RotateCcw, ShieldCheck, Upload } from 'lucide-react';
 import { comptaApi, setSessionToken } from '../api/client.js';
 import type { WorkspaceSnapshotDto } from '../types/compta.js';
+import { isolateLtr, rtlPlaceholder } from '../utils/format.js';
 
 interface PassphraseModalProps {
   databaseExists: boolean;
@@ -90,7 +91,7 @@ export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists
 
         <p className="text-sm text-[#4B5563] leading-relaxed mb-4">
           {restoreMode
-            ? `أدخل عبارة مرور النسخة الاحتياطية المحددة (${selectedFile?.name}). لا تنشئ عبارة مرور جديدة. إذا كانت قاعدة موجودة على هذا الجهاز فسيحفظ النظام نسخة رجوع منها قبل الاستبدال.`
+            ? `أدخل عبارة مرور النسخة الاحتياطية المحددة (${isolateLtr(selectedFile?.name)}). لا تنشئ عبارة مرور جديدة. إذا كانت قاعدة موجودة على هذا الجهاز فسيحفظ النظام نسخة رجوع منها قبل الاستبدال.`
             : creating
               ? 'هذه أول مرة. أنشئ عبارة مرور قوية لا تقل عن 12 محرفاً، واحتفظ بها في مكان آمن. لا يمكن استعادة البيانات إذا فُقدت.'
               : 'أدخل عبارة المرور لفتح قاعدة البيانات المشفّرة الموجودة على هذا الجهاز.'}
@@ -111,8 +112,8 @@ export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists
               autoFocus
               value={passphrase}
               onChange={(e) => setPassphrase(e.target.value)}
-              placeholder="12 محرفاً على الأقل..."
-              className="w-full h-10 px-3 border border-[#CBD5E1] rounded-lg text-sm bg-white focus:outline-none focus:border-[#203A5C]"
+              placeholder={rtlPlaceholder('12 محرفاً على الأقل...')}
+              className="w-full h-10 px-3 border border-[#CBD5E1] rounded-lg text-sm bg-white focus:outline-none focus:border-[#203A5C] ltr-input"
               required
             />
           </div>
@@ -125,8 +126,8 @@ export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists
                 dir="ltr"
                 value={confirmPassphrase}
                 onChange={(e) => setConfirmPassphrase(e.target.value)}
-                placeholder="أعد إدخال عبارة المرور..."
-                className="w-full h-10 px-3 border border-[#CBD5E1] rounded-lg text-sm bg-white focus:outline-none focus:border-[#203A5C]"
+                placeholder={rtlPlaceholder('أعد إدخال عبارة المرور...')}
+                className="w-full h-10 px-3 border border-[#CBD5E1] rounded-lg text-sm bg-white focus:outline-none focus:border-[#203A5C] ltr-input"
                 required
               />
             </div>

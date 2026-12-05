@@ -1,7 +1,8 @@
 import React from 'react';
 import { Printer, X } from 'lucide-react';
 import type { PromoterReportSnapshotDto } from '../types/compta.js';
-import { LABELS, formatDateFr, formatDzd, formatTimestampFr } from '../utils/format.js';
+import { LABELS, formatInteger, isolateLtr } from '../utils/format.js';
+import { CodeValue, DateValue, DzdAmount, TimestampValue } from './BidiPrimitives.js';
 
 interface PromoterReportModalProps {
   report: PromoterReportSnapshotDto;
@@ -51,22 +52,24 @@ export const PromoterReportModal: React.FC<PromoterReportModalProps> = ({ report
               <span><strong>المرقي:</strong> {report.promoterName}</span>
               <span><strong>الحساب:</strong> {report.treasuryAccountName}</span>
               <span className="tabular-nums">
-                <strong>الفترة:</strong> {formatDateFr(report.periodStart)} — {formatDateFr(report.periodEnd)}
+                <strong>الفترة:</strong> <DateValue isoDate={report.periodStart} /> — <DateValue isoDate={report.periodEnd} />
               </span>
             </div>
             <div className="flex flex-wrap gap-x-6 gap-y-1">
-              <span className="mono-num"><strong>رقم الشيك:</strong> {report.chequeNumber}</span>
-              <span className="tabular-nums"><strong>تاريخ الشيك:</strong> {formatDateFr(report.chequeDate)}</span>
+              <span><strong>رقم الشيك:</strong> <CodeValue value={report.chequeNumber} className="font-bold" /></span>
+              <span className="tabular-nums"><strong>تاريخ الشيك:</strong> <DateValue isoDate={report.chequeDate} /></span>
               <span><strong>حالة الشيك:</strong> {LABELS.chequeLifecycle[report.chequeStatus]}</span>
               <span><strong>المستفيد:</strong> {report.promoterName}</span>
             </div>
             <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm font-bold pt-1 border-t border-slate-200">
-              <span className="tabular-nums">مبلغ الشيك: {formatDzd(report.totalAmountCentimes)} دج</span>
-              <span className="tabular-nums text-xs font-semibold text-slate-600 self-center">
-                تاريخ الاعتماد: {formatTimestampFr(report.approvedAtUtcUnixMs)}
+              <span className="tabular-nums">
+                مبلغ الشيك: <DzdAmount centimes={report.totalAmountCentimes} withCurrency />
               </span>
               <span className="tabular-nums text-xs font-semibold text-slate-600 self-center">
-                عدد الأسطر المضمّنة: {report.includedLineCount}
+                تاريخ الاعتماد: <TimestampValue unixMs={report.approvedAtUtcUnixMs} />
+              </span>
+              <span className="tabular-nums text-xs font-semibold text-slate-600 self-center">
+                عدد الأسطر المضمّنة: {formatInteger(report.includedLineCount)}
               </span>
             </div>
           </div>
@@ -93,14 +96,17 @@ export const PromoterReportModal: React.FC<PromoterReportModalProps> = ({ report
                     : line.fundingReference
                       ? 'قرض بنكي محصّل'
                       : 'مقبوض زبون';
-                  const fundingText = [line.fundingPartyName, line.fundingReference].filter(Boolean).join(' — ') || '—';
+                  const fundingText =
+                    [line.fundingPartyName, line.fundingReference ? isolateLtr(line.fundingReference) : null]
+                      .filter(Boolean)
+                      .join(' — ') || '—';
                   return (
                     <tr key={line.id} className="align-top border-b border-slate-300">
                       <td className="border border-slate-300 p-2">{line.clientName ?? 'وديعة'}</td>
                       <td className="border border-slate-300 p-2 mono-num">{line.officeFileReference}</td>
                       <td className="border border-slate-300 p-2">
-                        <div>{line.projectReference ?? '—'}</div>
-                        <div className="text-slate-600">{line.propertyUnitReference ?? '—'}</div>
+                        <div><CodeValue value={line.projectReference} /></div>
+                        <div className="text-slate-600"><CodeValue value={line.propertyUnitReference} /></div>
                       </td>
                       <td className="border border-slate-300 p-2">{sourceLabel}</td>
                       <td className="border border-slate-300 p-2">{fundingText}</td>
@@ -108,32 +114,54 @@ export const PromoterReportModal: React.FC<PromoterReportModalProps> = ({ report
                       <td className="border border-slate-300 p-2 tabular-nums whitespace-nowrap">
                         {isDepositNet ? (
                           <>
-                            <div>تاريخ الوديعة: {formatDateFr(line.sourceDate)}</div>
+                            <div>تاريخ الوديعة: <DateValue isoDate={line.sourceDate} /></div>
                             <div className="text-slate-500">التخصيص: غير منطبق</div>
                           </>
                         ) : (
                           <>
-                            <div>التحصيل: {formatDateFr(line.sourceDate)}</div>
-                            <div>التخصيص: {formatDateFr(line.allocationDate)}</div>
+                            <div>التحصيل: <DateValue isoDate={line.sourceDate} /></div>
+                            <div>التخصيص: <DateValue isoDate={line.allocationDate} /></div>
                           </>
                         )}
                       </td>
                       <td className="border border-slate-300 p-2 tabular-nums whitespace-nowrap">
                         {isDepositNet ? (
                           <>
-                            <div>أصل الوديعة: {formatDzd(line.sourceAmountCentimes)}</div>
-                            <div>الضريبة: {formatDzd(line.correctedAmountCentimes)}</div>
-                            <div className="font-bold text-[#203A5C]">
-                              صافي الوديعة المعتمد: {formatDzd(line.proposedAmountCentimes)}
+                            <div className="flex justify-between gap-3">
+                              <span>أصل الوديعة:</span>
+                              <DzdAmount centimes={line.sourceAmountCentimes} />
+                            </div>
+                            <div className="flex justify-between gap-3">
+                              <span>الضريبة:</span>
+                              <DzdAmount centimes={line.correctedAmountCentimes} />
+                            </div>
+                            <div className="flex justify-between gap-3 font-bold text-[#203A5C]">
+                              <span>صافي الوديعة المعتمد:</span>
+                              <DzdAmount centimes={line.proposedAmountCentimes} />
                             </div>
                           </>
                         ) : (
                           <>
-                            <div>المصدر: {formatDzd(line.sourceAmountCentimes)}</div>
-                            <div>التخصيص: {formatDzd(line.originalAllocatedAmountCentimes)}</div>
-                            <div>التصحيح: {formatDzd(line.correctedAtApprovalCentimes ?? line.correctedAmountCentimes)}</div>
-                            <div>المحجوز سابقاً: {formatDzd(line.reservedAtApprovalCentimes ?? line.reservedBeforeDraftCentimes)}</div>
-                            <div className="font-bold text-[#203A5C]">المعتمد: {formatDzd(line.proposedAmountCentimes)}</div>
+                            <div className="flex justify-between gap-3">
+                              <span>المصدر:</span>
+                              <DzdAmount centimes={line.sourceAmountCentimes} />
+                            </div>
+                            <div className="flex justify-between gap-3">
+                              <span>التخصيص:</span>
+                              <DzdAmount centimes={line.originalAllocatedAmountCentimes} />
+                            </div>
+                            <div className="flex justify-between gap-3">
+                              <span>التصحيح:</span>
+                              <DzdAmount centimes={line.correctedAtApprovalCentimes ?? line.correctedAmountCentimes} />
+                            </div>
+                            <div className="flex justify-between gap-3">
+                              <span>المحجوز سابقاً:</span>
+                              <DzdAmount centimes={line.reservedAtApprovalCentimes ?? line.reservedBeforeDraftCentimes} />
+                            </div>
+                            <div className="flex justify-between gap-3 font-bold text-[#203A5C]">
+                              <span>المعتمد:</span>
+                              <DzdAmount centimes={line.proposedAmountCentimes} />
+                            </div>
                           </>
                         )}
                       </td>
@@ -145,11 +173,12 @@ export const PromoterReportModal: React.FC<PromoterReportModalProps> = ({ report
           </div>
 
           <div className="mt-5 text-center text-base font-bold tabular-nums">
-            الإجمالي المعتمد: {formatDzd(report.totalAmountCentimes)} دج &nbsp;&nbsp;=&nbsp;&nbsp; مبلغ الشيك:{' '}
-            {formatDzd(report.totalAmountCentimes)} دج
+            الإجمالي المعتمد: <DzdAmount centimes={report.totalAmountCentimes} withCurrency />
+            {' '}&nbsp;&nbsp;=&nbsp;&nbsp;{' '}
+            مبلغ الشيك: <DzdAmount centimes={report.totalAmountCentimes} withCurrency />
           </div>
-          <div className="mt-2 text-center text-[11px] text-[#64748B] mono-num">
-            مرجع الدفعة: {report.batchId} &nbsp;|&nbsp; أُعدّ هذا التقرير من اللقطة الثابتة للدفعة المعتمدة.
+          <div className="mt-2 text-center text-[11px] text-[#64748B]">
+            مرجع الدفعة: <CodeValue value={report.batchId} /> &nbsp;|&nbsp; أُعدّ هذا التقرير من اللقطة الثابتة للدفعة المعتمدة.
           </div>
         </div>
       </div>

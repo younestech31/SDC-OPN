@@ -8,7 +8,8 @@ import type {
   PaymentMethod,
   WorkspaceSnapshotDto,
 } from '../../types/compta.js';
-import { LABELS, formatDateFr, formatDzd, todayIso } from '../../utils/format.js';
+import { LABELS, isolateLtr, todayIso } from '../../utils/format.js';
+import { AmountInput, CodeValue, DateValue, DzdAmount } from '../BidiPrimitives.js';
 
 interface Props {
   snapshot: WorkspaceSnapshotDto;
@@ -176,20 +177,22 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
           <h3 className="text-base font-bold text-[#1F2937]">ملفات التوثيق (إدارة، إغلاق، أرشفة)</h3>
           <input
             type="text"
+            dir="auto"
             value={fileSearch}
             onChange={(e) => setFileSearch(e.target.value)}
             placeholder="بحث بالمرجع أو العنوان..."
-            className="h-9 w-64 px-3 border border-[#CBD5E1] rounded-lg text-xs"
+            className="h-9 w-64 px-3 border border-[#CBD5E1] rounded-lg text-xs code-input"
           />
         </div>
 
         <form onSubmit={handleCreateFile} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
           <input
             type="text"
+            dir="auto"
             value={fileRef}
             onChange={(e) => setFileRef(e.target.value)}
             placeholder="مرجع الملف (مثال NOT-2026-003)"
-            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
+            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs code-input"
             required
           />
           <input
@@ -206,7 +209,7 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
               dir="ltr"
               value={fileOpenedOn}
               onChange={(e) => setFileOpenedOn(e.target.value)}
-              className="flex-1 h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+              className="flex-1 h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
               required
             />
             <button
@@ -238,9 +241,9 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
                     selectedFile?.id === f.id ? 'bg-blue-50/70' : ''
                   }`}
                 >
-                  <td className="p-2 mono-num font-bold">{f.reference}</td>
+                  <td className="p-2 font-bold"><CodeValue value={f.reference} /></td>
                   <td className="p-2">{f.title}</td>
-                  <td className="p-2 tabular-nums">{formatDateFr(f.openedOn)}</td>
+                  <td className="p-2 tabular-nums"><DateValue isoDate={f.openedOn} /></td>
                   <td className="p-2 font-semibold">{LABELS.fileStatus[f.status]}</td>
                 </tr>
               ))}
@@ -250,7 +253,9 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
 
         {selectedFile && (
           <div className="flex items-center gap-2 text-xs">
-            <span className="font-semibold text-[#475569]">الملف المحدد: {selectedFile.reference}</span>
+            <span className="font-semibold text-[#475569]">
+              الملف المحدد: <CodeValue value={selectedFile.reference} className="font-bold text-[#203A5C]" />
+            </span>
             <button
               type="button"
               disabled={busy || selectedFile.status !== 'Open'}
@@ -297,7 +302,7 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
             <option value="">ملف التوثيق...</option>
             {snapshot.officeFiles.map((f) => (
               <option key={f.id} value={f.id}>
-                {f.reference}
+                {isolateLtr(f.reference)}
               </option>
             ))}
           </select>
@@ -334,7 +339,7 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
               {snapshot.partyFileRoles.map((r) => (
                 <tr key={r.id} className="border-b border-slate-100">
                   <td className="p-2 font-medium">{r.partyName}</td>
-                  <td className="p-2 mono-num">{r.officeFileReference}</td>
+                  <td className="p-2"><CodeValue value={r.officeFileReference} /></td>
                   <td className="p-2">{LABELS.partyFileRole[r.role]}</td>
                 </tr>
               ))}
@@ -359,7 +364,7 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
               <option value="">اختر ملف التوثيق...</option>
               {snapshot.officeFiles.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.reference}
+                  {isolateLtr(f.reference)}
                 </option>
               ))}
             </select>
@@ -390,13 +395,11 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
               <option value="OfficeOwn">حساب المكتب (OPN)</option>
               <option value="ClientHeld">حساب الزبائن (SDC)</option>
             </select>
-            <input
-              type="text"
-              dir="ltr"
+            <AmountInput
               value={movAmount}
-              onChange={(e) => setMovAmount(e.target.value)}
+              onValueChange={setMovAmount}
               placeholder="المبلغ"
-              className="h-8 px-2 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+              className="h-8 px-2 border border-[#CBD5E1] rounded-lg text-xs"
               required
             />
             <input
@@ -404,15 +407,16 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
               dir="ltr"
               value={movDate}
               onChange={(e) => setMovDate(e.target.value)}
-              className="h-8 px-2 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+              className="h-8 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
               required
             />
             <input
               type="text"
+              dir="auto"
               value={movRef}
               onChange={(e) => setMovRef(e.target.value)}
               placeholder="المرجع"
-              className="col-span-2 h-8 px-2 border border-[#CBD5E1] rounded-lg text-xs"
+              className="col-span-2 h-8 px-2 border border-[#CBD5E1] rounded-lg text-xs code-input"
             />
             <button type="submit" disabled={busy} className="col-span-2 h-8 rounded-lg bg-[#203A5C] text-white text-xs font-semibold">
               تسجيل حركة تمهيدية
@@ -430,8 +434,8 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
                       selectedMovement?.id === m.id ? 'bg-blue-50/70' : ''
                     }`}
                   >
-                    <td className="p-2 tabular-nums">{formatDateFr(m.occurredOn)}</td>
-                    <td className="p-2 font-bold tabular-nums">{formatDzd(m.amountCentimes)}</td>
+                    <td className="p-2 tabular-nums"><DateValue isoDate={m.occurredOn} /></td>
+                    <td className="p-2 font-bold amount-cell"><DzdAmount centimes={m.amountCentimes} /></td>
                     <td className="p-2">{LABELS.settlementStatus[m.settlementStatus]}</td>
                   </tr>
                 ))}
@@ -480,7 +484,7 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
               <option value="">اختر ملف التوثيق...</option>
               {snapshot.officeFiles.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.reference}
+                  {isolateLtr(f.reference)}
                 </option>
               ))}
             </select>
@@ -515,7 +519,7 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
                   <tr key={p.id} className="border-b border-slate-100">
                     <td className="p-2 font-medium">{p.fullName}</td>
                     <td className="p-2">{LABELS.legacyRole[p.role]}</td>
-                    <td className="p-2 mono-num">{p.officeFileReference || '—'}</td>
+                    <td className="p-2"><CodeValue value={p.officeFileReference} /></td>
                   </tr>
                 ))}
               </tbody>

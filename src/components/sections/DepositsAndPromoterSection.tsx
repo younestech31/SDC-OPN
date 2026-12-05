@@ -9,7 +9,8 @@ import type {
   PromoterReportSnapshotDto,
   WorkspaceSnapshotDto,
 } from '../../types/compta.js';
-import { LABELS, formatDateFr, formatDzd, monthStartIso, todayIso } from '../../utils/format.js';
+import { LABELS, formatDateFr, formatDzdCurrency, formatInteger, isolateLtr, monthStartIso, todayIso } from '../../utils/format.js';
+import { AmountInput, CodeValue, DateValue, DzdAmount } from '../BidiPrimitives.js';
 import { PromoterReportModal } from '../PromoterReportModal.js';
 
 interface Props {
@@ -385,7 +386,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
               <option value="">ملف التوثيق...</option>
               {snapshot.officeFiles.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.reference} — {f.title}
+                  {isolateLtr(f.reference)} — {f.title}
                 </option>
               ))}
             </select>
@@ -445,19 +446,17 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                 <option value="">قيد قبض SDC المصدري (إجباري للودائع في SDC)...</option>
                 {unusedSdcReceiptsForDeposit.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.reference || r.evidenceReference} — {formatDzd(r.amountCentimes)} دج ({formatDateFr(r.occurredOn)})
+                    {isolateLtr(r.reference || r.evidenceReference)} — {formatDzdCurrency(r.amountCentimes)} ({formatDateFr(r.occurredOn)})
                   </option>
                 ))}
               </select>
             )}
 
-            <input
-              type="text"
-              dir="ltr"
+            <AmountInput
               value={depAmount}
-              onChange={(e) => setDepAmount(e.target.value)}
+              onValueChange={setDepAmount}
               placeholder="المبلغ الأصلي (دج)"
-              className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+              className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
               required
             />
             <input
@@ -465,15 +464,16 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
               dir="ltr"
               value={depDate}
               onChange={(e) => setDepDate(e.target.value)}
-              className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+              className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
               required
             />
             <input
               type="text"
+              dir="auto"
               value={depRef}
               onChange={(e) => setDepRef(e.target.value)}
               placeholder="مرجع الوديعة..."
-              className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
+              className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs code-input"
               required
             />
             <button
@@ -508,20 +508,22 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                       selectedDeposit?.id === d.id ? 'bg-blue-50/70' : ''
                     }`}
                   >
-                    <td className="p-2 mono-num font-bold">{d.reference}</td>
-                    <td className="p-2">{d.accountCode}</td>
-                    <td className="p-2 mono-num">{d.officeFileReference}</td>
+                    <td className="p-2 font-bold"><CodeValue value={d.reference} /></td>
+                    <td className="p-2"><CodeValue value={d.accountCode} /></td>
+                    <td className="p-2"><CodeValue value={d.officeFileReference} /></td>
                     <td className="p-2">{d.rightsHolderName}</td>
-                    <td className="p-2 font-bold tabular-nums">{formatDzd(d.originalAmountCentimes)}</td>
-                    <td className="p-2 tabular-nums">
-                      {d.taxVerification ? formatDzd(d.taxVerification.documentedDebtAmountCentimes) : '—'}
+                    <td className="p-2 font-bold amount-cell"><DzdAmount centimes={d.originalAmountCentimes} /></td>
+                    <td className="p-2 amount-cell">
+                      {d.taxVerification ? <DzdAmount centimes={d.taxVerification.documentedDebtAmountCentimes} /> : '—'}
                     </td>
-                    <td className="p-2 font-bold text-[#203A5C] tabular-nums">
-                      {d.settlement
-                        ? formatDzd(d.settlement.netAmountCentimes)
-                        : d.taxVerification
-                          ? formatDzd(d.originalAmountCentimes - d.taxVerification.documentedDebtAmountCentimes)
-                          : '—'}
+                    <td className="p-2 font-bold text-[#203A5C] amount-cell">
+                      {d.settlement ? (
+                        <DzdAmount centimes={d.settlement.netAmountCentimes} />
+                      ) : d.taxVerification ? (
+                        <DzdAmount centimes={d.originalAmountCentimes - d.taxVerification.documentedDebtAmountCentimes} />
+                      ) : (
+                        '—'
+                      )}
                     </td>
                     <td className="p-2 font-semibold">{LABELS.depositStatus[d.status]}</td>
                   </tr>
@@ -537,11 +539,11 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E2E8F0]">
               <div>
                 <h3 className="text-base font-bold text-[#1F2937]">
-                  توثيق الوضعية الجبائية وتسوية الوديعة ({selectedDeposit.reference})
+                  توثيق الوضعية الجبائية وتسوية الوديعة (<CodeValue value={selectedDeposit.reference} />)
                 </h3>
                 <p className="text-xs text-[#64748B]">
                   الحالة: {LABELS.depositStatus[selectedDeposit.status]} | الأصل:{' '}
-                  {formatDzd(selectedDeposit.originalAmountCentimes)} دج
+                  <DzdAmount centimes={selectedDeposit.originalAmountCentimes} withCurrency className="font-semibold text-[#1F2937]" />
                 </p>
               </div>
               {selectedDeposit.status === 'TaxVerified' && (
@@ -573,10 +575,11 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                 </select>
                 <input
                   type="text"
+                  dir="auto"
                   value={taxDocRef}
                   onChange={(e) => setTaxDocRef(e.target.value)}
                   placeholder="مرجع الشهادة الجبائية..."
-                  className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
+                  className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs code-input"
                   required
                 />
                 <input
@@ -584,16 +587,14 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                   dir="ltr"
                   value={taxDocDate}
                   onChange={(e) => setTaxDocDate(e.target.value)}
-                  className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+                  className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
                   required
                 />
-                <input
-                  type="text"
-                  dir="ltr"
+                <AmountInput
                   value={taxDebtAmount}
-                  onChange={(e) => setTaxDebtAmount(e.target.value)}
+                  onValueChange={setTaxDebtAmount}
                   placeholder="الدين الضريبي (0.00 = معفى)"
-                  className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+                  className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
                   required
                 />
                 <input
@@ -637,7 +638,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                         >
                           <td className="p-2 font-bold">{ch.chequeType === 'Tax' ? 'شيك الضرائب' : 'شيك الصافي'}</td>
                           <td className="p-2">{ch.payeeName}</td>
-                          <td className="p-2 font-bold tabular-nums">{formatDzd(ch.amountCentimes)}</td>
+                          <td className="p-2 font-bold amount-cell"><DzdAmount centimes={ch.amountCentimes} /></td>
                           <td className="p-2 font-semibold">
                             {LABELS.chequeLifecycle[ch.currentStatus as keyof typeof LABELS.chequeLifecycle] ?? ch.currentStatus}
                           </td>
@@ -655,24 +656,26 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
                       <input
                         type="text"
+                        dir="auto"
                         value={scNumber}
                         onChange={(e) => setScNumber(e.target.value)}
                         placeholder="رقم الشيك (عند الإصدار)"
-                        className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs bg-white"
+                        className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs bg-white code-input"
                       />
                       <input
                         type="date"
                         dir="ltr"
                         value={scDate}
                         onChange={(e) => setScDate(e.target.value)}
-                        className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs bg-white tabular-nums"
+                        className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs bg-white ltr-input"
                       />
                       <input
                         type="text"
+                        dir="auto"
                         value={scEvidence}
                         onChange={(e) => setScEvidence(e.target.value)}
                         placeholder="مرجع إثبات التسليم/الصرف"
-                        className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs bg-white"
+                        className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs bg-white code-input"
                       />
                       <input
                         type="text"
@@ -689,7 +692,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                         <option value="">قيد الصرف المرحّل (للمقاصة)...</option>
                         {settlementClearCandidates.map((e) => (
                           <option key={e.id} value={e.id}>
-                            {e.evidenceReference || e.reference} — {formatDzd(e.amountCentimes)} دج
+                            {isolateLtr(e.evidenceReference || e.reference)} — {formatDzdCurrency(e.amountCentimes)}
                           </option>
                         ))}
                       </select>
@@ -793,7 +796,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
               dir="ltr"
               value={eligStart}
               onChange={(e) => setEligStart(e.target.value)}
-              className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+              className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
               required
             />
           </div>
@@ -804,7 +807,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
               dir="ltr"
               value={eligEnd}
               onChange={(e) => setEligEnd(e.target.value)}
-              className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+              className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
               required
             />
           </div>
@@ -822,10 +825,8 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
             <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-[#E2E8F0] rounded-lg p-3 text-xs">
               <div>
                 <strong>المؤهل للدفع ({eligibility.promoterName}):</strong>{' '}
-                <span className="font-bold text-[#203A5C] tabular-nums">
-                  {formatDzd(eligibility.totalEligibleCentimes)} دج
-                </span>{' '}
-                ({eligibility.eligibleItems.length} بنداً مؤهلاً | {eligibility.blockedItems.length} بنداً محجوباً)
+                <DzdAmount centimes={eligibility.totalEligibleCentimes} withCurrency className="font-bold text-[#203A5C]" />{' '}
+                ({formatInteger(eligibility.eligibleItems.length)} بنداً مؤهلاً | {formatInteger(eligibility.blockedItems.length)} بنداً محجوباً)
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -848,7 +849,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                   onClick={handleCreateDraftBatch}
                   className="px-4 py-1.5 rounded-lg bg-[#B68A4B] hover:bg-[#9E753C] text-white text-xs font-semibold disabled:opacity-40"
                 >
-                  إنشاء مسودة دفعة ({selectedCandidateKeys.length})
+                  إنشاء مسودة دفعة ({formatInteger(selectedCandidateKeys.length)})
                 </button>
               </div>
             </div>
@@ -886,11 +887,11 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                         </td>
                         <td className="p-2 font-semibold">{LABELS.sourceType[item.sourceType]}</td>
                         <td className="p-2">{item.clientName ?? item.fundingPartyName ?? '—'}</td>
-                        <td className="p-2 mono-num">{item.officeFileReference}</td>
-                        <td className="p-2 mono-num">{item.fundingReference || item.sourceReference}</td>
-                        <td className="p-2 tabular-nums">{formatDzd(item.sourceAmountCentimes)}</td>
-                        <td className="p-2 font-bold text-emerald-700 tabular-nums">
-                          {formatDzd(item.availableAmountCentimes)}
+                        <td className="p-2"><CodeValue value={item.officeFileReference} /></td>
+                        <td className="p-2"><CodeValue value={item.fundingReference || item.sourceReference} /></td>
+                        <td className="p-2 amount-cell"><DzdAmount centimes={item.sourceAmountCentimes} /></td>
+                        <td className="p-2 font-bold text-emerald-700 amount-cell">
+                          <DzdAmount centimes={item.availableAmountCentimes} />
                         </td>
                       </tr>
                     );
@@ -903,9 +904,9 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
               <div className="border border-amber-200 bg-amber-50/70 rounded-lg p-3 space-y-1.5">
                 <h4 className="text-xs font-bold text-amber-900">عناصر محجوبة / مستبعدة تلقائياً وسبب الحجب:</h4>
                 {eligibility.blockedItems.map((b, idx) => (
-                  <div key={idx} className="text-xs text-amber-950 flex flex-wrap gap-2">
+                  <div key={idx} className="text-xs text-amber-950 flex flex-wrap items-baseline gap-2">
                     <span className="font-semibold">
-                      [{b.kind} — {b.reference} ({formatDzd(b.amountCentimes)} دج)]:
+                      [{b.kind} — <CodeValue value={b.reference} /> (<DzdAmount centimes={b.amountCentimes} withCurrency />)]:
                     </span>
                     <span>{b.reason}</span>
                   </div>
@@ -945,17 +946,17 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                   >
                     <div className="flex justify-between font-bold text-[#1F2937]">
                       <span>{b.promoterName}</span>
-                      <span className="tabular-nums">{formatDzd(b.totalAmountCentimes)} دج</span>
+                      <DzdAmount centimes={b.totalAmountCentimes} withCurrency />
                     </div>
                     <div className="flex justify-between text-[#64748B] mt-1">
                       <span className="tabular-nums">
-                        {formatDateFr(b.periodStart)} — {formatDateFr(b.periodEnd)}
+                        <DateValue isoDate={b.periodStart} /> — <DateValue isoDate={b.periodEnd} />
                       </span>
                       <span className="font-semibold text-[#203A5C]">{LABELS.batchStatus[b.status]}</span>
                     </div>
                     {b.cheque && (
-                      <div className="text-[11px] text-emerald-700 mt-1 mono-num">
-                        شيك #{b.cheque.chequeNumber} ({LABELS.chequeLifecycle[b.cheque.currentStatus]})
+                      <div className="text-[11px] text-emerald-700 mt-1">
+                        شيك <CodeValue value={`#${b.cheque.chequeNumber}`} className="font-semibold" /> ({LABELS.chequeLifecycle[b.cheque.currentStatus]})
                       </div>
                     )}
                   </div>
@@ -973,7 +974,8 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                       {selectedBatch.promoterName} — {LABELS.batchStatus[selectedBatch.status]}
                     </div>
                     <div className="text-[#64748B] tabular-nums">
-                      إجمالي الدفعة: <strong className="text-[#203A5C]">{formatDzd(selectedBatch.totalAmountCentimes)} دج</strong>
+                      إجمالي الدفعة:{' '}
+                      <DzdAmount centimes={selectedBatch.totalAmountCentimes} withCurrency className="font-bold text-[#203A5C]" />
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -1042,10 +1044,10 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                           <td className="p-2 font-medium">
                             {line.lineKind === 'DepositNet' ? 'صافي وديعة' : 'تخصيص زبون'}
                           </td>
-                          <td className="p-2">{line.clientName ?? line.sourceReference}</td>
-                          <td className="p-2 mono-num">{line.officeFileReference}</td>
-                          <td className="p-2 tabular-nums">{formatDzd(line.availableAtDraftCentimes)}</td>
-                          <td className="p-2 font-bold tabular-nums">{formatDzd(line.proposedAmountCentimes)}</td>
+                          <td className="p-2">{line.clientName ?? <CodeValue value={line.sourceReference} />}</td>
+                          <td className="p-2"><CodeValue value={line.officeFileReference} /></td>
+                          <td className="p-2 amount-cell"><DzdAmount centimes={line.availableAtDraftCentimes} /></td>
+                          <td className="p-2 font-bold amount-cell"><DzdAmount centimes={line.proposedAmountCentimes} /></td>
                           <td className="p-2 font-semibold">{LABELS.batchDecision[line.decision]}</td>
                           <td className="p-2 text-[#475569]">{line.reviewReason || '—'}</td>
                         </tr>
@@ -1070,14 +1072,12 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                         <option value="Excluded">مستبعد (Excluded)</option>
                         <option value="Deferred">مؤجل (Deferred)</option>
                       </select>
-                      <input
-                        type="text"
-                        dir="ltr"
+                      <AmountInput
                         disabled={selectedBatchLine.lineKind === 'DepositNet'}
                         value={reviewProposed}
-                        onChange={(e) => setReviewProposed(e.target.value)}
+                        onValueChange={setReviewProposed}
                         placeholder="المبلغ المقترح"
-                        className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs bg-white disabled:bg-slate-100 tabular-nums"
+                        className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs bg-white disabled:bg-slate-100"
                       />
                       <input
                         type="text"
@@ -1106,10 +1106,11 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                           <label className="block text-xs font-semibold text-[#475569] mb-1">رقم شيك المرقي (SDC)</label>
                           <input
                             type="text"
+                            dir="auto"
                             value={pcNumber}
                             onChange={(e) => setPcNumber(e.target.value)}
                             placeholder="CHQ-SDC-2026-..."
-                            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs bg-white"
+                            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs bg-white code-input"
                             required
                           />
                         </div>
@@ -1120,7 +1121,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                             dir="ltr"
                             value={pcDate}
                             onChange={(e) => setPcDate(e.target.value)}
-                            className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs bg-white tabular-nums"
+                            className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs bg-white ltr-input"
                             required
                           />
                         </div>
@@ -1129,16 +1130,16 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                           disabled={busy}
                           className="h-9 px-4 rounded-lg bg-[#203A5C] hover:bg-[#172B45] text-white text-xs font-semibold whitespace-nowrap shrink-0"
                         >
-                          إصدار شيك واحد بمبلغ {formatDzd(selectedBatch.totalAmountCentimes)} دج
+                          إصدار شيك واحد بمبلغ {formatDzdCurrency(selectedBatch.totalAmountCentimes)}
                         </button>
                       </form>
                     ) : (
                       <div className="space-y-3">
                         <div className="flex flex-wrap justify-between gap-2 text-xs">
                           <span>
-                            <strong>شيك المرقي رقم:</strong> <span className="mono-num font-bold">{selectedBatch.cheque.chequeNumber}</span> |{' '}
+                            <strong>شيك المرقي رقم:</strong> <CodeValue value={selectedBatch.cheque.chequeNumber} className="font-bold" /> |{' '}
                             <strong>المبلغ:</strong>{' '}
-                            <span className="tabular-nums font-bold">{formatDzd(selectedBatch.cheque.amountCentimes)} دج</span>
+                            <DzdAmount centimes={selectedBatch.cheque.amountCentimes} withCurrency className="font-bold" />
                           </span>
                           <span className="font-bold text-[#203A5C]">
                             الحالة: {LABELS.chequeLifecycle[selectedBatch.cheque.currentStatus]}
@@ -1148,10 +1149,11 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                           <input
                             type="text"
+                            dir="auto"
                             value={pcEvidence}
                             onChange={(e) => setPcEvidence(e.target.value)}
                             placeholder="مرجع إثبات التسليم / الصرف..."
-                            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs bg-white"
+                            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs bg-white code-input"
                           />
                           <input
                             type="text"
@@ -1168,7 +1170,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                             <option value="">قيد صرف SDC مطابق للتصفية (Cleared)...</option>
                             {promoterClearCandidates.map((e) => (
                               <option key={e.id} value={e.id}>
-                                {e.evidenceReference || e.reference} — {formatDzd(e.amountCentimes)} دج
+                                {isolateLtr(e.evidenceReference || e.reference)} — {formatDzdCurrency(e.amountCentimes)}
                               </option>
                             ))}
                           </select>

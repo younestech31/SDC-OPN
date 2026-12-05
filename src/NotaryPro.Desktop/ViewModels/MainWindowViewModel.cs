@@ -1365,10 +1365,10 @@ public sealed class MainWindowViewModel : ObservableObject
     {
         var totals = await _clientSubledger.GetDistributionTotalsAsync();
         ClientLedgerSummaryText =
-            $"مقبوض SDC المرحّل: {totals.PostedReceipts.ToDinars():N2} دج | موزع: {totals.DistributedReceipts.ToDinars():N2} دج | غير موزع: {totals.UnallocatedReceipts.ToDinars():N2} دج\n" +
-            $"من غير الموزع: محجوز {totals.HeldReceipts.ToDinars():N2} دج | متاح للتخصيص {totals.AvailableUnallocatedReceipts.ToDinars():N2} دج\n" +
-            $"مدفوع SDC المرحّل: {totals.PostedDisbursements.ToDinars():N2} دج | موزع: {totals.DistributedDisbursements.ToDinars():N2} دج | غير موزع: {totals.UnallocatedDisbursements.ToDinars():N2} دج\n" +
-            $"مجموع أرصدة دفاتر الزبائن: {totals.TotalClientBalances.ToDinars():N2} دج";
+            $"مقبوض SDC المرحّل: {BidiFormat.MoneyCurrency(totals.PostedReceipts)} | موزع: {BidiFormat.MoneyCurrency(totals.DistributedReceipts)} | غير موزع: {BidiFormat.MoneyCurrency(totals.UnallocatedReceipts)}\n" +
+            $"من غير الموزع: محجوز {BidiFormat.MoneyCurrency(totals.HeldReceipts)} | متاح للتخصيص {BidiFormat.MoneyCurrency(totals.AvailableUnallocatedReceipts)}\n" +
+            $"مدفوع SDC المرحّل: {BidiFormat.MoneyCurrency(totals.PostedDisbursements)} | موزع: {BidiFormat.MoneyCurrency(totals.DistributedDisbursements)} | غير موزع: {BidiFormat.MoneyCurrency(totals.UnallocatedDisbursements)}\n" +
+            $"مجموع أرصدة دفاتر الزبائن: {BidiFormat.MoneyCurrency(totals.TotalClientBalances)}";
 
         SdcClientLedgerRows.Clear();
         if (SelectedClientId is not Guid clientId)
@@ -1410,8 +1410,8 @@ public sealed class MainWindowViewModel : ObservableObject
                     _ => "غير معروف"
                 },
                 line.Entry.Direction == LedgerDirection.Receipt ? "دائن" : "مدين",
-                line.Entry.Amount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                line.RunningBalance.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                BidiFormat.Dinars(line.Entry.Amount.ToDinars()),
+                BidiFormat.Dinars(line.RunningBalance.ToDinars()),
                 line.Entry.Reference ?? "—",
                 line.Entry.Notes ?? "—",
                 line.Entry.SourceLedgerEntryId.ToString("D"),
@@ -1478,7 +1478,7 @@ public sealed class MainWindowViewModel : ObservableObject
                 movement.Kind == MovementKind.Receipt ? "مقبوض" : "مصروف",
                 GetPaymentMethodLabel(movement.PaymentMethod),
                 GetFundPoolLabel(movement.FundPool),
-                movement.Amount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                BidiFormat.Dinars(movement.Amount.ToDinars()),
                 movement.Reference ?? "—",
                 movement.Notes ?? "—",
                 GetSettlementStatusLabel(movement.SettlementStatus),
@@ -1499,7 +1499,7 @@ public sealed class MainWindowViewModel : ObservableObject
                 entry.Id,
                 entry.OccurredOn.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 entry.Direction == LedgerDirection.Receipt ? "قبض" : "دفع",
-                entry.Amount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                BidiFormat.Dinars(entry.Amount.ToDinars()),
                 entry.Reference ?? "—",
                 entry.EvidenceReference ?? "—",
                 entry.Status == LedgerEntryStatus.Posted ? "مرحّل" : "قيد الإثبات"));
@@ -1507,7 +1507,7 @@ public sealed class MainWindowViewModel : ObservableObject
 
         if (SelectedOpnEntryId is null || OpnEntries.All(entry => entry.Id != SelectedOpnEntryId))
             SelectedOpnEntryId = OpnEntries.FirstOrDefault()?.Id;
-        OpnBalanceText = opnBalance.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR"));
+        OpnBalanceText = BidiFormat.Dinars(opnBalance.ToDinars());
         (PostSelectedOpnEntryCommand as AsyncRelayCommand)?.NotifyCanExecuteChanged();
 
         SdcEntries.Clear();
@@ -1517,7 +1517,7 @@ public sealed class MainWindowViewModel : ObservableObject
                 entry.Id,
                 entry.OccurredOn.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 entry.Direction == LedgerDirection.Receipt ? "قبض" : "دفع",
-                entry.Amount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                BidiFormat.Dinars(entry.Amount.ToDinars()),
                 entry.Reference ?? "—",
                 entry.EvidenceReference ?? "—",
                 entry.Status == LedgerEntryStatus.Posted ? "مرحّل" : "قيد الإثبات"));
@@ -1525,7 +1525,7 @@ public sealed class MainWindowViewModel : ObservableObject
 
         if (SelectedSdcEntryId is null || SdcEntries.All(entry => entry.Id != SelectedSdcEntryId))
             SelectedSdcEntryId = SdcEntries.FirstOrDefault()?.Id;
-        SdcBalanceText = sdcBalance.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR"));
+        SdcBalanceText = BidiFormat.Dinars(sdcBalance.ToDinars());
         (PostSelectedSdcEntryCommand as AsyncRelayCommand)?.NotifyCanExecuteChanged();
 
         SdcClients.Clear();
@@ -1558,10 +1558,10 @@ public sealed class MainWindowViewModel : ObservableObject
                 source.Id,
                 source.OccurredOn.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 source.Direction == LedgerDirection.Receipt ? "قبض" : "دفع",
-                source.Amount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                availability.DistributedAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                availability.HeldAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                availability.AvailableAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                BidiFormat.Dinars(source.Amount.ToDinars()),
+                BidiFormat.Dinars(availability.DistributedAmount.ToDinars()),
+                BidiFormat.Dinars(availability.HeldAmount.ToDinars()),
+                BidiFormat.Dinars(availability.AvailableAmount.ToDinars()),
                 originatingChequeNumber ?? "—",
                 source.Reference ?? "—",
                 "مرحّل"));
@@ -1574,9 +1574,9 @@ public sealed class MainWindowViewModel : ObservableObject
             SdcAllocationHoldRows.Add(new SdcAllocationHoldRow(
                 hold.Hold.Id,
                 sourceReference,
-                hold.Hold.Amount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                hold.ReleasedAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                hold.RemainingAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                BidiFormat.Dinars(hold.Hold.Amount.ToDinars()),
+                BidiFormat.Dinars(hold.ReleasedAmount.ToDinars()),
+                BidiFormat.Dinars(hold.RemainingAmount.ToDinars()),
                 hold.Hold.Reason,
                 hold.Hold.CreatedAtUtc.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 hold.RemainingAmount > Money.Zero ? "معلق" : "مفرج عنه"));
@@ -1593,7 +1593,7 @@ public sealed class MainWindowViewModel : ObservableObject
             IncomingChequeSdcReceipts.Add(new IncomingChequeSdcReceiptRow(
                 availability.Source.Id,
                 availability.Source.OccurredOn.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
-                availability.Source.Amount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                BidiFormat.Dinars(availability.Source.Amount.ToDinars()),
                 chequeNumberBySdcEntryId.TryGetValue(availability.Source.Id, out var chequeNumber) ? chequeNumber : "—",
                 availability.Source.Reference ?? "—"));
         }
@@ -1616,9 +1616,9 @@ public sealed class MainWindowViewModel : ObservableObject
                 cheque.ChequeNumber,
                 bankName,
                 cheque.ChequeDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
-                cheque.ApprovedLoanAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                cheque.ReleasedLoanAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                cheque.ChequeAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                BidiFormat.Dinars(cheque.ApprovedLoanAmount.ToDinars()),
+                BidiFormat.Dinars(cheque.ReleasedLoanAmount.ToDinars()),
+                BidiFormat.Dinars(cheque.ChequeAmount.ToDinars()),
                 borrowerName,
                 fileReference,
                 promoterName,
@@ -1662,14 +1662,14 @@ public sealed class MainWindowViewModel : ObservableObject
                 deposit.OccurredOn.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 deposit.Reference,
                 accountLabel,
-                deposit.OriginalAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                BidiFormat.Dinars(deposit.OriginalAmount.ToDinars()),
                 sourceReceiptReference,
                 fileReference,
                 depositorName,
                 rightsHolderName,
                 beneficiaryName,
                 taxVerification?.DocumentReference ?? "—",
-                taxVerification?.DocumentedDebtAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")) ?? "—",
+                BidiFormat.Dinars(taxVerification?.DocumentedDebtAmount.ToDinars()) ?? "—",
                 taxOfficeName,
                 GetDepositStatusLabel(deposit.Status)));
         }
@@ -1684,7 +1684,7 @@ public sealed class MainWindowViewModel : ObservableObject
                 verification.DocumentReference,
                 verification.DocumentDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 taxOfficeName,
-                verification.DocumentedDebtAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                BidiFormat.Dinars(verification.DocumentedDebtAmount.ToDinars()),
                 verification.Notes ?? "—"));
         }
 
@@ -1723,9 +1723,9 @@ public sealed class MainWindowViewModel : ObservableObject
                 snapshot.Settlement.Id,
                 snapshot.Settlement.DepositId,
                 depositReference,
-                snapshot.Settlement.OriginalAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                snapshot.Settlement.TaxAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                snapshot.Settlement.NetAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                BidiFormat.Dinars(snapshot.Settlement.OriginalAmount.ToDinars()),
+                BidiFormat.Dinars(snapshot.Settlement.TaxAmount.ToDinars()),
+                BidiFormat.Dinars(snapshot.Settlement.NetAmount.ToDinars()),
                 states));
         }
         if (SelectedDepositSettlementId is null
@@ -1914,8 +1914,8 @@ public sealed class MainWindowViewModel : ObservableObject
                 statement.Id,
                 statement.Reference,
                 $"{statement.PeriodStart:dd/MM/yyyy} – {statement.PeriodEnd:dd/MM/yyyy}",
-                statement.OpeningBalance.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                statement.ClosingBalance.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR"))));
+                BidiFormat.Dinars(statement.OpeningBalance.ToDinars()),
+                BidiFormat.Dinars(statement.ClosingBalance.ToDinars())));
         }
 
         if (SelectedStatementId is null || statements.All(item => item.Id != SelectedStatementId))
@@ -1941,7 +1941,7 @@ public sealed class MainWindowViewModel : ObservableObject
                 line.Id,
                 line.OccurredOn.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 line.Direction == LedgerDirection.Receipt ? "قبض" : "دفع",
-                line.Amount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                BidiFormat.Dinars(line.Amount.ToDinars()),
                 line.Reference ?? "—",
                 line.MatchedLedgerEntryId is null ? "غير مطابق" : "مطابق"));
         }
@@ -1952,7 +1952,7 @@ public sealed class MainWindowViewModel : ObservableObject
                 entry.Id,
                 entry.OccurredOn.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 entry.Direction == LedgerDirection.Receipt ? "قبض" : "دفع",
-                entry.Amount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                BidiFormat.Dinars(entry.Amount.ToDinars()),
                 entry.Reference ?? "—"));
         }
 
@@ -1965,10 +1965,10 @@ public sealed class MainWindowViewModel : ObservableObject
             SelectedReconciliationLedgerEntryId = TreasuryMatchCandidates.FirstOrDefault()?.Id;
 
         ReconciliationSummaryText =
-            $"رصيد الكشف المحسوب: {summary.CalculatedStatementClosingBalance.ToDinars():N2} دج | " +
-            $"رصيد الدفتر المتوقع: {summary.CalculatedLedgerClosingBalance.ToDinars():N2} دج | " +
-            $"الفارق: {summary.Difference.ToDinars():N2} دج | " +
-            $"فرق جمع سطور الكشف: {summary.StatementArithmeticDifference.ToDinars():N2} دج\n" +
+            $"رصيد الكشف المحسوب: {BidiFormat.MoneyCurrency(summary.CalculatedStatementClosingBalance)} | " +
+            $"رصيد الدفتر المتوقع: {BidiFormat.MoneyCurrency(summary.CalculatedLedgerClosingBalance)} | " +
+            $"الفارق: {BidiFormat.MoneyCurrency(summary.Difference)} | " +
+            $"فرق جمع سطور الكشف: {BidiFormat.MoneyCurrency(summary.StatementArithmeticDifference)}\n" +
             $"سطور غير مطابقة: {summary.UnmatchedStatementLines.Count} | " +
             $"حركات دفتر مرحلة غير مطابقة: {summary.UnmatchedPostedLedgerEntries.Count} | " +
             $"حركات معلقة لا تدخل في الرصيد: {summary.PendingLedgerEntries.Count}";
@@ -2127,7 +2127,7 @@ public sealed class MainWindowViewModel : ObservableObject
                 cheque.Amount.Centimes,
                 cheque.ChequeType == DepositSettlementChequeType.Tax ? "ضريبة" : "صافي الوديعة",
                 payee,
-                cheque.Amount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                BidiFormat.Dinars(cheque.Amount.ToDinars()),
                 GetSettlementChequeStatusLabel(item.Status),
                 item.CurrentChequeNumber ?? "لم يصدر بعد",
                 item.LastEvidenceReference ?? "—",
@@ -2135,9 +2135,9 @@ public sealed class MainWindowViewModel : ObservableObject
         }
 
         DepositSettlementSummaryText =
-            $"أصل الوديعة: {selected.Settlement.OriginalAmount.ToDinars():N2} دج | " +
-            $"شيك الضريبة: {selected.Settlement.TaxAmount.ToDinars():N2} دج | " +
-            $"الشيك الصافي: {selected.Settlement.NetAmount.ToDinars():N2} دج\n" +
+            $"أصل الوديعة: {BidiFormat.MoneyCurrency(selected.Settlement.OriginalAmount)} | " +
+            $"شيك الضريبة: {BidiFormat.MoneyCurrency(selected.Settlement.TaxAmount)} | " +
+            $"الشيك الصافي: {BidiFormat.MoneyCurrency(selected.Settlement.NetAmount)}\n" +
             "تُسجل كل حالة شيك كحدث مستقل. ولا تُعد التسوية مكتملة حتى يثبت خصم جميع الشيكات من حساب الخزينة.";
 
         if (SelectedSettlementChequeId is null
@@ -2231,7 +2231,7 @@ public sealed class MainWindowViewModel : ObservableObject
                     batch.Id,
                     batch.PromoterName,
                     $"{batch.PeriodStart:dd/MM/yyyy} – {batch.PeriodEnd:dd/MM/yyyy}",
-                    (batch.TotalAmountCentimes / 100m).ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                    BidiFormat.Dinars(batch.TotalAmountCentimes / 100m),
                     status,
                     batch.Lines.Count,
                     batch.Lines.Count(item => item.Decision == PromoterPaymentBatchLineDecision.Included)));
@@ -2282,11 +2282,11 @@ public sealed class MainWindowViewModel : ObservableObject
                 line.SourceDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("fr-FR")),
                 line.AllocationDate?.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("fr-FR")) ?? "—",
                 line.SourceReference,
-                (line.OriginalAllocatedAmountCentimes / 100m).ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                (line.CorrectedAmountCentimes / 100m).ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                (line.ReservedBeforeDraftCentimes / 100m).ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                (line.AvailableAtDraftCentimes / 100m).ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                (line.ProposedAmountCentimes / 100m).ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                BidiFormat.Dinars(line.OriginalAllocatedAmountCentimes / 100m),
+                BidiFormat.Dinars(line.CorrectedAmountCentimes / 100m),
+                BidiFormat.Dinars(line.ReservedBeforeDraftCentimes / 100m),
+                BidiFormat.Dinars(line.AvailableAtDraftCentimes / 100m),
+                BidiFormat.Dinars(line.ProposedAmountCentimes / 100m),
                 line.Decision switch
                 {
                     PromoterPaymentBatchLineDecision.Included => "مدرج",
@@ -2356,7 +2356,7 @@ public sealed class MainWindowViewModel : ObservableObject
                 batch.Id,
                 batch.PromoterName,
                 $"{batch.PeriodStart:dd/MM/yyyy} – {batch.PeriodEnd:dd/MM/yyyy}",
-                (batch.TotalAmountCentimes / 100m).ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                BidiFormat.Dinars(batch.TotalAmountCentimes / 100m),
                 status,
                 batch.Lines.Count,
                 batch.Lines.Count(item => item.Decision == PromoterPaymentBatchLineDecision.Included)));
@@ -2378,7 +2378,7 @@ public sealed class MainWindowViewModel : ObservableObject
                 .Select(item => item.Id == approved.Id ? approved : item).ToArray();
             RefreshPromoterPaymentBatchRowsOnly();
             RefreshSelectedPromoterPaymentBatchLines();
-            StatusMessage = $"اعتُمدت الدفعة بمبلغ {(approved.TotalAmountCentimes / 100m).ToString("N2", CultureInfo.GetCultureInfo("fr-FR"))} دج. حُجزت التخصيصات المدرجة ولا يمكن استعمالها في دفعة أخرى.";
+            StatusMessage = $"اعتُمدت الدفعة بمبلغ {BidiFormat.Dinars(approved.TotalAmountCentimes / 100m)} دج. حُجزت التخصيصات المدرجة ولا يمكن استعمالها في دفعة أخرى.";
         }
         catch (Exception exception)
         {
@@ -2411,7 +2411,7 @@ public sealed class MainWindowViewModel : ObservableObject
             await RefreshPromoterPaymentChequeLifecycleAsync();
             PromoterChequeSummaryText =
                 $"سُجل الشيك رقم {cheque.ChequeNumber} بتاريخ {cheque.ChequeDate:dd/MM/yyyy} " +
-                $"لصالح {cheque.PayeeName} بمبلغ {(cheque.AmountCentimes / 100m).ToString("N2", CultureInfo.GetCultureInfo("fr-FR"))} دج على حساب {cheque.TreasuryAccountCode}.";
+                $"لصالح {cheque.PayeeName} بمبلغ {BidiFormat.Dinars(cheque.AmountCentimes / 100m)} دج على حساب {cheque.TreasuryAccountCode}.";
             StatusMessage = "تم تسجيل شيك المرقي وتوليد التقرير من تفاصيل الدفعة المعتمدة.";
         }
         catch (Exception exception)
@@ -2438,7 +2438,7 @@ public sealed class MainWindowViewModel : ObservableObject
             PromoterChequeSummaryText =
                 $"الشيك {report.Cheque.ChequeNumber} | {report.Cheque.ChequeDate:dd/MM/yyyy} | " +
                 $"{report.Cheque.PayeeName} | {report.TreasuryAccountCode} | " +
-                $"{(report.TotalAmountCentimes / 100m).ToString("N2", CultureInfo.GetCultureInfo("fr-FR"))} دج";
+                $"{BidiFormat.Dinars(report.TotalAmountCentimes / 100m)} دج";
         }
         catch (InvalidOperationException exception)
         {
@@ -2477,7 +2477,7 @@ public sealed class MainWindowViewModel : ObservableObject
                 },
                 string.IsNullOrWhiteSpace(funding) ? "—" : funding,
                 line.SourceReference,
-                (line.ProposedAmountCentimes / 100m).ToString("N2", CultureInfo.GetCultureInfo("fr-FR"))));
+                BidiFormat.Dinars(line.ProposedAmountCentimes / 100m)));
         }
     }
 
@@ -2519,7 +2519,7 @@ public sealed class MainWindowViewModel : ObservableObject
             PromoterChequeLifecycleSummaryText =
                 $"حالة الشيك: {GetPromoterChequeStatusLabel(lifecycle.Status)} | " +
                 $"رقم {lifecycle.Cheque.ChequeNumber} | " +
-                $"{(lifecycle.Cheque.AmountCentimes / 100m).ToString("N2", CultureInfo.GetCultureInfo("fr-FR"))} دج | SDC";
+                $"{BidiFormat.Dinars(lifecycle.Cheque.AmountCentimes / 100m)} دج | SDC";
 
             _availablePromoterChequeClearingEntries = await _sdcLedger.ListRecentAsync(500);
             var matchingEntries = _availablePromoterChequeClearingEntries
@@ -2704,11 +2704,11 @@ public sealed class MainWindowViewModel : ObservableObject
                     item.SourceReference,
                     item.FundingReference ?? "—",
                     item.FundingPartyName ?? "—",
-                    item.SourceAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                    item.OriginalAllocatedAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                    item.CorrectedAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                    item.ReservedAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
-                    item.EligibleAmount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR"))));
+                    BidiFormat.Dinars(item.SourceAmount.ToDinars()),
+                    BidiFormat.Dinars(item.OriginalAllocatedAmount.ToDinars()),
+                    BidiFormat.Dinars(item.CorrectedAmount.ToDinars()),
+                    BidiFormat.Dinars(item.ReservedAmount.ToDinars()),
+                    BidiFormat.Dinars(item.EligibleAmount.ToDinars())));
             }
 
             PromoterPaymentBlockedRows.Clear();
@@ -2725,7 +2725,7 @@ public sealed class MainWindowViewModel : ObservableObject
                     item.OfficeFileReference ?? "—",
                     item.SourceReference,
                     item.SourceDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
-                    item.Amount.ToDinars().ToString("N2", CultureInfo.GetCultureInfo("fr-FR")),
+                    BidiFormat.Dinars(item.Amount.ToDinars()),
                     item.Reason));
             }
 
@@ -2737,10 +2737,10 @@ public sealed class MainWindowViewModel : ObservableObject
                 .Aggregate(Money.Zero, (total, item) => total + item.EligibleAmount);
 
             PromoterEligibilitySummaryText =
-                $"المرقي: {result.PromoterName} | الفترة: {result.PeriodStart:dd/MM/yyyy} – {result.PeriodEnd:dd/MM/yyyy}\n" +
-                $"تمويلات بنكية محصلة ومخصصة: {bankTotal.ToDinars():N2} دج | " +
-                $"مقبوضات زبائن مخصصة: {clientTotal.ToDinars():N2} دج\n" +
-                $"إجمالي المرشح قبل المراجعة: {result.TotalEligibleAmount.ToDinars():N2} دج | " +
+                $"المرقي: {result.PromoterName} | الفترة: {BidiFormat.Date(result.PeriodStart)} – {BidiFormat.Date(result.PeriodEnd)}\n" +
+                $"تمويلات بنكية محصلة ومخصصة: {BidiFormat.MoneyCurrency(bankTotal)} | " +
+                $"مقبوضات زبائن مخصصة: {BidiFormat.MoneyCurrency(clientTotal)}\n" +
+                $"إجمالي المرشح قبل المراجعة: {BidiFormat.MoneyCurrency(result.TotalEligibleAmount)} | " +
                 $"عدد العناصر المؤهلة: {result.EligibleCandidates.Count} | " +
                 $"العناصر المستبعدة/المعلقة: {result.BlockedItems.Count}\n" +
                 "هذه قائمة ترشيح فقط؛ لم تُنشأ دفعة ولم تُحجز تخصيصات ولم يصدر أي شيك.";

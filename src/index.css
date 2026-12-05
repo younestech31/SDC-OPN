@@ -13,24 +13,83 @@
   }
 
   html {
-    font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
+    font-family: 'IBM Plex Sans Arabic', 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
     direction: rtl;
+    text-align: right;
   }
 
   body {
     background-color: var(--page-bg);
     color: var(--text-primary);
+    direction: rtl;
   }
 }
 
 .tabular-nums {
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* Strictly isolated LTR numeric run: keeps minus signs (-), thousands groups,
+   decimals (,), slashes (/), and colons (:) in left-to-right order inside RTL layouts. */
+.num-ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  white-space: nowrap;
+}
+
+/* Paired Arabic currency display: keeps the isolated LTR amount on the right
+   (first in Arabic reading order) and glues 'دج' to its left without line breaks. */
+.money-inline {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  white-space: nowrap;
+  direction: rtl;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
 }
 
 .mono-num {
-  font-family: 'IBM Plex Mono', 'IBM Plex Sans Arabic', monospace;
-  font-variant-numeric: tabular-nums;
+  font-family: 'IBM Plex Mono', 'JetBrains Mono', 'IBM Plex Sans Arabic', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+td.mono-num,
+th.mono-num {
+  text-align: right;
+}
+
+td.amount-cell,
+th.amount-cell {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* Inputs whose typed characters must progress left-to-right (amounts, dates, passphrases)
+   while staying visually right-aligned under Arabic RTL labels. */
+.ltr-input {
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: right;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+/* Reference / code inputs that auto-detect LTR for Latin/digits (CHQ-2026-001, 2026/15)
+   and RTL for Arabic words while keeping right alignment in RTL forms. */
+.code-input {
+  unicode-bidi: plaintext;
+  text-align: right;
 }
 
 @media print {

@@ -17,6 +17,10 @@
             <Setter Property="Background" Value="White" />
             <Setter Property="FontSize" Value="13" />
         </Style>
+        <Style x:Key="AmountTextBoxStyle" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="FlowDirection" Value="LeftToRight" />
+            <Setter Property="TextAlignment" Value="Right" />
+        </Style>
         <Style TargetType="ComboBox">
             <Setter Property="Padding" Value="8,6" />
             <Setter Property="Margin" Value="0,5,0,10" />
@@ -25,6 +29,7 @@
         <Style TargetType="DatePicker">
             <Setter Property="Margin" Value="0,5,0,10" />
             <Setter Property="Padding" Value="6" />
+            <Setter Property="FlowDirection" Value="LeftToRight" />
         </Style>
         <Style TargetType="Button">
             <Setter Property="Padding" Value="16,9" />
