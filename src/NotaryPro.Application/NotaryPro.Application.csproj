@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>NotaryPro.Application</AssemblyName>
+    <RootNamespace>NotaryPro.Application</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NotaryPro.Domain\NotaryPro.Domain.csproj" />
+  </ItemGroup>
+</Project>

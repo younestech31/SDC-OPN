@@ -1,0 +1,317 @@
+import React, { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  DatabaseBackup,
+  FileSpreadsheet,
+  FolderKanban,
+  Landmark,
+  Lock,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Users,
+  WalletCards,
+} from 'lucide-react';
+import { comptaApi, hasSessionToken, setSessionToken } from './api/client.js';
+import type { WorkspaceSnapshotDto } from './types/compta.js';
+import { formatDzd } from './utils/format.js';
+import { PassphraseModal } from './components/PassphraseModal.js';
+import { BackupRestoreModal } from './components/BackupRestoreModal.js';
+import { LedgerAndReconciliationSection } from './components/sections/LedgerAndReconciliationSection.js';
+import { SubledgerAndLoansSection } from './components/sections/SubledgerAndLoansSection.js';
+import { DepositsAndPromoterSection } from './components/sections/DepositsAndPromoterSection.js';
+import { FilesRolesAndLegacySection } from './components/sections/FilesRolesAndLegacySection.js';
+
+type ActiveTab = 'ledgers' | 'subledger' | 'deposits' | 'promoter' | 'files';
+
+export function App() {
+  const [booting, setBooting] = useState(true);
+  const [databaseExists, setDatabaseExists] = useState(false);
+  const [unlocked, setUnlocked] = useState(false);
+  const [snapshot, setSnapshot] = useState<WorkspaceSnapshotDto | null>(null);
+  const [activeTab, setActiveTab] = useState<ActiveTab>('ledgers');
+  const [showBackupModal, setShowBackupModal] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string>('جاهز للعمل.');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const status = await comptaApi.getAuthStatus();
+        setDatabaseExists(status.databaseExists);
+        if (status.isUnlocked && hasSessionToken()) {
+          const ws = await comptaApi.getWorkspace();
+          setSnapshot(ws.snapshot);
+          setUnlocked(true);
+        }
+      } catch {
+        // Stay locked if no valid session token in memory
+      } finally {
+        setBooting(false);
+      }
+    })();
+  }, []);
+
+  const handleUpdated = (nextSnapshot: WorkspaceSnapshotDto, message: string) => {
+    setSnapshot(nextSnapshot);
+    setErrorMessage(null);
+    setStatusMessage(message);
+  };
+
+  const handleError = (message: string) => {
+    setErrorMessage(message);
+  };
+
+  const handleRefresh = async () => {
+    setBusy(true);
+    try {
+      const res = await comptaApi.getWorkspace();
+      handleUpdated(res.snapshot, 'تم تحديث بيانات الخزينة والملفات.');
+    } catch (err) {
+      handleError(err instanceof Error ? err.message : 'تعذر تحديث البيانات.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSeedSynthetic = async () => {
+    setBusy(true);
+    try {
+      const res = await comptaApi.seedSynthetic();
+      handleUpdated(res.snapshot, 'تم تحميل بيانات اختبارية (UAT) متكاملة بنجاح.');
+    } catch (err) {
+      handleError(err instanceof Error ? err.message : 'تعذر تحميل البيانات الاختبارية.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLock = async () => {
+    try {
+      await comptaApi.lockDatabase();
+    } catch {}
+    setSessionToken(null);
+    setUnlocked(false);
+    setSnapshot(null);
+    const status = await comptaApi.getAuthStatus().catch(() => ({ databaseExists: true, isUnlocked: false }));
+    setDatabaseExists(status.databaseExists);
+  };
+
+  if (booting) {
+    return (
+      <div className="min-h-screen bg-[#F3F5F8] flex items-center justify-center text-sm text-[#475569]">
+        جاري التحقق من حالة قاعدة البيانات المحلية المشفّرة...
+      </div>
+    );
+  }
+
+  if (!unlocked || !snapshot) {
+    return (
+      <PassphraseModal
+        databaseExists={databaseExists}
+        onUnlocked={(snap, msg) => {
+          setSnapshot(snap);
+          setUnlocked(true);
+          setDatabaseExists(true);
+          setStatusMessage(msg);
+          setErrorMessage(null);
+        }}
+      />
+    );
+  }
+
+  const opnAccount = snapshot.accounts.find((a) => a.code === 'OPN');
+  const sdcAccount = snapshot.accounts.find((a) => a.code === 'SDC');
+
+  const navTabs: Array<{ id: ActiveTab; label: string; icon: React.ReactNode }> = [
+    { id: 'ledgers', label: 'دفاتر OPN/SDC والمطابقة', icon: <Landmark className="w-4 h-4" /> },
+    { id: 'subledger', label: 'دفتر الزبائن وشيكات القروض', icon: <Users className="w-4 h-4" /> },
+    { id: 'deposits', label: 'الودائع والتحقق الجبائي والتسوية', icon: <WalletCards className="w-4 h-4" /> },
+    { id: 'promoter', label: 'دفعات المرقّين والشيك والطباعة', icon: <FileSpreadsheet className="w-4 h-4" /> },
+    { id: 'files', label: 'الملفات والأدوار والسجل التمهيدي', icon: <FolderKanban className="w-4 h-4" /> },
+  ];
+
+  return (
+    <div className="min-h-screen bg-[#F3F5F8] text-[#1F2937] flex flex-col" dir="rtl">
+      {showBackupModal && (
+        <BackupRestoreModal
+          onClose={() => setShowBackupModal(false)}
+          onRestored={(snap, msg) => handleUpdated(snap, msg)}
+        />
+      )}
+
+      {/* Top Sticky Header */}
+      <header className="no-print sticky top-0 z-30 bg-white border-b border-[#E2E8F0]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-[#203A5C] text-white flex items-center justify-center font-bold text-sm shrink-0">
+              OPN
+            </div>
+            <div>
+              <h1 className="text-base font-bold text-[#1F2937] leading-tight">ComptaOPN — تسيير خزينة مكتب التوثيق</h1>
+              <p className="text-xs text-[#64748B]">عمل محلي مشفّر بالكامل دون اتصال — فصل صارم بين OPN و SDC</p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {snapshot.kpis.totalFiles === 0 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={handleSeedSynthetic}
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#B68A4B] bg-[#B68A4B]/10 text-[#8A6430] hover:bg-[#B68A4B]/20 text-xs font-semibold whitespace-nowrap shrink-0"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>تحميل بيانات UAT تجريبية</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowBackupModal(true)}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-xs font-semibold text-[#1F2937] whitespace-nowrap shrink-0"
+            >
+              <DatabaseBackup className="w-3.5 h-3.5 text-[#203A5C]" />
+              <span>النسخ الاحتياطي والاستعادة</span>
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={handleRefresh}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#CBD5E1] bg-white hover:bg-slate-50 text-xs font-semibold text-[#1F2937] whitespace-nowrap shrink-0"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>تحديث</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleLock}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[#203A5C] hover:bg-[#172B45] text-white text-xs font-semibold whitespace-nowrap shrink-0"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>قفل القاعدة</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        <nav className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1.5 overflow-x-auto border-t border-slate-100 py-2">
+          {navTabs.map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-[#203A5C] text-white'
+                    : 'text-[#475569] hover:bg-slate-100 hover:text-[#1F2937]'
+                }`}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </header>
+
+      {/* Main Content */}
+      <main className="no-print max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5 flex-1">
+        {/* Non-blocking Scope Notice */}
+        <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-950 flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0" />
+          <span>
+            تسيير الخزينة المحلي: لا يحسب البرنامج الضرائب تلقائياً ولا يصدر أوامر دفع إلكترونية ولا يغني عن المحاسبة العامة ذات القيد المزدوج.
+          </span>
+        </div>
+
+        {/* Top KPI Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
+            <div className="text-xs text-[#64748B]">رصيد حساب المكتب (OPN)</div>
+            <div className="text-lg font-bold text-[#203A5C] tabular-nums mt-1">
+              {formatDzd(opnAccount?.balanceCentimes ?? 0)} دج
+            </div>
+            <div className="text-[11px] text-[#64748B] mt-1">
+              مرحّل: {opnAccount?.postedCount ?? 0} | معلق: {opnAccount?.pendingCount ?? 0}
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
+            <div className="text-xs text-[#64748B]">رصيد حساب الزبائن (SDC)</div>
+            <div className="text-lg font-bold text-[#203A5C] tabular-nums mt-1">
+              {formatDzd(sdcAccount?.balanceCentimes ?? 0)} دج
+            </div>
+            <div className="text-[11px] text-[#64748B] mt-1">
+              مرحّل: {sdcAccount?.postedCount ?? 0} | معلق: {sdcAccount?.pendingCount ?? 0}
+            </div>
+          </div>
+
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
+            <div className="text-xs text-[#64748B]">إجمالي الملفات</div>
+            <div className="text-lg font-bold text-[#1F2937] tabular-nums mt-1">{snapshot.kpis.totalFiles}</div>
+            <div className="text-[11px] text-[#64748B] mt-1">مفتوحة حالياً: {snapshot.kpis.openFiles}</div>
+          </div>
+
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
+            <div className="text-xs text-[#64748B]">الودائع / القروض البنكية</div>
+            <div className="text-lg font-bold text-[#1F2937] tabular-nums mt-1">
+              {snapshot.officeDeposits.length} / {snapshot.incomingLoanCheques.length}
+            </div>
+            <div className="text-[11px] text-[#64748B] mt-1">ودائع مكتب / شيكات قروض</div>
+          </div>
+
+          <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
+            <div className="text-xs text-[#64748B]">دفعات المرقّين</div>
+            <div className="text-lg font-bold text-[#B68A4B] tabular-nums mt-1">{snapshot.promoterBatches.length}</div>
+            <div className="text-[11px] text-[#64748B] mt-1">
+              معتمدة: {snapshot.promoterBatches.filter((b) => b.status === 'Approved').length}
+            </div>
+          </div>
+        </div>
+
+        {/* Status / Validation Error Bar */}
+        {errorMessage && (
+          <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-900 flex items-center justify-between gap-2">
+            <span>{errorMessage}</span>
+            <button type="button" onClick={() => setErrorMessage(null)} className="underline text-xs shrink-0">
+              إخفاء
+            </button>
+          </div>
+        )}
+
+        {/* Active Functional Workspace */}
+        {activeTab === 'ledgers' && (
+          <LedgerAndReconciliationSection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+        )}
+        {activeTab === 'subledger' && (
+          <SubledgerAndLoansSection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+        )}
+        {activeTab === 'deposits' && (
+          <DepositsAndPromoterSection snapshot={snapshot} mode="deposits" onUpdated={handleUpdated} onError={handleError} />
+        )}
+        {activeTab === 'promoter' && (
+          <DepositsAndPromoterSection snapshot={snapshot} mode="promoter" onUpdated={handleUpdated} onError={handleError} />
+        )}
+        {activeTab === 'files' && (
+          <FilesRolesAndLegacySection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+        )}
+      </main>
+
+      {/* Bottom Status Bar */}
+      <footer className="no-print bg-white border-t border-[#E2E8F0] py-2.5 px-4 sm:px-6">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
+          <div className="flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+            <span>{statusMessage}</span>
+          </div>
+          <div>الأطراف المسجلة: {snapshot.parties.length} | حركات تمهيدية: {snapshot.kpis.totalMovements}</div>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+export default App;

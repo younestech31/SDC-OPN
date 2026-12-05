@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>NotaryPro.Desktop</AssemblyName>
+    <RootNamespace>NotaryPro.Desktop</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NotaryPro.Application\NotaryPro.Application.csproj" />
+    <ProjectReference Include="..\NotaryPro.Domain\NotaryPro.Domain.csproj" />
+    <ProjectReference Include="..\NotaryPro.Infrastructure\NotaryPro.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

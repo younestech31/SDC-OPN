@@ -1,0 +1,253 @@
+using System.Security.Cryptography;
+using Microsoft.Data.Sqlite;
+
+namespace NotaryPro.Infrastructure.Persistence;
+
+/// <summary>
+/// Restores a verified encrypted backup to a local database path. When a target
+/// database already exists, it is atomically replaced while its previous bytes
+/// are preserved at a unique pre-restore path.
+/// </summary>
+public static class SqliteBackupRestoreService
+{
+    public static async Task<EncryptedDatabaseRestoreInfo> RestoreEncryptedBackupAsync(
+        string backupPath,
+        string destinationPath,
+        string passphrase,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(passphrase);
+
+        var fullBackupPath = Path.GetFullPath(backupPath);
+        var fullDestinationPath = Path.GetFullPath(destinationPath);
+
+        if (string.Equals(fullBackupPath, fullDestinationPath, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("The backup source and restore destination must be different files.");
+
+        if (!File.Exists(fullBackupPath))
+            throw new FileNotFoundException("The encrypted backup file does not exist.", fullBackupPath);
+
+        EnsureNoSidecars(fullBackupPath, "backup source");
+
+        var destinationDirectory = Path.GetDirectoryName(fullDestinationPath)
+            ?? throw new ArgumentException("The restore destination must include a directory.", nameof(destinationPath));
+        Directory.CreateDirectory(destinationDirectory);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var sourceHashBefore = await ComputeSha256Async(fullBackupPath, cancellationToken).ConfigureAwait(false);
+        var temporaryPath = Path.Combine(
+            destinationDirectory,
+            $".{Path.GetFileName(fullDestinationPath)}.{Guid.NewGuid():N}.restore-partial");
+        var temporaryFileExists = true;
+
+        string? previousDatabasePath = null;
+        try
+        {
+            await Task.Run(() =>
+            {
+                using var source = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabaseReadOnly(
+                    fullBackupPath, passphrase);
+                VerifyEncryptedDatabase(source);
+
+                using var destination = SqlCipherRuntimeGuard.CreateNewEncryptedDatabase(
+                    temporaryPath, passphrase);
+                SetJournalMode(destination, "DELETE");
+                source.BackupDatabase(destination);
+                SetJournalMode(destination, "DELETE");
+                VerifyEncryptedDatabase(destination);
+            }, CancellationToken.None).ConfigureAwait(false);
+
+            CleanupSidecars(temporaryPath);
+
+            var temporaryInfo = new FileInfo(temporaryPath);
+            if (!temporaryInfo.Exists || temporaryInfo.Length == 0)
+                throw new InvalidDataException("The restored staging database is missing or empty.");
+
+            var sourceHashAfter = await ComputeSha256Async(fullBackupPath, cancellationToken).ConfigureAwait(false);
+            if (!string.Equals(sourceHashBefore, sourceHashAfter, StringComparison.Ordinal))
+                throw new InvalidDataException("The backup source changed during restore; the operation was aborted.");
+
+            var stagingHash = await ComputeSha256Async(temporaryPath, cancellationToken).ConfigureAwait(false);
+            if (File.Exists(fullDestinationPath))
+            {
+                EnsureNoSidecars(fullDestinationPath, "existing destination database");
+
+                using (SqlCipherRuntimeGuard.OpenExistingEncryptedDatabaseReadOnly(
+                           fullDestinationPath, passphrase))
+                {
+                    // Authenticate and validate the previous database before replacing it.
+                }
+
+                EnsureDatabaseFileIsUnlocked(fullDestinationPath);
+                previousDatabasePath = GetUniquePreviousPath(fullDestinationPath);
+
+                // Source and destination are deliberately in the same directory/volume.
+                // File.Replace swaps the staged database and preserves the old file in one filesystem operation.
+                File.Replace(
+                    temporaryPath,
+                    fullDestinationPath,
+                    previousDatabasePath,
+                    ignoreMetadataErrors: false);
+                temporaryFileExists = false;
+            }
+            else
+            {
+                File.Move(temporaryPath, fullDestinationPath);
+                temporaryFileExists = false;
+            }
+
+            var restoredInfo = new FileInfo(fullDestinationPath);
+            return new EncryptedDatabaseRestoreInfo(
+                fullDestinationPath,
+                previousDatabasePath,
+                restoredInfo.Length,
+                stagingHash,
+                DateTimeOffset.UtcNow);
+        }
+        finally
+        {
+            if (temporaryFileExists)
+            {
+                CleanupSidecars(temporaryPath);
+                if (File.Exists(temporaryPath))
+                    File.Delete(temporaryPath);
+            }
+        }
+    }
+
+    private static void VerifyEncryptedDatabase(SqliteConnection connection)
+    {
+        var cipher = ExecuteScalarString(connection, "PRAGMA cipher;");
+        if (!string.Equals(cipher, "sqlcipher", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The database is not using the required SQLCipher-compatible cipher.");
+
+        var legacy = ExecuteScalarString(connection, "PRAGMA legacy;");
+        if (!string.Equals(legacy, "4", StringComparison.Ordinal))
+            throw new InvalidDataException("The database is not using SQLCipher compatibility level 4.");
+
+        var schemaVersionText = ExecuteScalarString(connection, "PRAGMA user_version;");
+        if (!int.TryParse(
+                schemaVersionText,
+                System.Globalization.NumberStyles.Integer,
+                System.Globalization.CultureInfo.InvariantCulture,
+                out var schemaVersion)
+            || schemaVersion < 1
+            || schemaVersion > SqliteOfficeDatabase.CurrentSchemaVersion)
+        {
+            throw new InvalidDataException(
+                $"The backup schema version '{schemaVersionText}' is not supported (supported: 1..{SqliteOfficeDatabase.CurrentSchemaVersion}).");
+        }
+
+        // Do not allow an unrelated encrypted SQLite file (including an empty
+        // database with user_version=0) to replace an application database.
+        var requiredTableCount = Convert.ToInt32(
+            ExecuteScalarString(
+                connection,
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('office_files', 'cash_movements', 'office_parties');"),
+            System.Globalization.CultureInfo.InvariantCulture);
+
+        if (requiredTableCount != 3)
+            throw new InvalidDataException("The encrypted file does not contain the required ComptaOPN tables.");
+
+        using (var foreignKeyCommand = connection.CreateCommand())
+        {
+            foreignKeyCommand.CommandText = "PRAGMA foreign_key_check;";
+            using var foreignKeyReader = foreignKeyCommand.ExecuteReader();
+            if (foreignKeyReader.Read())
+                throw new InvalidDataException("The encrypted database contains a foreign-key integrity violation.");
+        }
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA integrity_check;";
+        using var reader = command.ExecuteReader();
+
+        var rows = 0;
+        while (reader.Read())
+        {
+            rows++;
+            var result = reader.GetString(0);
+            if (!string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException($"Database integrity check failed: {result}");
+        }
+
+        if (rows != 1)
+            throw new InvalidDataException("The database returned an unexpected integrity-check result.");
+    }
+
+    private static void SetJournalMode(SqliteConnection connection, string expectedMode)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = $"PRAGMA journal_mode = {expectedMode};";
+        var actual = Convert.ToString(
+            command.ExecuteScalar(),
+            System.Globalization.CultureInfo.InvariantCulture);
+
+        if (!string.Equals(actual, expectedMode, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(
+                $"The restored database journal mode is '{actual}', not '{expectedMode}'.");
+    }
+
+    private static string ExecuteScalarString(SqliteConnection connection, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        return Convert.ToString(
+            command.ExecuteScalar(),
+            System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
+    }
+
+    private static void EnsureNoSidecars(string databasePath, string description)
+    {
+        if (File.Exists(databasePath + "-wal") || File.Exists(databasePath + "-shm"))
+        {
+            throw new IOException(
+                $"The {description} has WAL sidecar files. Restore is refused rather than guessing whether they contain uncheckpointed data.");
+        }
+    }
+
+    private static void EnsureDatabaseFileIsUnlocked(string databasePath)
+    {
+        using var exclusive = new FileStream(
+            databasePath,
+            FileMode.Open,
+            FileAccess.ReadWrite,
+            FileShare.None);
+    }
+
+    private static string GetUniquePreviousPath(string destinationPath)
+    {
+        var candidate = $"{destinationPath}.pre-restore-{DateTimeOffset.UtcNow:yyyyMMddHHmmssfff}.db";
+        if (!File.Exists(candidate))
+            return candidate;
+
+        return $"{destinationPath}.pre-restore-{Guid.NewGuid():N}.db";
+    }
+
+    private static async Task<string> ComputeSha256Async(
+        string path,
+        CancellationToken cancellationToken)
+    {
+        await using var stream = File.OpenRead(path);
+        var hash = await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
+        return Convert.ToHexString(hash);
+    }
+
+    private static void CleanupSidecars(string databasePath)
+    {
+        foreach (var suffix in new[] { "-wal", "-shm" })
+        {
+            var sidecar = databasePath + suffix;
+            if (File.Exists(sidecar))
+                File.Delete(sidecar);
+        }
+    }
+}
+
+public sealed record EncryptedDatabaseRestoreInfo(
+    string DatabasePath,
+    string? PreservedPreviousDatabasePath,
+    long SizeBytes,
+    string Sha256,
+    DateTimeOffset RestoredAtUtc);

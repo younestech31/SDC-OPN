@@ -1,0 +1,232 @@
+import type {
+  PromoterEligibilityResultDto,
+  PromoterReportSnapshotDto,
+  WorkspaceSnapshotDto,
+} from '../types/compta.js';
+
+// Bearer session token is kept strictly in process memory — never written to localStorage/sessionStorage.
+let memoryBearerToken: string | null = null;
+
+export function setSessionToken(token: string | null): void {
+  memoryBearerToken = token;
+}
+
+export function hasSessionToken(): boolean {
+  return memoryBearerToken !== null;
+}
+
+async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (!headers.has('Content-Type') && options.body) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (memoryBearerToken) {
+    headers.set('Authorization', `Bearer ${memoryBearerToken}`);
+  }
+  const res = await fetch(url, { ...options, headers });
+  const payload = (await res.json().catch(() => ({}))) as { error?: string } & T;
+  if (!res.ok) {
+    throw new Error(payload.error || `خطأ في الطلب (${res.status})`);
+  }
+  return payload;
+}
+
+export interface BackupDownloadResult {
+  fileName: string;
+  sizeBytes: number;
+  sha256: string;
+  createdAtUtc: string;
+  base64Content: string;
+}
+
+export interface RestoreResponse {
+  token: string;
+  restoreInfo: {
+    preservedPreviousPath: string | null;
+    sizeBytes: number;
+    sha256: string;
+    restoredAtUtc: string;
+  };
+  snapshot: WorkspaceSnapshotDto;
+}
+
+export const comptaApi = {
+  getAuthStatus: () => request<{ databaseExists: boolean; isUnlocked: boolean }>('/api/auth/status'),
+  initDatabase: (passphrase: string) =>
+    request<{ token: string; snapshot: WorkspaceSnapshotDto }>('/api/auth/init', {
+      method: 'POST',
+      body: JSON.stringify({ passphrase }),
+    }),
+  unlockDatabase: (passphrase: string) =>
+    request<{ token: string; snapshot: WorkspaceSnapshotDto }>('/api/auth/unlock', {
+      method: 'POST',
+      body: JSON.stringify({ passphrase }),
+    }),
+  lockDatabase: () =>
+    request<{ locked: boolean }>('/api/auth/lock', { method: 'POST' }),
+
+  exportBackup: () =>
+    request<BackupDownloadResult>('/api/backup/export', { method: 'POST' }),
+  restoreBackup: (passphrase: string, fileBase64: string) =>
+    request<RestoreResponse>('/api/backup/restore', {
+      method: 'POST',
+      body: JSON.stringify({ passphrase, fileBase64 }),
+    }),
+
+  getWorkspace: () => request<{ snapshot: WorkspaceSnapshotDto }>('/api/workspace'),
+  seedSynthetic: () => request<{ snapshot: WorkspaceSnapshotDto }>('/api/workspace/seed-synthetic', { method: 'POST' }),
+
+  // Ledger
+  registerLedgerEntry: (body: {
+    accountCode: 'OPN' | 'SDC';
+    direction: 'Receipt' | 'Disbursement';
+    amount: string;
+    occurredOn: string;
+    reference?: string;
+    notes?: string;
+  }) => request<{ id: string; snapshot: WorkspaceSnapshotDto }>('/api/ledger/entries', { method: 'POST', body: JSON.stringify(body) }),
+  postLedgerEntry: (entryId: string, evidenceReference: string) =>
+    request<{ snapshot: WorkspaceSnapshotDto }>(`/api/ledger/entries/${entryId}/post`, {
+      method: 'POST',
+      body: JSON.stringify({ evidenceReference }),
+    }),
+
+  // Reconciliation
+  createStatement: (body: {
+    accountCode: 'OPN' | 'SDC';
+    reference: string;
+    periodStart: string;
+    periodEnd: string;
+    openingBalance: string;
+    closingBalance: string;
+  }) => request<{ id: string; snapshot: WorkspaceSnapshotDto }>('/api/reconciliation/statements', { method: 'POST', body: JSON.stringify(body) }),
+  addStatementLine: (
+    statementId: string,
+    body: { direction: 'Receipt' | 'Disbursement'; amount: string; occurredOn: string; reference?: string; description?: string }
+  ) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>(`/api/reconciliation/statements/${statementId}/lines`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  matchStatementLine: (statementLineId: string, ledgerEntryId: string) =>
+    request<{ snapshot: WorkspaceSnapshotDto }>(`/api/reconciliation/lines/${statementLineId}/match`, {
+      method: 'POST',
+      body: JSON.stringify({ ledgerEntryId }),
+    }),
+
+  // Parties & File Roles
+  createParty: (body: { displayName: string; partyType: 'Individual' | 'Organization'; notes?: string }) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>('/api/parties', { method: 'POST', body: JSON.stringify(body) }),
+  assignPartyFileRole: (body: { partyId: string; officeFileId: string; role: string }) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>('/api/party-file-roles', { method: 'POST', body: JSON.stringify(body) }),
+
+  // SDC Subledger & Holds
+  recordClientEntry: (body: {
+    entryType: 'Allocation' | 'Payment';
+    partyId: string;
+    sourceLedgerEntryId: string;
+    amount: string;
+    occurredOn: string;
+    reference?: string;
+    notes?: string;
+    officeFileId?: string;
+    promoterPartyId?: string;
+    rightsHolderPartyId?: string;
+    projectReference?: string;
+    propertyUnitReference?: string;
+  }) => request<{ id: string; snapshot: WorkspaceSnapshotDto }>('/api/subledger/entries', { method: 'POST', body: JSON.stringify(body) }),
+  reverseClientEntry: (originalEntryId: string, body: { occurredOn: string; notes: string; amount?: string }) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>(`/api/subledger/entries/${originalEntryId}/reverse`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  createHold: (body: { sourceLedgerEntryId: string; amount: string; reason: string }) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>('/api/subledger/holds', { method: 'POST', body: JSON.stringify(body) }),
+  releaseHold: (holdId: string, body: { amount: string; reason: string }) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>(`/api/subledger/holds/${holdId}/release`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  // Loan Cheques
+  registerLoanCheque: (body: Record<string, string>) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>('/api/loan-cheques', { method: 'POST', body: JSON.stringify(body) }),
+  recordLoanChequeEvent: (
+    chequeId: string,
+    body: { eventType: string; reference?: string; notes?: string; sdcLedgerEntryId?: string }
+  ) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>(`/api/loan-cheques/${chequeId}/events`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  // Deposits & Tax & Settlements
+  recordDeposit: (body: Record<string, string>) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>('/api/deposits', { method: 'POST', body: JSON.stringify(body) }),
+  verifyDepositTax: (depositId: string, body: Record<string, string>) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>(`/api/deposits/${depositId}/verify-tax`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  prepareSettlement: (depositId: string) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>(`/api/deposits/${depositId}/prepare-settlement`, { method: 'POST' }),
+  recordSettlementChequeEvent: (chequeId: string, body: Record<string, string>) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>(`/api/settlement-cheques/${chequeId}/events`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  // Promoter Eligibility, Batches, Cheques & Report
+  extractPromoterEligibility: (body: { promoterPartyId: string; periodStart: string; periodEnd: string }) =>
+    request<{ eligibility: PromoterEligibilityResultDto }>('/api/promoter/eligibility', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  createPromoterBatch: (body: { promoterPartyId: string; periodStart: string; periodEnd: string; selectedCandidateKeys: string[] }) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>('/api/promoter/batches', { method: 'POST', body: JSON.stringify(body) }),
+  reviewPromoterBatchLine: (
+    batchId: string,
+    body: { lineId: string; lineKind: 'Allocation' | 'DepositNet'; decision: 'Included' | 'Excluded' | 'Deferred'; proposedAmount?: string; reason?: string }
+  ) =>
+    request<{ snapshot: WorkspaceSnapshotDto }>(`/api/promoter/batches/${batchId}/review-line`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  approvePromoterBatch: (batchId: string) =>
+    request<{ snapshot: WorkspaceSnapshotDto }>(`/api/promoter/batches/${batchId}/approve`, { method: 'POST' }),
+  cancelPromoterBatch: (batchId: string) =>
+    request<{ snapshot: WorkspaceSnapshotDto }>(`/api/promoter/batches/${batchId}/cancel`, { method: 'POST' }),
+  issuePromoterCheque: (batchId: string, body: { chequeNumber: string; chequeDate: string }) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>(`/api/promoter/batches/${batchId}/issue-cheque`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  recordPromoterChequeEvent: (
+    chequeId: string,
+    body: { eventType: string; evidenceReference?: string; notes?: string; treasuryLedgerEntryId?: string }
+  ) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>(`/api/promoter/cheques/${chequeId}/events`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  getPromoterReport: (batchId: string) =>
+    request<{ report: PromoterReportSnapshotDto }>(`/api/promoter/batches/${batchId}/report`),
+
+  // Files & Legacy Movements & Legacy Parties
+  createFile: (body: { reference: string; title: string; openedOn: string }) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>('/api/files', { method: 'POST', body: JSON.stringify(body) }),
+  updateFileStatus: (fileId: string, status: 'Closed' | 'Archived') =>
+    request<{ snapshot: WorkspaceSnapshotDto }>(`/api/files/${fileId}/status`, {
+      method: 'POST',
+      body: JSON.stringify({ status }),
+    }),
+  registerMovement: (body: Record<string, string>) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>('/api/movements', { method: 'POST', body: JSON.stringify(body) }),
+  settleMovement: (movementId: string, status: 'Confirmed' | 'Rejected', note?: string) =>
+    request<{ snapshot: WorkspaceSnapshotDto }>(`/api/movements/${movementId}/settle`, {
+      method: 'POST',
+      body: JSON.stringify({ status, note }),
+    }),
+  addLegacyParty: (body: { officeFileId?: string; fullName: string; role: string }) =>
+    request<{ id: string; snapshot: WorkspaceSnapshotDto }>('/api/legacy-parties', { method: 'POST', body: JSON.stringify(body) }),
+};

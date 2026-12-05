@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --brand-navy: #203A5C;
+    --brand-navy-hover: #172B45;
+    --brand-gold: #B68A4B;
+    --page-bg: #F3F5F8;
+    --surface-bg: #FFFFFF;
+    --border-subtle: #E2E8F0;
+    --text-primary: #1F2937;
+    --text-muted: #64748B;
+  }
+
+  html {
+    font-family: 'IBM Plex Sans Arabic', 'Segoe UI', Tahoma, Arial, sans-serif;
+    direction: rtl;
+  }
+
+  body {
+    background-color: var(--page-bg);
+    color: var(--text-primary);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.mono-num {
+  font-family: 'IBM Plex Mono', 'IBM Plex Sans Arabic', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-container {
+    position: static !important;
+    inset: auto !important;
+    overflow: visible !important;
+    background: #FFFFFF !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .print-table th,
+  .print-table td {
+    border-color: #CBD5E1 !important;
+    padding: 4px 6px !important;
+    font-size: 10.5px !important;
+  }
+}

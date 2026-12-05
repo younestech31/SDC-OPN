@@ -1,0 +1,1022 @@
+<Window x:Class="NotaryPro.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ComptaOPN — تسيير مكتب التوثيق"
+        Width="1360"
+        Height="900"
+        MinWidth="1080"
+        MinHeight="720"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource PageBrush}"
+        FlowDirection="RightToLeft"
+        FontFamily="Segoe UI">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="{StaticResource BrandBrush}" Padding="26,18">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="ComptaOPN" FontSize="22" FontWeight="Bold" Foreground="White" />
+                    <TextBlock Text="إدارة الملفات والحركات اليومية" FontSize="12" Foreground="#D9E3EF" Margin="0,3,0,0" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left">
+                    <TextBlock Text="نموذج أولي داخلي" Foreground="White" FontWeight="SemiBold" HorizontalAlignment="Left" />
+                    <TextBlock Text="WPF · Windows · Offline" Foreground="#D9E3EF" FontSize="11" HorizontalAlignment="Left" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24">
+                <Border Background="#FFF2D9" BorderBrush="#E8C98D" BorderThickness="1" CornerRadius="10" Padding="14" Margin="0,0,0,18">
+                    <StackPanel>
+                        <TextBlock Text="تنبيه مهم — النسخة الأولية غير معتمدة محاسبياً" FontWeight="Bold" Foreground="#7A4B00" FontSize="14" />
+                        <TextBlock Text="اجتازت النسخ الاحتياطي والاستعادة اختبارات Windows آلية على بيانات اصطناعية. لم تُختبر بعد الوسائط الخارجية أو جهاز النشر، ولا تمثل الحركات قيوداً محاسبية معتمدة. لا تُدخل بيانات المكتب الحقيقية قبل استكمال شروط الاستخدام الواقعي."
+                                   Foreground="#7A4B00" FontSize="12" TextWrapping="Wrap" Margin="0,5,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <DockPanel Margin="0,0,0,14">
+                    <StackPanel DockPanel.Dock="Right">
+                        <TextBlock Text="لوحة المتابعة" FontSize="24" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                        <TextBlock Text="نظرة سريعة على الملفات والحركات المسجلة" FontSize="12" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                        <Button Content="إنشاء نسخة احتياطية" Click="CreateBackup_Click"
+                                Background="#E8EDF4" Foreground="{StaticResource BrandBrush}" Margin="0,0,8,0" />
+                        <Button Content="تحديث العرض" Command="{Binding RefreshCommand}"
+                                Background="#E8EDF4" Foreground="{StaticResource BrandBrush}" />
+                    </StackPanel>
+                </DockPanel>
+
+                <UniformGrid Columns="3" Margin="0,0,0,18">
+                    <Border Background="White" CornerRadius="10" Padding="18" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="إجمالي الملفات" Foreground="{StaticResource MutedBrush}" FontSize="12" />
+                            <TextBlock Text="{Binding TotalFiles}" Foreground="{StaticResource BrandBrush}" FontSize="28" FontWeight="Bold" Margin="0,7,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Background="White" CornerRadius="10" Padding="18" Margin="4,0,4,0">
+                        <StackPanel>
+                            <TextBlock Text="الملفات المفتوحة" Foreground="{StaticResource MutedBrush}" FontSize="12" />
+                            <TextBlock Text="{Binding OpenFiles}" Foreground="{StaticResource BrandBrush}" FontSize="28" FontWeight="Bold" Margin="0,7,0,0" />
+                        </StackPanel>
+                    </Border>
+                    <Border Background="White" CornerRadius="10" Padding="18" Margin="8,0,0,0">
+                        <StackPanel>
+                            <TextBlock Text="الحركات المسجلة" Foreground="{StaticResource MutedBrush}" FontSize="12" />
+                            <TextBlock Text="{Binding TotalMovements}" Foreground="{StaticResource BrandBrush}" FontSize="28" FontWeight="Bold" Margin="0,7,0,0" />
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <Border Background="White" CornerRadius="10" Padding="18" Margin="0,0,0,18">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.7*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                            <TextBlock Text="دفتر حساب المكتب OPN" FontSize="17" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                            <TextBlock Text="الرصيد المرحّل — لا يشمل الحركات التي تنتظر الإثبات" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,4" />
+                            <TextBlock Text="{Binding OpnBalanceText, StringFormat={}{0} دج}" FontSize="26" FontWeight="Bold" Foreground="{StaticResource BrandBrush}" Margin="0,0,0,10" />
+                            <DataGrid ItemsSource="{Binding OpnEntries}"
+                                      SelectedValuePath="Id"
+                                      SelectedValue="{Binding SelectedOpnEntryId, Mode=TwoWay}"
+                                      MinHeight="170"
+                                      MaxHeight="230">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="التاريخ" Binding="{Binding OccurredOnText}" Width="95" />
+                                    <DataGridTextColumn Header="النوع" Binding="{Binding DirectionLabel}" Width="65" />
+                                    <DataGridTextColumn Header="المبلغ (دج)" Binding="{Binding AmountText}" Width="105" />
+                                    <DataGridTextColumn Header="مرجع الحركة" Binding="{Binding Reference}" Width="130" />
+                                    <DataGridTextColumn Header="مرجع الإثبات" Binding="{Binding EvidenceReference}" Width="130" />
+                                    <DataGridTextColumn Header="الحالة" Binding="{Binding StatusLabel}" Width="95" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                            <TextBlock Text="تسجيل حركة OPN" FontSize="17" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                            <TextBlock Text="تبدأ الحركة قيد الإثبات ولا تؤثر في الرصيد قبل ترحيلها" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,8" />
+                            <TextBlock Text="نوع الحركة" FontSize="12" FontWeight="SemiBold" />
+                            <ComboBox ItemsSource="{Binding OpnDirectionOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedOpnDirection}" />
+                            <TextBlock Text="تاريخ الحركة" FontSize="12" FontWeight="SemiBold" />
+                            <DatePicker SelectedDate="{Binding OpnDate, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="المبلغ بالدينار" FontSize="12" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding OpnAmountText, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="مرجع المستند (اختياري)" FontSize="12" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding OpnReference, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="ملاحظات (اختياري)" FontSize="12" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding OpnNotes, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Content="تسجيل حركة OPN" Command="{Binding RegisterOpnEntryCommand}" HorizontalAlignment="Stretch" Margin="0,4,0,10" />
+                            <TextBlock Text="ترحيل الحركة المحددة بعد الإثبات" FontSize="12" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding OpnEvidenceReference, UpdateSourceTrigger=PropertyChanged}" ToolTip="أدخل مرجع الوصل أو المستند المؤيد" />
+                            <Button Content="ترحيل وإدراجها في الرصيد" Command="{Binding PostSelectedOpnEntryCommand}" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Background="White" CornerRadius="10" Padding="18" Margin="0,0,0,18">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.7*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                            <TextBlock Text="دفتر حساب الزبائن SDC" FontSize="17" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                            <TextBlock Text="الرصيد المرحّل — لا يحتسب الشيك المستلم أو المودع قبل إثبات التحصيل الفعلي" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,4" />
+                            <TextBlock Text="{Binding SdcBalanceText, StringFormat={}{0} دج}" FontSize="26" FontWeight="Bold" Foreground="{StaticResource BrandBrush}" Margin="0,0,0,10" />
+                            <DataGrid ItemsSource="{Binding SdcEntries}"
+                                      SelectedValuePath="Id"
+                                      SelectedValue="{Binding SelectedSdcEntryId, Mode=TwoWay}"
+                                      MinHeight="170"
+                                      MaxHeight="230">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="التاريخ" Binding="{Binding OccurredOnText}" Width="95" />
+                                    <DataGridTextColumn Header="النوع" Binding="{Binding DirectionLabel}" Width="65" />
+                                    <DataGridTextColumn Header="المبلغ (دج)" Binding="{Binding AmountText}" Width="105" />
+                                    <DataGridTextColumn Header="مرجع الحركة" Binding="{Binding Reference}" Width="130" />
+                                    <DataGridTextColumn Header="مرجع الإثبات" Binding="{Binding EvidenceReference}" Width="130" />
+                                    <DataGridTextColumn Header="الحالة" Binding="{Binding StatusLabel}" Width="95" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                            <TextBlock Text="تسجيل حركة SDC" FontSize="17" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                            <TextBlock Text="لا ترحّل قبض الشيك إلا بعد ظهور قيد التحصيل الفعلي في كشف حساب SDC" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,8" TextWrapping="Wrap" />
+                            <TextBlock Text="نوع الحركة" FontSize="12" FontWeight="SemiBold" />
+                            <ComboBox ItemsSource="{Binding OpnDirectionOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedSdcDirection}" />
+                            <TextBlock Text="تاريخ الحركة" FontSize="12" FontWeight="SemiBold" />
+                            <DatePicker SelectedDate="{Binding SdcDate, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="المبلغ بالدينار" FontSize="12" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding SdcAmountText, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="مرجع المستند (اختياري)" FontSize="12" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding SdcReference, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="ملاحظات (اختياري)" FontSize="12" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding SdcNotes, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Content="تسجيل حركة SDC" Command="{Binding RegisterSdcEntryCommand}" HorizontalAlignment="Stretch" Margin="0,4,0,10" />
+                            <TextBlock Text="مرجع كشف الحساب/إثبات التحصيل" FontSize="12" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding SdcEvidenceReference, UpdateSourceTrigger=PropertyChanged}" ToolTip="أدخل مرجع كشف الحساب الذي يثبت القيد الفعلي" />
+                            <Button Content="ترحيل وإدراجها في الرصيد" Command="{Binding PostSelectedSdcEntryCommand}" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <Border Background="White" CornerRadius="10" Padding="18" Margin="0,0,0,18">
+                    <StackPanel>
+                        <TextBlock Text="مطابقة كشف الخزينة — OPN / SDC" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                        <TextBlock Text="سجّل بيانات الكشف كما وردت، ثم أضف سطوره وطابقها يدوياً مع الحركات المرحلة. لا تنشئ المطابقة قيوداً ولا تعدّل الأرصدة." FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,12" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.1*" />
+                                <ColumnDefinition Width="1.9*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                <TextBlock Text="الحساب" FontWeight="SemiBold" />
+                                <ComboBox ItemsSource="{Binding TreasuryAccountOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedReconciliationAccount}" />
+                                <TextBlock Text="مرجع الكشف" FontWeight="SemiBold" Margin="0,7,0,0" />
+                                <TextBox Text="{Binding StatementReference, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Text="بداية الفترة" FontWeight="SemiBold" Margin="0,7,0,0" />
+                                <DatePicker SelectedDate="{Binding StatementPeriodStart}" />
+                                <TextBlock Text="نهاية الفترة" FontWeight="SemiBold" Margin="0,7,0,0" />
+                                <DatePicker SelectedDate="{Binding StatementPeriodEnd}" />
+                                <TextBlock Text="رصيد بداية الفترة (دج)" FontWeight="SemiBold" Margin="0,7,0,0" />
+                                <TextBox Text="{Binding StatementOpeningBalanceText, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Text="رصيد نهاية الفترة (دج)" FontWeight="SemiBold" Margin="0,7,0,0" />
+                                <TextBox Text="{Binding StatementClosingBalanceText, UpdateSourceTrigger=PropertyChanged}" />
+                                <Button Content="تسجيل كشف الخزينة" Command="{Binding CreateTreasuryStatementCommand}" Margin="0,8,0,0" />
+                                <Button Content="تحديث كشوف الحساب" Command="{Binding RefreshTreasuryReconciliationCommand}" Margin="0,4,0,0" />
+                                <TextBlock Text="الكشوف المسجلة" FontWeight="SemiBold" Margin="0,12,0,4" />
+                                <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding TreasuryStatements}" SelectedValuePath="Id" SelectedValue="{Binding SelectedStatementId, Mode=TwoWay}" MinHeight="130" MaxHeight="190">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="المرجع" Binding="{Binding Reference}" Width="*" />
+                                        <DataGridTextColumn Header="الفترة" Binding="{Binding PeriodText}" Width="150" />
+                                        <DataGridTextColumn Header="الافتتاحي" Binding="{Binding OpeningBalanceText}" Width="90" />
+                                        <DataGridTextColumn Header="الختامي" Binding="{Binding ClosingBalanceText}" Width="90" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                <TextBlock Text="ملخص المطابقة" FontWeight="Bold" />
+                                <TextBlock Text="{Binding ReconciliationSummaryText}" TextWrapping="Wrap" Foreground="{StaticResource TextBrush}" Background="#F1F5F9" Padding="10" Margin="0,5,0,10" />
+                                <TextBlock Text="إضافة سطر من كشف الخزينة" FontWeight="SemiBold" />
+                                <Grid Margin="0,4,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox Grid.Column="0" ItemsSource="{Binding OpnDirectionOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedStatementLineDirection}" />
+                                    <DatePicker Grid.Column="1" SelectedDate="{Binding StatementLineDate}" Margin="4,0" />
+                                    <TextBox Grid.Column="2" Text="{Binding StatementLineAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="المبلغ بالدينار" />
+                                </Grid>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="2*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding StatementLineReference, UpdateSourceTrigger=PropertyChanged}" ToolTip="مرجع السطر" Margin="0,0,4,0" />
+                                    <TextBox Grid.Column="1" Text="{Binding StatementLineDescription, UpdateSourceTrigger=PropertyChanged}" ToolTip="وصف السطر (اختياري)" />
+                                </Grid>
+                                <Button Content="إضافة سطر إلى الكشف" Command="{Binding AddTreasuryStatementLineCommand}" HorizontalAlignment="Stretch" />
+                                <TextBlock Text="سطور الكشف" FontWeight="SemiBold" Margin="0,10,0,4" />
+                                <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding TreasuryStatementLines}" SelectedValuePath="Id" SelectedValue="{Binding SelectedStatementLineId, Mode=TwoWay}" MinHeight="120" MaxHeight="170">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="التاريخ" Binding="{Binding OccurredOnText}" Width="85" />
+                                        <DataGridTextColumn Header="النوع" Binding="{Binding DirectionLabel}" Width="55" />
+                                        <DataGridTextColumn Header="المبلغ" Binding="{Binding AmountText}" Width="95" />
+                                        <DataGridTextColumn Header="المرجع" Binding="{Binding Reference}" Width="*" />
+                                        <DataGridTextColumn Header="الحالة" Binding="{Binding MatchStatusLabel}" Width="85" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <TextBlock Text="حركات الدفتر المرحلة غير المطابقة — للحساب نفسه فقط" FontWeight="SemiBold" Margin="0,10,0,4" />
+                                <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding TreasuryMatchCandidates}" SelectedValuePath="Id" SelectedValue="{Binding SelectedReconciliationLedgerEntryId, Mode=TwoWay}" MinHeight="100" MaxHeight="145">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="التاريخ" Binding="{Binding OccurredOnText}" Width="85" />
+                                        <DataGridTextColumn Header="النوع" Binding="{Binding DirectionLabel}" Width="55" />
+                                        <DataGridTextColumn Header="المبلغ" Binding="{Binding AmountText}" Width="95" />
+                                        <DataGridTextColumn Header="المرجع" Binding="{Binding Reference}" Width="*" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <Button Content="مطابقة السطر المحدد مع الحركة المحددة" Command="{Binding MatchTreasuryStatementLineCommand}" Margin="0,6,0,0" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White" CornerRadius="10" Padding="18" Margin="0,0,0,18">
+                    <StackPanel>
+                        <TextBlock Text="الدفتر الفرعي للزبائن — SDC" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                        <TextBlock Text="كل رصيد مشتق من التخصيصات والمدفوعات والتصحيحات المرتبطة بحركات SDC المرحلة. لا تدخل الحركات المعلقة، ويظل الجزء غير الموزع ظاهراً." FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,10" />
+                        <TextBlock Text="{Binding ClientLedgerSummaryText}" TextWrapping="Wrap" Background="#F1F5F9" Foreground="{StaticResource TextBrush}" Padding="10" Margin="0,0,0,12" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.05*" />
+                                <ColumnDefinition Width="1.95*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+                                <TextBlock Text="إنشاء طرف" FontWeight="Bold" />
+                                <TextBlock Text="الاسم أو التسمية" FontWeight="SemiBold" Margin="0,6,0,0" />
+                                <TextBox Text="{Binding NewClientName, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBlock Text="نوع الطرف" FontWeight="SemiBold" Margin="0,6,0,0" />
+                                <ComboBox ItemsSource="{Binding ClientTypeOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedClientType}" />
+                                <Button Content="إنشاء الطرف" Command="{Binding CreateClientCommand}" Margin="0,8,0,10" />
+                                <TextBlock Text="الأطراف المسجلون" FontWeight="SemiBold" />
+                                <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding SdcClients}" SelectedValuePath="Id" SelectedValue="{Binding SelectedClientId, Mode=TwoWay}" MinHeight="170" MaxHeight="220">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="الاسم" Binding="{Binding DisplayName}" Width="*" />
+                                        <DataGridTextColumn Header="النوع" Binding="{Binding PartyTypeLabel}" Width="100" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <Button Content="تحديث دفتر الزبون المحدد" Command="{Binding RefreshClientSubledgerCommand}" Margin="0,6,0,0" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                <TextBlock Text="حركات SDC المرحلة المتاحة للتخصيص أو الدفع" FontWeight="Bold" />
+                                <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding SdcClientSourceEntries}" SelectedValuePath="Id" SelectedValue="{Binding SelectedClientSourceLedgerEntryId, Mode=TwoWay}" MinHeight="120" MaxHeight="160" Margin="0,5,0,8">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="التاريخ" Binding="{Binding OccurredOnText}" Width="85" />
+                                        <DataGridTextColumn Header="الاتجاه" Binding="{Binding DirectionLabel}" Width="65" />
+                                        <DataGridTextColumn Header="المبلغ" Binding="{Binding AmountText}" Width="95" />
+                                        <DataGridTextColumn Header="موزع" Binding="{Binding DistributedAmountText}" Width="85" />
+                                        <DataGridTextColumn Header="محجوز" Binding="{Binding HeldAmountText}" Width="85" />
+                                        <DataGridTextColumn Header="متاح" Binding="{Binding AvailableAmountText}" Width="85" />
+                                        <DataGridTextColumn Header="شيك القرض" Binding="{Binding IncomingChequeNumber}" Width="110" />
+                                        <DataGridTextColumn Header="المرجع" Binding="{Binding Reference}" Width="*" />
+                                        <DataGridTextColumn Header="الحالة" Binding="{Binding StatusLabel}" Width="70" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="2*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding ClientAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="المبلغ بالدينار" Margin="0,0,4,0" />
+                                    <DatePicker Grid.Column="1" SelectedDate="{Binding ClientEventDate}" Margin="4,0" />
+                                    <TextBox Grid.Column="2" Text="{Binding ClientReference, UpdateSourceTrigger=PropertyChanged}" ToolTip="مرجع الملف أو المستند" Margin="4,0,0,0" />
+                                </Grid>
+                                <TextBox Text="{Binding ClientNotes, UpdateSourceTrigger=PropertyChanged}" ToolTip="وصف العملية أو ملاحظاتها" Margin="0,0,0,6" />
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox Grid.Column="0" ItemsSource="{Binding Files}" DisplayMemberPath="Reference" SelectedValuePath="Id" SelectedValue="{Binding SelectedClientOfficeFileId}" ToolTip="ملف التوثيق" Margin="0,0,4,0" />
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding SdcClients}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding SelectedPromoterPartyId}" ToolTip="المرقي العقاري" Margin="4,0" />
+                                    <ComboBox Grid.Column="2" ItemsSource="{Binding SdcClients}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding SelectedRightsHolderPartyId}" ToolTip="صاحب الحق" Margin="4,0,0,0" />
+                                </Grid>
+                                <Grid Margin="0,0,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding ClientProjectReference, UpdateSourceTrigger=PropertyChanged}" ToolTip="مرجع المشروع" Margin="0,0,4,0" />
+                                    <TextBox Grid.Column="1" Text="{Binding ClientPropertyUnitReference, UpdateSourceTrigger=PropertyChanged}" ToolTip="مرجع العقار أو الوحدة" Margin="4,0,0,0" />
+                                </Grid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0" Content="تخصيص مقبوض للزبون" Command="{Binding AllocateClientReceiptCommand}" Margin="0,0,4,0" />
+                                    <Button Grid.Column="1" Content="تسجيل دفع للزبون" Command="{Binding RecordClientPaymentCommand}" Margin="4,0,0,0" />
+                                </Grid>
+                                <TextBlock Text="حجز مبلغ غير مسند" FontWeight="Bold" Margin="0,10,0,4" />
+                                <Grid Margin="0,0,0,5">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding HoldAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="مبلغ الحجز" Margin="0,0,4,0" />
+                                    <TextBox Grid.Column="1" Text="{Binding HoldReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="سبب التعليق الإلزامي" Margin="4,0" />
+                                    <Button Grid.Column="2" Content="حجز المبلغ" Command="{Binding HoldSelectedSdcReceiptCommand}" Margin="4,0,0,0" />
+                                </Grid>
+                                <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding SdcAllocationHoldRows}" SelectedValuePath="Id" SelectedValue="{Binding SelectedHoldId, Mode=TwoWay}" MinHeight="95" MaxHeight="140">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="مرجع المصدر" Binding="{Binding SourceReference}" Width="*" />
+                                        <DataGridTextColumn Header="المحجوز" Binding="{Binding AmountText}" Width="85" />
+                                        <DataGridTextColumn Header="مفرج" Binding="{Binding ReleasedAmountText}" Width="85" />
+                                        <DataGridTextColumn Header="متبقٍ" Binding="{Binding RemainingAmountText}" Width="85" />
+                                        <DataGridTextColumn Header="السبب" Binding="{Binding Reason}" Width="*" />
+                                        <DataGridTextColumn Header="الحالة" Binding="{Binding StatusLabel}" Width="85" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <Grid Margin="0,5,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="2*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding ReleaseAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="مبلغ الإفراج الجزئي" Margin="0,0,4,0" />
+                                    <TextBox Grid.Column="1" Text="{Binding ReleaseReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="سبب الإفراج الإلزامي" Margin="4,0" />
+                                    <Button Grid.Column="2" Content="إفراج عن المبلغ" Command="{Binding ReleaseSelectedSdcHoldCommand}" Margin="4,0,0,0" />
+                                </Grid>
+                                <TextBlock Text="الدفتر الزمني للزبون المحدد" FontWeight="Bold" Margin="0,10,0,4" />
+                                <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding SdcClientLedgerRows}" SelectedValuePath="Id" SelectedValue="{Binding SelectedClientLedgerEntryId, Mode=TwoWay}" MinHeight="145" MaxHeight="205">
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="التاريخ" Binding="{Binding OccurredOnText}" Width="85" />
+                                        <DataGridTextColumn Header="العملية" Binding="{Binding EntryTypeLabel}" Width="90" />
+                                        <DataGridTextColumn Header="الجهة" Binding="{Binding DirectionLabel}" Width="65" />
+                                        <DataGridTextColumn Header="المبلغ" Binding="{Binding AmountText}" Width="90" />
+                                        <DataGridTextColumn Header="الرصيد الجاري" Binding="{Binding RunningBalanceText}" Width="105" />
+                                        <DataGridTextColumn Header="مرجع الملف/المستند" Binding="{Binding Reference}" Width="*" />
+                                        <DataGridTextColumn Header="شيك القرض المصدر" Binding="{Binding IncomingChequeNumber}" Width="120" />
+                                        <DataGridTextColumn Header="ملف التوثيق" Binding="{Binding OfficeFileReference}" Width="100" />
+                                        <DataGridTextColumn Header="المشروع" Binding="{Binding ProjectReference}" Width="100" />
+                                        <DataGridTextColumn Header="العقار/الوحدة" Binding="{Binding PropertyUnitReference}" Width="110" />
+                                        <DataGridTextColumn Header="المرقي" Binding="{Binding PromoterName}" Width="120" />
+                                        <DataGridTextColumn Header="صاحب الحق" Binding="{Binding RightsHolderName}" Width="120" />
+                                    </DataGrid.Columns>
+                                </DataGrid>
+                                <Grid Margin="0,7,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="2*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0" Text="{Binding ClientCorrectionAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="مبلغ التصحيح" Margin="0,0,4,0" />
+                                    <DatePicker Grid.Column="1" SelectedDate="{Binding ClientCorrectionDate}" Margin="4,0" />
+                                    <TextBox Grid.Column="2" Text="{Binding ClientCorrectionReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="سبب التصحيح الإلزامي" Margin="4,0,0,0" />
+                                </Grid>
+                                <Button Content="تسجيل تصحيح عكسي للسطر المحدد" Command="{Binding CorrectClientLedgerEntryCommand}" Margin="0,5,0,0" />
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White" CornerRadius="10" Padding="18" Margin="0,0,0,18">
+                    <StackPanel>
+                        <TextBlock Text="شيكات القروض البنكية الواردة" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                        <TextBlock Text="تسجيل الشيك لا يضيف رصيداً إلى SDC. لا يُعتمد التحصيل إلا بعد ربط الشيك بحركة قبض SDC مرحلة وبنفس المبلغ." FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,10" />
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Grid.Column="0" ItemsSource="{Binding SdcClients}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding SelectedChequeBankPartyId}" ToolTip="البنك" Margin="0,0,4,0" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding SdcClients}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding SelectedChequeBorrowerPartyId}" ToolTip="المقترض" Margin="4,0" />
+                            <ComboBox Grid.Column="2" ItemsSource="{Binding SdcClients}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding SelectedChequePromoterPartyId}" ToolTip="المرقي العقاري (اختياري)" Margin="4,0" />
+                            <ComboBox Grid.Column="3" ItemsSource="{Binding Files}" DisplayMemberPath="Reference" SelectedValuePath="Id" SelectedValue="{Binding SelectedChequeOfficeFileId}" ToolTip="ملف التوثيق" Margin="4,0,0,0" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding IncomingChequeNumber, UpdateSourceTrigger=PropertyChanged}" ToolTip="رقم الشيك" Margin="0,0,4,0" />
+                            <DatePicker Grid.Column="1" SelectedDate="{Binding IncomingChequeDate}" Margin="4,0" />
+                            <TextBox Grid.Column="2" Text="{Binding IncomingLoanReference, UpdateSourceTrigger=PropertyChanged}" ToolTip="مرجع القرض" Margin="4,0" />
+                            <TextBox Grid.Column="3" Text="{Binding IncomingChequeReceiptReference, UpdateSourceTrigger=PropertyChanged}" ToolTip="مرجع استلام الشيك" Margin="4,0,0,0" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding ApprovedLoanAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="مبلغ القرض الموافق عليه" Margin="0,0,4,0" />
+                            <TextBox Grid.Column="1" Text="{Binding ReleasedLoanAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="المبلغ المحرر فعلياً" Margin="4,0" />
+                            <TextBox Grid.Column="2" Text="{Binding IncomingChequeAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="قيمة الشيك المستلم" Margin="4,0" />
+                            <Button Grid.Column="3" Content="تسجيل الشيك المستلم" Command="{Binding RegisterIncomingLoanChequeCommand}" Margin="4,0,0,0" />
+                        </Grid>
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding IncomingChequeProjectReference, UpdateSourceTrigger=PropertyChanged}" ToolTip="مرجع المشروع" Margin="0,0,4,0" />
+                            <TextBox Grid.Column="1" Text="{Binding IncomingChequePropertyReference, UpdateSourceTrigger=PropertyChanged}" ToolTip="مرجع العقار أو الوحدة" Margin="4,0,0,0" />
+                        </Grid>
+                        <Button Content="تحديث سجل الشيك المحدد" Command="{Binding RefreshIncomingLoanChequesCommand}" HorizontalAlignment="Left" Margin="0,0,0,5" />
+                        <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding IncomingLoanChequeRows}" SelectedValuePath="Id" SelectedValue="{Binding SelectedIncomingChequeId, Mode=TwoWay}" MinHeight="135" MaxHeight="210">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="رقم الشيك" Binding="{Binding ChequeNumber}" Width="100" />
+                                <DataGridTextColumn Header="البنك" Binding="{Binding BankName}" Width="*" />
+                                <DataGridTextColumn Header="المقترض" Binding="{Binding BorrowerName}" Width="*" />
+                                <DataGridTextColumn Header="تاريخ الشيك" Binding="{Binding ChequeDateText}" Width="90" />
+                                <DataGridTextColumn Header="موافق عليه" Binding="{Binding ApprovedAmountText}" Width="100" />
+                                <DataGridTextColumn Header="محرر" Binding="{Binding ReleasedAmountText}" Width="100" />
+                                <DataGridTextColumn Header="قيمة الشيك" Binding="{Binding ChequeAmountText}" Width="100" />
+                                <DataGridTextColumn Header="ملف" Binding="{Binding OfficeFileReference}" Width="110" />
+                                <DataGridTextColumn Header="مرجع القرض" Binding="{Binding LoanReference}" Width="110" />
+                                <DataGridTextColumn Header="المرقي" Binding="{Binding PromoterName}" Width="120" />
+                                <DataGridTextColumn Header="المشروع" Binding="{Binding ProjectReference}" Width="100" />
+                                <DataGridTextColumn Header="العقار/الوحدة" Binding="{Binding PropertyUnitReference}" Width="110" />
+                                <DataGridTextColumn Header="الحالة" Binding="{Binding StatusLabel}" Width="100" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="تحديث حالة الشيك المحدد" FontWeight="Bold" Margin="0,10,0,4" />
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="2*" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Grid.Column="0" ItemsSource="{Binding IncomingChequeSdcReceipts}" DisplayMemberPath="DisplayText" SelectedValuePath="Id" SelectedValue="{Binding SelectedChequeSdcEntryId}" ToolTip="حركة قبض SDC المرحلة لإثبات التحصيل" Margin="0,0,4,0" />
+                            <TextBox Grid.Column="1" Text="{Binding ChequeEventReference, UpdateSourceTrigger=PropertyChanged}" ToolTip="مرجع الإيداع أو الحدث" Margin="4,0" />
+                            <TextBox Grid.Column="2" Text="{Binding ChequeEventReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="سبب الإرجاع أو الرفض أو الإلغاء" Margin="4,0,0,0" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="إيداع" Command="{Binding DepositIncomingLoanChequeCommand}" Margin="0,0,3,0" />
+                            <Button Grid.Column="1" Content="قيد التحصيل" Command="{Binding PendingIncomingLoanChequeCommand}" Margin="3,0" />
+                            <Button Grid.Column="2" Content="تأكيد التحصيل" Command="{Binding CollectIncomingLoanChequeCommand}" Margin="3,0" />
+                            <Button Grid.Column="3" Content="إرجاع" Command="{Binding ReturnIncomingLoanChequeCommand}" Margin="3,0" />
+                            <Button Grid.Column="4" Content="رفض" Command="{Binding RejectIncomingLoanChequeCommand}" Margin="3,0" />
+                            <Button Grid.Column="5" Content="إلغاء" Command="{Binding CancelIncomingLoanChequeCommand}" Margin="3,0,0,0" />
+                        </Grid>
+                        <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding IncomingChequeEventRows}" MinHeight="90" MaxHeight="150">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="#" Binding="{Binding Sequence}" Width="40" />
+                                <DataGridTextColumn Header="الحدث" Binding="{Binding EventTypeLabel}" Width="110" />
+                                <DataGridTextColumn Header="التاريخ" Binding="{Binding OccurredAtText}" Width="135" />
+                                <DataGridTextColumn Header="المرجع" Binding="{Binding Reference}" Width="*" />
+                                <DataGridTextColumn Header="الملاحظات/السبب" Binding="{Binding Notes}" Width="*" />
+                                <DataGridTextColumn Header="حركة SDC" Binding="{Binding SdcLedgerEntryIdText}" Width="180" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White" CornerRadius="10" Padding="18" Margin="0,0,0,18">
+                    <StackPanel>
+                        <TextBlock Text="الودائع — بانتظار التحقق الجبائي" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                        <TextBlock Text="هذا سجل متابعة للوديعة فقط؛ لا ينشئ قيد قبض ولا يغيّر رصيد OPN أو SDC. المودع وصاحب الحق والمستفيد المحتمل أدوار مستقلة." FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,10" />
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Grid.Column="0" ItemsSource="{Binding DepositAccountOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedDepositAccountCode}" ToolTip="حساب الخزينة" Margin="0,0,4,0" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding Files}" DisplayMemberPath="Reference" SelectedValuePath="Id" SelectedValue="{Binding SelectedDepositOfficeFileId}" ToolTip="ملف التوثيق" Margin="4,0" />
+                            <DatePicker Grid.Column="2" SelectedDate="{Binding DepositDate}" Margin="4,0" />
+                            <TextBox Grid.Column="3" Text="{Binding DepositReference, UpdateSourceTrigger=PropertyChanged}" ToolTip="مرجع الوديعة" Margin="4,0,0,0" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Grid.Column="0" ItemsSource="{Binding SdcClients}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding SelectedDepositorPartyId}" ToolTip="المودع" Margin="0,0,4,0" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding SdcClients}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding SelectedRightsHolderPartyId}" ToolTip="صاحب الحق" Margin="4,0" />
+                            <ComboBox Grid.Column="2" ItemsSource="{Binding SdcClients}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding SelectedBeneficiaryPartyId}" ToolTip="المستفيد المحتمل (اختياري)" Margin="4,0,0,0" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding DepositAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="المبلغ الأصلي للوديعة" Margin="0,0,4,0" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding DepositSourceReceiptOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedDepositSourceLedgerEntryId}" ToolTip="لقيد قبض SDC مرحّل بالمبلغ المطابق (إلزامي لوديعة SDC)" Margin="4,0" />
+                            <TextBox Grid.Column="2" Text="{Binding DepositNotes, UpdateSourceTrigger=PropertyChanged}" ToolTip="ملاحظات" Margin="4,0" />
+                            <Button Grid.Column="3" Content="تسجيل الوديعة" Command="{Binding RegisterOfficeDepositCommand}" Margin="4,0,0,0" />
+                        </Grid>
+                        <Button Content="تحديث قائمة الودائع" Command="{Binding RefreshOfficeDepositsCommand}" HorizontalAlignment="Left" Margin="0,0,0,5" />
+                        <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding OfficeDepositRows}" MinHeight="130" MaxHeight="210">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="التاريخ" Binding="{Binding OccurredOnText}" Width="90" />
+                                <DataGridTextColumn Header="المرجع" Binding="{Binding Reference}" Width="120" />
+                                <DataGridTextColumn Header="الحساب" Binding="{Binding AccountLabel}" Width="140" />
+                                <DataGridTextColumn Header="المبلغ الأصلي" Binding="{Binding AmountText}" Width="110" />
+                                <DataGridTextColumn Header="قيد قبض SDC المصدر" Binding="{Binding SourceReceiptReference}" Width="190" />
+                                <DataGridTextColumn Header="الملف" Binding="{Binding OfficeFileReference}" Width="100" />
+                                <DataGridTextColumn Header="المودع" Binding="{Binding DepositorName}" Width="*" />
+                                <DataGridTextColumn Header="صاحب الحق" Binding="{Binding RightsHolderName}" Width="*" />
+                                <DataGridTextColumn Header="المستفيد المحتمل" Binding="{Binding BeneficiaryName}" Width="*" />
+                                <DataGridTextColumn Header="مرجع وثيقة الضريبة" Binding="{Binding TaxDocumentReference}" Width="130" />
+                                <DataGridTextColumn Header="الدين كما ورد" Binding="{Binding DocumentedDebtAmountText}" Width="100" />
+                                <DataGridTextColumn Header="القباضة" Binding="{Binding TaxOfficeName}" Width="130" />
+                                <DataGridTextColumn Header="الحالة" Binding="{Binding StatusLabel}" Width="145" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="وثيقة التحقق الجبائي" FontWeight="Bold" Margin="0,10,0,4" />
+                        <TextBlock Text="أدخل المبلغ كما هو مثبت في الوثيقة؛ الصفر مقبول ويعني عدم وجود دين مثبت. التطبيق لا يحسب الضريبة أو يحدد الخضوع." FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Grid.Column="0" ItemsSource="{Binding OfficeDepositRows}" DisplayMemberPath="DisplayText" SelectedValuePath="Id" SelectedValue="{Binding SelectedTaxVerificationDepositId}" ToolTip="الوديعة المعلقة" Margin="0,0,4,0" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding SdcClients}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding SelectedTaxOfficePartyId}" ToolTip="القباضة المصدرة" Margin="4,0" />
+                            <TextBox Grid.Column="2" Text="{Binding TaxDocumentReference, UpdateSourceTrigger=PropertyChanged}" ToolTip="مرجع وثيقة التحقق" Margin="4,0" />
+                            <DatePicker Grid.Column="3" SelectedDate="{Binding TaxDocumentDate}" Margin="4,0,0,0" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding DocumentedTaxDebtAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="مبلغ الدين كما ورد في الوثيقة (0 مسموح)" Margin="0,0,4,0" />
+                            <TextBox Grid.Column="1" Text="{Binding TaxVerificationNotes, UpdateSourceTrigger=PropertyChanged}" ToolTip="ملاحظات الوثيقة" Margin="4,0" />
+                            <Button Grid.Column="2" Content="اعتماد وثيقة التحقق" Command="{Binding RegisterTaxVerificationCommand}" Margin="4,0,0,0" />
+                        </Grid>
+                        <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding TaxVerificationRows}" MinHeight="90" MaxHeight="150">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="مرجع الوديعة" Binding="{Binding DepositReference}" Width="120" />
+                                <DataGridTextColumn Header="مرجع الوثيقة" Binding="{Binding DocumentReference}" Width="120" />
+                                <DataGridTextColumn Header="تاريخ الوثيقة" Binding="{Binding DocumentDateText}" Width="100" />
+                                <DataGridTextColumn Header="القباضة" Binding="{Binding TaxOfficeName}" Width="*" />
+                                <DataGridTextColumn Header="الدين كما ورد" Binding="{Binding DocumentedDebtAmountText}" Width="110" />
+                                <DataGridTextColumn Header="ملاحظات" Binding="{Binding Notes}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White" CornerRadius="10" Padding="18" Margin="0,0,0,18">
+                    <StackPanel>
+                        <TextBlock Text="استخراج المبالغ المرشحة لدفعة المرقي" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                        <TextBlock Text="تعرض هذه المرحلة التخصيصات المرتبطة بمقبوضات SDC المرحلة فعلياً فقط. تمويل القرض يحتاج حدث تحصيل مرتبطاً بقيد SDC، والتصحيحات تُخصم من المبلغ، والمبالغ المحجوزة لا تتحول إلى تخصيصات. هذه قائمة مرشحة للمراجعة وليست دفعة معتمدة." FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,10" />
+                        <TextBlock Text="{Binding PromoterEligibilitySummaryText}" TextWrapping="Wrap" Background="#F1F5F9" Foreground="{StaticResource TextBrush}" Padding="10" Margin="0,0,0,10" />
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Grid.Column="0" ItemsSource="{Binding PromoterEligibilityOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedEligibilityPromoterId}" ToolTip="اختر المرقي المرتبط بملفات التوثيق" Margin="0,0,4,0" />
+                            <DatePicker Grid.Column="1" SelectedDate="{Binding PromoterEligibilityPeriodStart}" ToolTip="بداية الفترة" Margin="4,0" />
+                            <DatePicker Grid.Column="2" SelectedDate="{Binding PromoterEligibilityPeriodEnd}" ToolTip="نهاية الفترة" Margin="4,0" />
+                            <Button Grid.Column="3" Content="استخراج المبالغ" Command="{Binding ExtractPromoterEligibilityCommand}" Margin="4,0,0,0" />
+                        </Grid>
+                        <TextBlock Text="العناصر المؤهلة قبل المراجعة والاعتماد" FontWeight="SemiBold" />
+                        <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding PromoterPaymentCandidateRows}" MinHeight="150" MaxHeight="240" Margin="0,4,0,10">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="المصدر" Binding="{Binding SourceTypeLabel}" Width="135" />
+                                <DataGridTextColumn Header="الزبون" Binding="{Binding ClientName}" Width="150" />
+                                <DataGridTextColumn Header="ملف التوثيق" Binding="{Binding OfficeFileReference}" Width="115" />
+                                <DataGridTextColumn Header="المشروع" Binding="{Binding ProjectReference}" Width="120" />
+                                <DataGridTextColumn Header="الوحدة" Binding="{Binding PropertyUnitReference}" Width="90" />
+                                <DataGridTextColumn Header="تاريخ التحصيل" Binding="{Binding SourceDateText}" Width="100" />
+                                <DataGridTextColumn Header="تاريخ التخصيص" Binding="{Binding AllocationDateText}" Width="100" />
+                                <DataGridTextColumn Header="مرجع المصدر" Binding="{Binding SourceReference}" Width="150" />
+                                <DataGridTextColumn Header="مرجع التمويل" Binding="{Binding FundingReference}" Width="140" />
+                                <DataGridTextColumn Header="البنك" Binding="{Binding FundingPartyName}" Width="150" />
+                                <DataGridTextColumn Header="الأصل (دج)" Binding="{Binding SourceAmountText}" Width="110" />
+                                <DataGridTextColumn Header="القيمة المرجعية (دج)" Binding="{Binding OriginalAllocatedAmountText}" Width="120" />
+                                <DataGridTextColumn Header="التصحيح / الضريبة" Binding="{Binding CorrectedAmountText}" Width="120" />
+                                <DataGridTextColumn Header="المحجوز بدفعات معتمدة" Binding="{Binding ReservedAmountText}" Width="125" />
+                                <DataGridTextColumn Header="المتاح حالياً (دج)" Binding="{Binding EligibleAmountText}" Width="130" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="عناصر مستبعدة أو تحتاج إلى استكمال الإثبات — لا تدخل في الإجمالي" FontWeight="SemiBold" />
+                        <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding PromoterPaymentBlockedRows}" MinHeight="100" MaxHeight="180" Margin="0,4,0,0">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="المصدر" Binding="{Binding SourceTypeLabel}" Width="130" />
+                                <DataGridTextColumn Header="ملف التوثيق" Binding="{Binding OfficeFileReference}" Width="120" />
+                                <DataGridTextColumn Header="المرجع" Binding="{Binding SourceReference}" Width="150" />
+                                <DataGridTextColumn Header="التاريخ" Binding="{Binding SourceDateText}" Width="95" />
+                                <DataGridTextColumn Header="المبلغ (دج)" Binding="{Binding AmountText}" Width="110" />
+                                <DataGridTextColumn Header="سبب الاستبعاد/النقص" Binding="{Binding Reason}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White" CornerRadius="10" Padding="18" Margin="0,0,0,18">
+                    <StackPanel>
+                        <TextBlock Text="مراجعة دفعات المرقين واعتمادها" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                        <TextBlock Text="هذه المرحلة تحفظ مسودة تفصيلية وتسمح بإدراج العناصر أو استبعادها أو تأجيلها مع السبب. الاعتماد يحجز فقط المبالغ المدرجة ويمنع استخدامها في دفعة أخرى. لا يصدر شيك في هذه المرحلة." FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,10" />
+                        <TextBlock Text="{Binding PromoterBatchSummaryText}" TextWrapping="Wrap" Background="#F1F5F9" Foreground="{StaticResource TextBrush}" Padding="10" Margin="0,0,0,8" />
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Button Grid.Column="0" Content="إنشاء مسودة من العناصر المؤهلة" Command="{Binding CreatePromoterPaymentBatchDraftCommand}" Margin="0,0,4,0" />
+                            <Button Grid.Column="1" Content="تحديث الدفعات" Command="{Binding RefreshPromoterPaymentBatchesCommand}" Margin="4,0" />
+                            <Button Grid.Column="2" Content="اعتماد الدفعة المحددة" Command="{Binding ApproveSelectedPromoterPaymentBatchCommand}" Margin="4,0,0,0" />
+                        </Grid>
+                        <TextBlock Text="المسودات والدفعات المعتمدة" FontWeight="SemiBold" />
+                        <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding PromoterPaymentBatchRows}" SelectedValuePath="Id" SelectedValue="{Binding SelectedPromoterPaymentBatchId, Mode=TwoWay}" MinHeight="100" MaxHeight="170" Margin="0,4,0,8">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="المرقي" Binding="{Binding PromoterName}" Width="*" />
+                                <DataGridTextColumn Header="الفترة" Binding="{Binding PeriodText}" Width="180" />
+                                <DataGridTextColumn Header="المجموع (دج)" Binding="{Binding TotalAmountText}" Width="130" />
+                                <DataGridTextColumn Header="الحالة" Binding="{Binding StatusLabel}" Width="130" />
+                                <DataGridTextColumn Header="العناصر" Binding="{Binding ItemCount}" Width="75" />
+                                <DataGridTextColumn Header="المدرجة" Binding="{Binding IncludedCount}" Width="75" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="عناصر الدفعة المحددة" FontWeight="SemiBold" />
+                        <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding PromoterPaymentBatchLineRows}" SelectedValuePath="Id" SelectedValue="{Binding SelectedPromoterPaymentBatchLineId, Mode=TwoWay}" MinHeight="120" MaxHeight="220" Margin="0,4,0,8">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="الزبون" Binding="{Binding ClientName}" Width="150" />
+                                <DataGridTextColumn Header="ملف التوثيق" Binding="{Binding OfficeFileReference}" Width="120" />
+                                <DataGridTextColumn Header="المشروع" Binding="{Binding ProjectReference}" Width="130" />
+                                <DataGridTextColumn Header="الوحدة" Binding="{Binding PropertyUnitReference}" Width="100" />
+                                <DataGridTextColumn Header="نوع المصدر" Binding="{Binding SourceTypeLabel}" Width="130" />
+                                <DataGridTextColumn Header="البنك / مصدر التمويل" Binding="{Binding FundingPartyName}" Width="160" />
+                                <DataGridTextColumn Header="مرجع التمويل" Binding="{Binding FundingReference}" Width="180" />
+                                <DataGridTextColumn Header="تاريخ المصدر" Binding="{Binding SourceDateText}" Width="105" />
+                                <DataGridTextColumn Header="تاريخ التخصيص" Binding="{Binding AllocationDateText}" Width="105" />
+                                <DataGridTextColumn Header="مرجع المقبوض" Binding="{Binding SourceReference}" Width="160" />
+                                <DataGridTextColumn Header="القيمة المرجعية" Binding="{Binding OriginalAllocatedAmountText}" Width="120" />
+                                <DataGridTextColumn Header="التصحيحات / الضريبة" Binding="{Binding CorrectedAmountText}" Width="135" />
+                                <DataGridTextColumn Header="محجوز سابقاً" Binding="{Binding ReservedBeforeDraftAmountText}" Width="115" />
+                                <DataGridTextColumn Header="المتاح عند المسودة" Binding="{Binding AvailableAmountText}" Width="130" />
+                                <DataGridTextColumn Header="المبلغ المقترح" Binding="{Binding ProposedAmountText}" Width="120" />
+                                <DataGridTextColumn Header="قرار المراجعة" Binding="{Binding DecisionLabel}" Width="110" />
+                                <DataGridTextColumn Header="سبب المراجعة" Binding="{Binding ReviewReason}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="ملاحظة: صافي الوديعة غير قابل للتجزئة في دفعة المرقي؛ يُدرج بكامل قيمة شيك الصافي أو يُستبعد/يؤجل مع السبب. مبلغ الضريبة يبقى في مساره المستقل ولا يدخل شيك المرقي." FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                        <TextBlock Text="تعديل قرار العنصر المحدد" FontWeight="SemiBold" />
+                        <Grid Margin="0,4,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Grid.Column="0" ItemsSource="{Binding PromoterBatchLineDecisionOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedBatchLineDecision}" Margin="0,0,4,0" />
+                            <TextBox Grid.Column="1" Text="{Binding BatchLineAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="المبلغ المراد إدراجه (دج)" Margin="4,0" />
+                            <TextBox Grid.Column="2" Text="{Binding BatchLineReviewReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="السبب إلزامي للاستبعاد أو التأجيل أو التخفيض الجزئي" Margin="4,0" />
+                            <Button Grid.Column="3" Content="حفظ قرار المراجعة" Command="{Binding ReviewSelectedPromoterPaymentBatchLineCommand}" Margin="4,0,0,0" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White" CornerRadius="10" Padding="18" Margin="0,0,0,18">
+                    <StackPanel>
+                        <TextBlock Text="شيك المرقي والتقرير المرافق" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                        <TextBlock Text="لا يُسجل شيك إلا لدفعة معتمدة. يُحدد المستفيد تلقائياً باسم المرقي، والحساب هو SDC، والمبلغ يطابق مجموع العناصر المدرجة. التقرير مبني على تفاصيل الاعتماد الثابتة ويمكن إعادة طباعته." FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,10" />
+                        <TextBlock Text="{Binding PromoterChequeSummaryText}" TextWrapping="Wrap" Background="#F1F5F9" Foreground="{StaticResource TextBrush}" Padding="10" Margin="0,0,0,8" />
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding PromoterOutgoingChequeNumber, UpdateSourceTrigger=PropertyChanged}" ToolTip="رقم شيك المرقي" Margin="0,0,4,0" />
+                            <DatePicker Grid.Column="1" SelectedDate="{Binding PromoterOutgoingChequeDate}" ToolTip="تاريخ الشيك" Margin="4,0" />
+                            <Button Grid.Column="2" Content="تسجيل الشيك" Command="{Binding IssuePromoterPaymentChequeCommand}" Margin="4,0" />
+                            <Button Grid.Column="3" Content="تحديث التقرير" Command="{Binding RefreshPromoterPaymentReportCommand}" Margin="4,0" />
+                            <Button Grid.Column="4" Content="إعادة طباعة التقرير" Command="{Binding PrintPromoterPaymentReportCommand}" Margin="4,0,0,0" />
+                        </Grid>
+                        <TextBlock Text="متابعة تسليم وصرف الشيك" FontWeight="SemiBold" Margin="0,10,0,4" />
+                        <TextBlock Text="لا يُعد الشيك مصروفاً عند إصداره أو تسليمه. يتطلب إثبات الصرف مرجع مستند وقيد دفع SDC مرحّلاً يطابق الحساب والمبلغ." FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,5" />
+                        <TextBlock Text="{Binding PromoterChequeLifecycleSummaryText}" TextWrapping="Wrap" Background="#F1F5F9" Foreground="{StaticResource TextBrush}" Padding="8" Margin="0,0,0,6" />
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.4*" />
+                                <ColumnDefinition Width="1.5*" />
+                                <ColumnDefinition Width="1.4*" />
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Grid.Column="0" ItemsSource="{Binding PromoterPaymentChequeEventOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedPromoterChequeEventType}" Margin="0,0,4,0" ToolTip="نوع الحدث" />
+                            <TextBox Grid.Column="1" Text="{Binding PromoterChequeEventEvidenceReference, UpdateSourceTrigger=PropertyChanged}" Margin="4,0" ToolTip="مرجع وصل التسليم أو مستند الصرف" />
+                            <TextBox Grid.Column="2" Text="{Binding PromoterChequeEventNotes, UpdateSourceTrigger=PropertyChanged}" Margin="4,0" ToolTip="سبب الإرجاع أو الرفض أو الإلغاء" />
+                            <ComboBox Grid.Column="3" ItemsSource="{Binding PromoterChequeClearingEntryOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedPromoterChequeClearingEntryId}" Margin="4,0" ToolTip="قيد دفع SDC المرحّل المطابق للشيك" />
+                            <Button Grid.Column="4" Content="حفظ الحدث" Command="{Binding RecordPromoterPaymentChequeEventCommand}" Margin="4,0" />
+                            <Button Grid.Column="5" Content="تحديث السجل" Command="{Binding RefreshPromoterPaymentChequeLifecycleCommand}" Margin="4,0,0,0" />
+                        </Grid>
+                        <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding PromoterPaymentChequeEventRows}" MinHeight="75" MaxHeight="150" Margin="0,4,0,10" IsReadOnly="True">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="التسلسل" Binding="{Binding Sequence}" Width="65" />
+                                <DataGridTextColumn Header="الحدث" Binding="{Binding EventTypeLabel}" Width="100" />
+                                <DataGridTextColumn Header="التاريخ" Binding="{Binding OccurredAtText}" Width="135" />
+                                <DataGridTextColumn Header="مرجع الإثبات" Binding="{Binding EvidenceReference}" Width="*" />
+                                <DataGridTextColumn Header="السبب / الملاحظات" Binding="{Binding Notes}" Width="*" />
+                                <DataGridTextColumn Header="قيد الخزينة المرتبط" Binding="{Binding TreasuryLedgerEntryIdText}" Width="190" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="التقرير التفصيلي — العناصر المعتمدة فقط" FontWeight="SemiBold" />
+                        <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding PromoterPaymentReportLineRows}" MinHeight="100" MaxHeight="230" Margin="0,4,0,0">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="الزبون" Binding="{Binding ClientName}" Width="150" />
+                                <DataGridTextColumn Header="ملف التوثيق" Binding="{Binding OfficeFileReference}" Width="120" />
+                                <DataGridTextColumn Header="المشروع" Binding="{Binding ProjectReference}" Width="130" />
+                                <DataGridTextColumn Header="الوحدة" Binding="{Binding PropertyUnitReference}" Width="100" />
+                                <DataGridTextColumn Header="مصدر المبلغ" Binding="{Binding SourceTypeLabel}" Width="130" />
+                                <DataGridTextColumn Header="مصدر التمويل / مرجعه" Binding="{Binding FundingReference}" Width="180" />
+                                <DataGridTextColumn Header="مرجع المقبوض" Binding="{Binding SourceReference}" Width="160" />
+                                <DataGridTextColumn Header="المبلغ المعتمد (دج)" Binding="{Binding ProposedAmountText}" Width="130" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White" CornerRadius="10" Padding="18" Margin="0,0,0,18">
+                    <StackPanel>
+                        <TextBlock Text="تسوية الوديعة — شيك الضريبة وشيك الصافي" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                        <TextBlock Text="يأخذ مبلغ الضريبة من وثيقة التحقق كما ورد دون حساب آلي. يُنشأ شيك الضريبة عند وجود دين موجب فقط، وشيك الصافي لصاحب الحق. ولا تُعد التسوية مكتملة حتى يثبت خصم جميع الشيكات من حساب الخزينة." FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,10" />
+                        <TextBlock Text="{Binding DepositSettlementSummaryText}" TextWrapping="Wrap" Background="#F1F5F9" Foreground="{StaticResource TextBrush}" Padding="10" Margin="0,0,0,8" />
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="3*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Grid.Column="0" ItemsSource="{Binding SettlementDepositOptions}" DisplayMemberPath="DisplayText" SelectedValuePath="Id" SelectedValue="{Binding SelectedSettlementDepositId}" ToolTip="اختر وديعة تم التحقق منها" Margin="0,0,4,0" />
+                            <Button Grid.Column="1" Content="تحضير التسوية" Command="{Binding PrepareDepositSettlementCommand}" Margin="4,0" />
+                            <Button Grid.Column="2" Content="تحديث" Command="{Binding RefreshDepositSettlementsCommand}" Margin="4,0,0,0" />
+                        </Grid>
+                        <TextBlock Text="التسويات المحضّرة" FontWeight="SemiBold" />
+                        <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding DepositSettlementRows}" SelectedValuePath="Id" SelectedValue="{Binding SelectedDepositSettlementId, Mode=TwoWay}" MinHeight="90" MaxHeight="145" Margin="0,4,0,8">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="مرجع الوديعة" Binding="{Binding DepositReference}" Width="*" />
+                                <DataGridTextColumn Header="الأصل (دج)" Binding="{Binding OriginalAmountText}" Width="110" />
+                                <DataGridTextColumn Header="الضريبة (دج)" Binding="{Binding TaxAmountText}" Width="110" />
+                                <DataGridTextColumn Header="الصافي (دج)" Binding="{Binding NetAmountText}" Width="110" />
+                                <DataGridTextColumn Header="حالات الشيكات" Binding="{Binding ChequeStatusSummary}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="شيكات التسوية" FontWeight="SemiBold" />
+                        <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding DepositSettlementChequeRows}" SelectedValuePath="Id" SelectedValue="{Binding SelectedSettlementChequeId, Mode=TwoWay}" MinHeight="90" MaxHeight="145" Margin="0,4,0,8">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="النوع" Binding="{Binding ChequeTypeLabel}" Width="100" />
+                                <DataGridTextColumn Header="المستفيد" Binding="{Binding PayeeName}" Width="*" />
+                                <DataGridTextColumn Header="المبلغ (دج)" Binding="{Binding AmountText}" Width="110" />
+                                <DataGridTextColumn Header="الحالة" Binding="{Binding StatusLabel}" Width="110" />
+                                <DataGridTextColumn Header="رقم الشيك" Binding="{Binding ChequeNumber}" Width="130" />
+                                <DataGridTextColumn Header="مرجع الإثبات" Binding="{Binding EvidenceReference}" Width="140" />
+                                <DataGridTextColumn Header="ملاحظات" Binding="{Binding Notes}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="تسجيل حدث للشيك المحدد" FontWeight="SemiBold" />
+                        <Grid Margin="0,4,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Grid.Column="0" ItemsSource="{Binding DepositSettlementChequeEventOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedSettlementChequeEventType}" Margin="0,0,4,0" />
+                            <DatePicker Grid.Column="1" SelectedDate="{Binding SettlementChequeEventDate}" Margin="4,0" />
+                            <TextBox Grid.Column="2" Text="{Binding SettlementChequeNumber, UpdateSourceTrigger=PropertyChanged}" ToolTip="رقم الشيك عند الإصدار" Margin="4,0" />
+                            <DatePicker Grid.Column="3" SelectedDate="{Binding SettlementChequeDate}" ToolTip="تاريخ الشيك عند الإصدار" Margin="4,0,0,0" />
+                        </Grid>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Grid.Column="0" ItemsSource="{Binding SettlementClearingEntryOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedSettlementClearingEntryId}" ToolTip="قيد الدفع المرحّل عند صرف الشيك" Margin="0,0,4,0" />
+                            <TextBox Grid.Column="1" Text="{Binding SettlementChequeEvidenceReference, UpdateSourceTrigger=PropertyChanged}" ToolTip="مرجع التسليم أو كشف الخصم أو الإثبات" Margin="4,0" />
+                            <TextBox Grid.Column="2" Text="{Binding SettlementChequeNotes, UpdateSourceTrigger=PropertyChanged}" ToolTip="سبب الإرجاع أو الرفض أو الإلغاء" Margin="4,0,0,0" />
+                        </Grid>
+                        <Button Content="حفظ حدث الشيك" Command="{Binding RecordSettlementChequeEventCommand}" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                </Border>
+
+                <Border Background="White" CornerRadius="10" Padding="18" Margin="0,0,0,18">
+                    <StackPanel>
+                        <TextBlock Text="أدوار الأطراف في ملفات التوثيق" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                        <TextBlock Text="الطرف الواحد يمكن أن يحمل أكثر من دور في الملف نفسه، ويمكن ربطه بملفات متعددة. لا يُفترض أن الزبون هو المودع أو صاحب الحق أو المستفيد." FontSize="11" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,3,0,10" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Grid.Column="0" ItemsSource="{Binding SdcClients}" DisplayMemberPath="DisplayName" SelectedValuePath="Id" SelectedValue="{Binding SelectedRolePartyId}" ToolTip="الطرف" Margin="0,0,4,0" />
+                            <ComboBox Grid.Column="1" ItemsSource="{Binding Files}" DisplayMemberPath="Reference" SelectedValuePath="Id" SelectedValue="{Binding SelectedRoleOfficeFileId}" ToolTip="ملف التوثيق" Margin="4,0" />
+                            <ComboBox Grid.Column="2" ItemsSource="{Binding PartyFileRoleOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedPartyFileRole}" Margin="4,0" />
+                            <Button Grid.Column="3" Content="ربط الطرف بالملف" Command="{Binding AddPartyFileRoleCommand}" Margin="4,0,0,0" />
+                        </Grid>
+                        <DataGrid AutoGenerateColumns="False" ItemsSource="{Binding PartyFileRoleRows}" MinHeight="100" MaxHeight="170" Margin="0,8,0,0">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="الطرف" Binding="{Binding PartyName}" Width="*" />
+                                <DataGridTextColumn Header="ملف التوثيق" Binding="{Binding OfficeFileReference}" Width="150" />
+                                <DataGridTextColumn Header="الدور" Binding="{Binding RoleLabel}" Width="130" />
+                                <DataGridTextColumn Header="تاريخ الربط" Binding="{Binding CreatedOnText}" Width="100" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </Border>
+
+                <Grid Margin="0,0,0,18">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.7*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Background="White" CornerRadius="10" Padding="18" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="الملفات" FontSize="17" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                            <TextBlock Text="قائمة الملفات المحفوظة في قاعدة البيانات المحلية" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,12" />
+                            <TextBox Text="{Binding FileSearchText, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="ابحث بالمرجع أو عنوان الملف"
+                                     Margin="0,8,0,10" />
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" Margin="0,0,0,8">
+                                <Button Content="غلق الملف" Command="{Binding CloseSelectedFileCommand}" Margin="0,0,8,0" />
+                                <Button Content="أرشفة الملف" Command="{Binding ArchiveSelectedFileCommand}" Background="#64748B" />
+                            </StackPanel>
+                            <DataGrid ItemsSource="{Binding FilesView}"
+                                      SelectedValuePath="Id"
+                                      SelectedValue="{Binding SelectedMovementFileId, Mode=TwoWay}"
+                                      MinHeight="230"
+                                      MaxHeight="290">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="المرجع" Binding="{Binding Reference}" Width="150" />
+                                    <DataGridTextColumn Header="عنوان الملف" Binding="{Binding Title}" Width="*" />
+                                    <DataGridTextColumn Header="تاريخ الفتح" Binding="{Binding OpenedOnText}" Width="110" />
+                                    <DataGridTextColumn Header="الحالة" Binding="{Binding StatusLabel}" Width="90" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Text="تأكيد أو رفض التسوية يدوياً" FontSize="12" FontWeight="SemiBold" Margin="0,12,0,0" />
+                            <TextBox Text="{Binding SettlementNoteText, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="مرجع إثبات التحصيل/الدفع أو سبب الرفض" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="تأكيد التحصيل / الدفع" Command="{Binding ConfirmSettlementCommand}" Margin="0,0,8,0" />
+                                <Button Content="رفض التسوية" Command="{Binding RejectSettlementCommand}" Background="#9B3A3A" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="1" Background="White" CornerRadius="10" Padding="18" Margin="8,0,0,0">
+                        <StackPanel>
+                            <TextBlock Text="إضافة ملف" FontSize="17" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                            <TextBlock Text="تُحفظ البيانات التي تدخلها في قاعدة البيانات المحلية" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,10" />
+                            <TextBlock Text="مرجع الملف" FontSize="12" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding NewFileReference, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="عنوان مختصر" FontSize="12" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding NewFileTitle, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="تاريخ فتح الملف" FontSize="12" FontWeight="SemiBold" />
+                            <DatePicker SelectedDate="{Binding NewFileDate, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Content="إضافة الملف" Command="{Binding CreateFileCommand}" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.7*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Background="White" CornerRadius="10" Padding="18" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="آخر الحركات" FontSize="17" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                            <TextBlock Text="إدخالات أولية وليست قيوداً محاسبية معتمدة أو مبالغ محصلة" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,12" />
+                            <DataGrid ItemsSource="{Binding Movements}"
+                                      SelectedValuePath="Id"
+                                      SelectedValue="{Binding SelectedMovementId, Mode=TwoWay}"
+                                      MinHeight="230"
+                                      MaxHeight="300">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="التاريخ" Binding="{Binding OccurredOnText}" Width="100" />
+                                    <DataGridTextColumn Header="الملف" Binding="{Binding OfficeFileReference}" Width="130" />
+                                    <DataGridTextColumn Header="النوع" Binding="{Binding KindLabel}" Width="90" />
+                                    <DataGridTextColumn Header="وسيلة الدفع" Binding="{Binding PaymentMethodLabel}" Width="120" />
+                                    <DataGridTextColumn Header="تصنيف الأموال" Binding="{Binding FundPoolLabel}" Width="125" />
+                                    <DataGridTextColumn Header="المبلغ (دج)" Binding="{Binding AmountText}" Width="120" />
+                                    <DataGridTextColumn Header="مرجع المستند" Binding="{Binding DocumentReference}" Width="140" />
+                                    <DataGridTextColumn Header="ملاحظات الحركة" Binding="{Binding Notes}" Width="180" />
+                                    <DataGridTextColumn Header="حالة التسوية" Binding="{Binding SettlementStatusLabel}" Width="130" />
+                                    <DataGridTextColumn Header="مرجع الإثبات / سبب الرفض" Binding="{Binding SettlementNote}" Width="180" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="1" Background="White" CornerRadius="10" Padding="18" Margin="8,0,0,0">
+                        <StackPanel>
+                            <TextBlock Text="تسجيل حركة" FontSize="17" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                            <TextBlock Text="التسجيل لا يعني تأكيد التحصيل أو الدفع" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,10" />
+                            <TextBlock Text="الملف" FontSize="12" FontWeight="SemiBold" />
+                            <ComboBox ItemsSource="{Binding Files}"
+                                      DisplayMemberPath="Reference"
+                                      SelectedValuePath="Id"
+                                      SelectedValue="{Binding SelectedMovementFileId, Mode=TwoWay}" />
+                            <TextBlock Text="نوع الحركة" FontSize="12" FontWeight="SemiBold" />
+                            <ComboBox ItemsSource="{Binding MovementKindOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedMovementKind}" />
+                            <TextBlock Text="وسيلة الدفع" FontSize="12" FontWeight="SemiBold" />
+                            <ComboBox ItemsSource="{Binding PaymentMethodOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedPaymentMethod}" />
+                            <TextBlock Text="تصنيف الأموال" FontSize="12" FontWeight="SemiBold" />
+                            <ComboBox ItemsSource="{Binding FundPoolOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedFundPool}" />
+                            <TextBlock Text="تاريخ الحركة" FontSize="12" FontWeight="SemiBold" />
+                            <DatePicker SelectedDate="{Binding MovementDate, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="المبلغ بالدينار" FontSize="12" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding MovementAmountText, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="استخدم فاصلة أو نقطة عشرية فقط، دون فواصل الآلاف؛ مثال: 1250,50"
+                                       FontSize="11" Foreground="#6B7280" TextWrapping="Wrap" />
+                            <TextBlock Text="مرجع المستند (اختياري)" FontSize="12" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding MovementReference, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="ملاحظات (اختياري)" FontSize="12" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding MovementNotes, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Content="تسجيل الحركة" Command="{Binding RegisterMovementCommand}" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Grid Margin="0,18,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.7*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0" Background="White" CornerRadius="10" Padding="18" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="أطراف الملفات" FontSize="17" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                            <TextBlock Text="الأطراف المرتبطة بملفات المكتب وأدوارها" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,12" />
+                            <DataGrid ItemsSource="{Binding Parties}" MinHeight="170" MaxHeight="240">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="مرجع الملف" Binding="{Binding OfficeFileReference}" Width="130" />
+                                    <DataGridTextColumn Header="اسم الطرف" Binding="{Binding FullName}" Width="*" />
+                                    <DataGridTextColumn Header="الدور" Binding="{Binding RoleLabel}" Width="120" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </StackPanel>
+                    </Border>
+                    <Border Grid.Column="1" Background="White" CornerRadius="10" Padding="18" Margin="8,0,0,0">
+                        <StackPanel>
+                            <TextBlock Text="إضافة طرف إلى ملف" FontSize="17" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                            <TextBlock Text="يُحفظ الاسم والدور فقط في هذه النسخة الأولية" FontSize="11" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,10" />
+                            <TextBlock Text="الملف المحدد" FontSize="12" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding SelectedMovementFileId}" FontSize="10" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,4,0,8" />
+                            <TextBlock Text="اسم الطرف" FontSize="12" FontWeight="SemiBold" />
+                            <TextBox Text="{Binding PartyFullName, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="الدور" FontSize="12" FontWeight="SemiBold" />
+                            <ComboBox ItemsSource="{Binding PartyRoleOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedPartyRole}" />
+                            <Button Content="إضافة الطرف" Command="{Binding AddPartyCommand}" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                
+
+                <Border Background="White" CornerRadius="10" Padding="12" Margin="0,18,0,0">
+                    <TextBlock Text="{Binding StatusMessage}" Foreground="{StaticResource MutedBrush}" FontSize="12" TextWrapping="Wrap" />
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>

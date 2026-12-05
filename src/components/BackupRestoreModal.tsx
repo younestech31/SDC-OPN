@@ -1,0 +1,212 @@
+import React, { useState } from 'react';
+import { Download, RotateCcw, ShieldAlert, X } from 'lucide-react';
+import { comptaApi, setSessionToken } from '../api/client.js';
+import type { WorkspaceSnapshotDto } from '../types/compta.js';
+
+interface BackupRestoreModalProps {
+  onClose: () => void;
+  onRestored: (snapshot: WorkspaceSnapshotDto, message: string) => void;
+}
+
+export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose, onRestored }) => {
+  const [exporting, setExporting] = useState(false);
+  const [exportResult, setExportResult] = useState<{
+    fileName: string;
+    sizeBytes: number;
+    sha256: string;
+  } | null>(null);
+
+  const [restoreFile, setRestoreFile] = useState<{ name: string; base64: string } | null>(null);
+  const [restorePassphrase, setRestorePassphrase] = useState('');
+  const [confirmRestore, setConfirmRestore] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleExport = async () => {
+    setError(null);
+    setExporting(true);
+    try {
+      const result = await comptaApi.exportBackup();
+      const binary = Uint8Array.from(atob(result.base64Content), (c) => c.charCodeAt(0));
+      const blob = new Blob([binary], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = result.fileName;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+
+      setExportResult({
+        fileName: result.fileName,
+        sizeBytes: result.sizeBytes,
+        sha256: result.sha256,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'فشل إنشاء النسخة الاحتياطية المشفرة.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const raw = typeof reader.result === 'string' ? reader.result : '';
+      const base64 = raw.includes(',') ? raw.split(',')[1] : raw;
+      setRestoreFile({ name: file.name, base64 });
+      setConfirmRestore(false);
+      setError(null);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRestore = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!restoreFile) {
+      setError('اختر ملف النسخة الاحتياطية المشفرة أولاً.');
+      return;
+    }
+    if (restorePassphrase.length < 12) {
+      setError('يجب إدخال عبارة المرور الخاصة بالنسخة الاحتياطية (12 محرفاً على الأقل).');
+      return;
+    }
+    if (!confirmRestore) {
+      setConfirmRestore(true);
+      return;
+    }
+    setError(null);
+    setRestoring(true);
+    try {
+      const res = await comptaApi.restoreBackup(restorePassphrase, restoreFile.base64);
+      setSessionToken(res.token);
+      onRestored(
+        res.snapshot,
+        `تمت استعادة النسخة الاحتياطية (${restoreFile.name}) بنجاح${
+          res.restoreInfo.preservedPreviousPath
+            ? ` مع حفظ نسخة رجوع للقاعدة السابقة (${res.restoreInfo.preservedPreviousPath}).`
+            : '.'
+        }`
+      );
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'فشل فك تشفير أو التحقق من النسخة الاحتياطية.');
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4" dir="rtl">
+      <div className="w-full max-w-xl bg-white border border-[#E2E8F0] rounded-xl shadow-lg overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC]">
+          <h2 className="text-base font-bold text-[#1F2937]">النسخ الاحتياطي والاستعادة المشفّرة</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1 rounded-md text-[#64748B] hover:text-[#1F2937] hover:bg-slate-200/60"
+            aria-label="إغلاق"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-5">
+          {error && (
+            <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-800">{error}</div>
+          )}
+
+          {/* Export Section */}
+          <div className="border border-[#E2E8F0] rounded-lg p-4 space-y-3">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="text-sm font-bold text-[#1F2937]">1. إنشاء نسخة احتياطية مشفّرة الآن</h3>
+                <p className="text-xs text-[#64748B] mt-1">
+                  تبقى النسخة مشفّرة بعبارة المرور الحالية نفسها، مع فحص سلامة SQLite وحساب بصمة SHA-256 قبل التنزيل.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleExport}
+                disabled={exporting}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-[#203A5C] hover:bg-[#172B45] text-white disabled:opacity-50 whitespace-nowrap shrink-0"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>{exporting ? 'جاري التصدير...' : 'إنشاء وتنزيل النسخة'}</span>
+              </button>
+            </div>
+
+            {exportResult && (
+              <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-950 space-y-1">
+                <div className="font-semibold">تم إنشاء النسخة الاحتياطية المشفّرة بنجاح: {exportResult.fileName}</div>
+                <div className="mono-num">الحجم: {exportResult.sizeBytes.toLocaleString('fr-FR')} بايت</div>
+                <div className="mono-num break-all">SHA-256: {exportResult.sha256}</div>
+              </div>
+            )}
+
+            <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-900">
+              <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+              <span>
+                تنبيه: احفظ النسخة على قرص خارجي أو وحدة USB منفصلة. عبارة المرور لا تُضمَّن داخل ملف النسخة.
+              </span>
+            </div>
+          </div>
+
+          {/* Restore Section */}
+          <form onSubmit={handleRestore} className="border border-[#E2E8F0] rounded-lg p-4 space-y-3">
+            <h3 className="text-sm font-bold text-[#1F2937]">2. استعادة قاعدة البيانات من نسخة احتياطية</h3>
+            <p className="text-xs text-[#64748B]">
+              يتم فحص التشفير والمخطط وبنية المفاتيح وسلامة SQLite قبل الاستبدال مع الاحتفاظ بنسخة رجوع من القاعدة الحالية.
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-[#1F2937] mb-1">ملف النسخة (.db.enc)</label>
+                <input
+                  type="file"
+                  accept=".enc,.db,.db.enc"
+                  onChange={handleFileSelect}
+                  className="block w-full text-xs text-[#475569] file:ml-2 file:py-1.5 file:px-3 file:rounded-md file:border file:border-[#CBD5E1] file:bg-slate-50 file:text-xs file:font-semibold file:text-[#1F2937] hover:file:bg-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#1F2937] mb-1">عبارة مرور النسخة</label>
+                <input
+                  type="password"
+                  dir="ltr"
+                  value={restorePassphrase}
+                  onChange={(e) => {
+                    setRestorePassphrase(e.target.value);
+                    setConfirmRestore(false);
+                  }}
+                  placeholder="أدخل عبارة المرور..."
+                  className="w-full h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs focus:outline-none focus:border-[#203A5C]"
+                />
+              </div>
+            </div>
+
+            {confirmRestore && (
+              <div className="rounded-lg bg-amber-50 border border-amber-300 p-2.5 text-xs text-amber-950 font-medium">
+                تأكيد نهائي: سيتم فحص النسخة ({restoreFile?.name}) واستبدال القاعدة الحالية مع حفظ نسخة رجوع. اضغط مجدداً للتنفيذ.
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={restoring || !restoreFile}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg border border-[#B68A4B] bg-[#B68A4B] hover:bg-[#9E753C] text-white disabled:opacity-50 whitespace-nowrap shrink-0"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{restoring ? 'جاري الاستعادة...' : confirmRestore ? 'تأكيد تنفيذ الاستعادة' : 'فحص واستعادة النسخة'}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+};
