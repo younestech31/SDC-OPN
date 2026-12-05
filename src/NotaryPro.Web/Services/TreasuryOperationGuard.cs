@@ -25,7 +25,6 @@ public static class TreasuryOperationGuard
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(runtime);
-        ArgumentNullException.ThrowIfNull(amount);
 
         var entries = accountCode == TreasuryAccountCode.OPN
             ? await runtime.OpnLedger.ListRecentAsync(500, cancellationToken)
@@ -64,7 +63,6 @@ public static class TreasuryOperationGuard
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(runtime);
-        ArgumentNullException.ThrowIfNull(amount);
 
         var balance = accountCode == TreasuryAccountCode.OPN
             ? await runtime.OpnLedger.GetPostedBalanceAsync(cancellationToken)

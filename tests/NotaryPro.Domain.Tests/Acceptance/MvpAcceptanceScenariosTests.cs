@@ -179,8 +179,8 @@ public sealed class MvpAcceptanceScenariosTests
 
             // Allocation never changes the SDC balance (no new receipt is created).
             Assert.Equal(Money.FromDinars(8500000m), await sdc.GetPostedBalanceAsync(CancellationToken));
-            Assert.Equal(alloc1.EntryType, SdcClientLedgerEntryType.Allocation);
-            Assert.Equal(alloc2.EntryType, SdcClientLedgerEntryType.Allocation);
+            Assert.Equal(SdcClientLedgerEntryType.Allocation, alloc1.EntryType);
+            Assert.Equal(SdcClientLedgerEntryType.Allocation, alloc2.EntryType);
         }
         finally
         {
@@ -287,7 +287,7 @@ public sealed class MvpAcceptanceScenariosTests
             Assert.Equal(Money.FromDinars(10000000m), result.Original);
             Assert.Equal(Money.FromDinars(1000000m), result.Tax);
             Assert.Equal(Money.FromDinars(9000000m), result.Net);
-            Assert.Equal(result.Original.Centimes, checked(result.Tax.Centies + result.Net.Centimes));
+            Assert.Equal(result.Original.Centimes, checked(result.Tax.Centimes + result.Net.Centimes));
         }
         finally
         {
