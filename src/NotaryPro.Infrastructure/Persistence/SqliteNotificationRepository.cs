@@ -83,11 +83,11 @@ public sealed class SqliteNotificationRepository(SqliteOfficeDatabase database) 
                         item.Severity,
                         item.Title,
                         item.Body,
-                        (object?)item.EntityType ?? DBNull.Value,
-                        (object?)item.EntityId ?? DBNull.Value,
+                        item.EntityType,
+                        item.EntityId,
                         item.DedupeKey,
                         item.CreatedAtUtcUnixMs,
-                        (object?)item.DueOn ?? DBNull.Value
+                        item.DueOn
                     },
                     token);
             }
