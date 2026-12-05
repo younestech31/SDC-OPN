@@ -508,7 +508,7 @@ public static class WorkspaceSnapshotBuilder
     {
         var files = await runtime.Workspace.GetFilesAsync(cancellationToken);
         var fileIdByRef = files.ToDictionary(f => f.Reference, f => f.Id.ToString("D"), StringComparer.OrdinalIgnoreCase);
-        var lifecycle = await runtime.PromoterCheques.GetLifecycleByBatchIdAsync(report.BatchId, cancellationToken)
+        var lifecycle = await runtime.PromoterCheques.GetLifecycleAsync(report.BatchId, cancellationToken)
             ?? throw new InvalidOperationException("شيك دفعة المرقي غير موجود لبناء التقرير.");
         var batchIdStr = report.BatchId.ToString("D");
         var linesDto = report.Lines.Select(l => MapPromoterBatchLine(l, batchIdStr, fileIdByRef)).ToArray();

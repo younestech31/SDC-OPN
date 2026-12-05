@@ -498,8 +498,11 @@ api.MapPost("/subledger/entries/{originalEntryId}/reverse", async (
 
     var result = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
     {
-        var reversal = await runtime.ClientSubledger.ReverseEntryAsync(
-            parsedOriginalId, occurredOn, req.Notes, token, partialAmount);
+        var original = await runtime.ClientSubledgerRepository.GetClientLedgerEntryAsync(parsedOriginalId, token)
+            ?? throw new KeyNotFoundException("القيد الأصلي المطلوب تصحيحه غير موجود.");
+        var reversalAmount = partialAmount ?? original.Amount;
+        var reversal = await runtime.ClientSubledger.CorrectEntryAsync(
+            parsedOriginalId, reversalAmount, occurredOn, req.Notes, token);
         var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, token);
         return new IdSnapshotEnvelope(reversal.Id.ToString("D"), snapshot);
     }, ct);
@@ -771,7 +774,25 @@ api.MapPost("/promoter/batches/{batchId}/review-line", async (
 
     var snapshot = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
     {
-        await runtime.PromoterBatches.ReviewLineAsync(parsedBatchId, parsedLineId, decision, proposedAmount, req.Reason, token);
+        long proposedCentimes;
+        if (decision != PromoterPaymentBatchLineDecision.Included)
+        {
+            proposedCentimes = 0L;
+        }
+        else if (proposedAmount is NotaryPro.Domain.ValueObjects.Money explicitMoney)
+        {
+            proposedCentimes = explicitMoney.Centimes;
+        }
+        else
+        {
+            var batch = await runtime.PromoterBatches.GetAsync(parsedBatchId, token)
+                ?? throw new KeyNotFoundException("دفعة المرقي غير موجودة.");
+            var line = batch.Lines.SingleOrDefault(l => l.Id == parsedLineId)
+                ?? throw new KeyNotFoundException("سطر دفعة المرقي غير موجود.");
+            proposedCentimes = line.AvailableAtDraftCentimes;
+        }
+
+        await runtime.PromoterBatches.ReviewLineAsync(parsedBatchId, parsedLineId, decision, proposedCentimes, req.Reason, token);
         return await WorkspaceSnapshotBuilder.BuildAsync(runtime, token);
     }, ct);
     return Results.Ok(new SnapshotEnvelope(snapshot));
@@ -856,7 +877,7 @@ api.MapGet("/promoter/batches/{batchId}/report", async (
 
     var reportDto = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
     {
-        var report = await runtime.PromoterCheques.BuildReportAsync(parsedBatchId, token);
+        var report = await runtime.PromoterCheques.GetReportAsync(parsedBatchId, token);
         return await WorkspaceSnapshotBuilder.BuildReportDtoAsync(runtime, report, token);
     }, ct);
     return Results.Ok(new PromoterReportEnvelope(reportDto));

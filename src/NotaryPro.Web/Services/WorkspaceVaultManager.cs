@@ -57,7 +57,7 @@ public sealed class WorkspaceVaultManager : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(backupsDirectory);
 
-        SqlCipherRuntimeGuard.VerifySqlCipherAvailable();
+        _ = SqlCipherRuntimeGuard.VerifyProvider();
 
         _databasePath = Path.GetFullPath(databasePath);
         _backupsDirectory = Path.GetFullPath(backupsDirectory);
@@ -378,7 +378,7 @@ public sealed class WorkspaceVaultManager : IDisposable
         var reconciliation = new TreasuryReconciliationService(reconciliationRepo, clock);
         var clientSubledger = new SdcClientSubledgerService(subledgerRepo, clock);
         var partyFileRoles = new PartyFileRoleService(partyFileRoleRepo, clock);
-        var incomingLoanCheques = new IncomingLoanChequeService(loanChequeRepo, sdcRepo, clock);
+        var incomingLoanCheques = new IncomingLoanChequeService(loanChequeRepo, clock);
         var officeDeposits = new OfficeDepositService(depositRepo, clock);
         var taxVerifications = new TaxVerificationService(depositRepo, taxRepo, clock);
         var depositSettlements = new DepositSettlementService(depositRepo, taxRepo, settlementRepo, clock);
