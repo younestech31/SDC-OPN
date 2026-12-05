@@ -27,7 +27,7 @@
 
 | ID | الوصف | الملفات/الطبقات | اختبارات القبول | الحالة | الفرع المقترح |
 | --- | --- | --- | --- | --- | --- |
-| SEC-01 | ربط loopback افتراضي + وضع شبكي صريح موثّق | `Program.cs:27`, `run-dotnet.mjs` | اختبار افتراضي 127.0.0.1 + رفض شبكة صامتة | مفتوح | `security/local-runtime-hardening` |
+| SEC-01 | ربط loopback افتراضي + وضع شبكي صريح موثّق | `Hosting/ListenConfiguration.cs`, `Program.cs`, `run-dotnet.mjs`, `vite.config.ts` | `ListenConfigurationTests` (18 حالة) | مكتمل | PR #7 / `d85a03c` |
 | SEC-02 | اختبارات Origin/CSRF/الجلسات/مقاومة التخمين | `Program.cs` | سيناريوهات رفض صريحة | مفتوح | `security/local-runtime-hardening` |
 | SEC-05 | تحقق النسخ/الاستعادة: تلف، نقص، مخطط قديم، جهاز نظيف | `SqliteBackupRestoreService` | سيناريوهات §TEST-STRATEGY | مفتوح | `security/backup-restore-validation` |
 | SEC-06 | نظام المرفقات كاملًا (تخزين/أنواع/أحجام/traversal/ربط/نسخ) | جديد | مرفقات في نسخة + رفض traversal | مفتوح | فرع مستقل |

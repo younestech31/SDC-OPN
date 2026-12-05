@@ -12,7 +12,8 @@ export default defineConfig({
     sourcemap: false,
   },
   server: {
-    host: '0.0.0.0',
+    // Loopback by default (SEC-01); set HOST=0.0.0.0 explicitly for sandbox/preview use.
+    host: process.env.HOST ?? '127.0.0.1',
     allowedHosts: true,
     proxy: {
       '/api': {
@@ -22,7 +23,7 @@ export default defineConfig({
     },
   },
   preview: {
-    host: '0.0.0.0',
+    host: process.env.HOST ?? '127.0.0.1',
     allowedHosts: true,
   },
 });

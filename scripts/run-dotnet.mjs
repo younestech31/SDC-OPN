@@ -161,7 +161,7 @@ switch (subcommand) {
       ensureUiBuilt(false);
     }
     const port = process.env.PORT || '3000';
-    console.error(`[ComptaOPN] Starting single unified .NET 10 server (NotaryPro.Web) on 0.0.0.0:${port}...`);
+    console.error(`[ComptaOPN] Starting single unified .NET 10 server (NotaryPro.Web) on 127.0.0.1:${port} (loopback default; set SDC_OPN_LISTEN_NETWORK=1 to bind all interfaces)...`);
     const child = spawnManaged(
       dotnetBin,
       ['run', '--project', webProject, '-c', 'Release', '--no-launch-profile'],
@@ -182,7 +182,7 @@ switch (subcommand) {
     });
 
     const port = process.env.PORT || '3000';
-    console.error(`[ComptaOPN] Running NotaryPro.Web (.NET 10 single server) on http://0.0.0.0:${port} with live UI rebuild...`);
+    console.error(`[ComptaOPN] Running NotaryPro.Web (.NET 10 single server) on http://127.0.0.1:${port} with live UI rebuild (loopback default; SDC_OPN_LISTEN_NETWORK=1 opens the network)...`);
     const serverProc = spawnManaged(
       dotnetBin,
       ['run', '--project', webProject, '--no-launch-profile'],

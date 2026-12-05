@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Http.Json;
@@ -13,18 +12,20 @@ using NotaryPro.Domain.Parties;
 using NotaryPro.Domain.Treasury;
 using NotaryPro.Infrastructure.Persistence;
 using NotaryPro.Web.Contracts;
+using NotaryPro.Web.Hosting;
 using NotaryPro.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Honor PORT when ASPNETCORE_URLS is not explicitly configured (Google AI Studio / Cloud Run / Live Preview).
+// Listen on loopback by default (SEC-01). Binding to every network interface
+// requires the explicit SDC_OPN_LISTEN_NETWORK=1 opt-in; ASPNETCORE_URLS still
+// overrides both when explicitly configured (Google AI Studio / Cloud Run).
 if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")))
 {
-    var portText = Environment.GetEnvironmentVariable("PORT");
-    var port = int.TryParse(portText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedPort) && parsedPort is > 0 and <= 65535
-        ? parsedPort
-        : 3000;
-    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+    var listenUrl = ListenConfiguration.ResolveUrl(
+        Environment.GetEnvironmentVariable("PORT"),
+        Environment.GetEnvironmentVariable(ListenConfiguration.NetworkFlagVariable));
+    builder.WebHost.UseUrls(listenUrl);
 }
 
 builder.Services.Configure<JsonOptions>(options =>
