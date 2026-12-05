@@ -102,16 +102,15 @@ public sealed class SqliteNotificationRepository(SqliteOfficeDatabase database) 
             }
             else
             {
-                var placeholders = string.Join(",", active.Select((_, index) => $"{{{index}}}"));
+                // Only positional {0},{1}… placeholders are interpolated here;
+                // the actual keys travel as bound parameters below (EF1002-safe).
+                var placeholders = string.Join(",", active.Select((_, index) => "{" + index + "}"));
+                var sql =
+                    "DELETE FROM notifications WHERE read_at_utc_unix_ms IS NULL AND dedupe_key NOT IN ("
+                    + placeholders
+                    + ");";
                 var keys = active.Select(item => (object)item.DedupeKey).ToArray();
-                await context.Database.ExecuteSqlRawAsync(
-                    $"""
-                    DELETE FROM notifications
-                    WHERE read_at_utc_unix_ms IS NULL
-                      AND dedupe_key NOT IN ({placeholders});
-                    """,
-                    keys,
-                    token);
+                await context.Database.ExecuteSqlRawAsync(sql, keys, token);
             }
 
             // Retention: prune read notifications older than the keep window.

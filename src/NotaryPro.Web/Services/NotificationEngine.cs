@@ -225,10 +225,10 @@ public static class NotificationEngine
         body,
         entityType,
         entityId,
-        dedupeKey: $"{kind}:{entityId ?? "global"}",
-        createdAtUtcUnixMs: nowMs,
-        readAtUtcUnixMs: null,
-        dueOn: null);
+        $"{kind}:{entityId ?? "global"}",
+        nowMs,
+        null,
+        null);
 
     /// <summary>Formats centimes as "1 234,56" (French-style, no currency suffix).</summary>
     internal static string FormatCentimes(long centimes)
