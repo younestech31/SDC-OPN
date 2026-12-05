@@ -29,6 +29,7 @@ import { ReportsSection } from './components/sections/ReportsSection.js';
 import { SettingsSecuritySection } from './components/sections/SettingsSecuritySection.js';
 import { DocumentStudioSection } from './components/sections/DocumentStudioSection.js';
 import { NotificationBell } from './components/NotificationBell.js';
+import { ToastHost } from './components/ToastHost.js';
 
 type ActiveTab = 'treasury' | 'clients' | 'cheques' | 'deposits' | 'promoters' | 'reports' | 'docs' | 'settings';
 
@@ -116,16 +117,19 @@ export function App() {
 
   if (!unlocked || !snapshot) {
     return (
-      <PassphraseModal
-        databaseExists={databaseExists}
-        onUnlocked={(snap, msg) => {
-          setSnapshot(snap);
-          setUnlocked(true);
-          setDatabaseExists(true);
-          setStatusMessage(msg);
-          setErrorMessage(null);
-        }}
-      />
+      <>
+        <ToastHost />
+        <PassphraseModal
+          databaseExists={databaseExists}
+          onUnlocked={(snap, msg) => {
+            setSnapshot(snap);
+            setUnlocked(true);
+            setDatabaseExists(true);
+            setStatusMessage(msg);
+            setErrorMessage(null);
+          }}
+        />
+      </>
     );
   }
 
@@ -145,6 +149,7 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#F3F5F8] text-[#1F2937] flex flex-col" dir="rtl">
+      <ToastHost />
       {showBackupModal && (
         <BackupRestoreModal
           onClose={() => setShowBackupModal(false)}
