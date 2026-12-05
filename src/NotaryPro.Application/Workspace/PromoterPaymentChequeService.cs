@@ -108,6 +108,20 @@ public sealed class PromoterPaymentChequeService(
         return _cheques.GetLifecycleByBatchIdAsync(batchId, cancellationToken);
     }
 
+    public Task<PromoterPaymentChequeLifecycleSnapshot?> GetLifecycleByChequeIdAsync(
+        Guid chequeId,
+        CancellationToken cancellationToken = default)
+    {
+        if (chequeId == Guid.Empty)
+            throw new ArgumentException("A valid cheque identifier is required.", nameof(chequeId));
+
+        return _cheques.GetLifecycleByIdAsync(chequeId, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<PromoterPaymentChequeLifecycleSnapshot>> ListAllLifecyclesAsync(
+        CancellationToken cancellationToken = default) =>
+        _cheques.ListAllLifecyclesAsync(cancellationToken);
+
     public async Task<PromoterPaymentChequeEvent> RecordLifecycleEventAsync(
         Guid batchId,
         PromoterPaymentChequeEventType eventType,
@@ -121,6 +135,35 @@ public sealed class PromoterPaymentChequeService(
 
         var lifecycle = await _cheques.GetLifecycleByBatchIdAsync(batchId, cancellationToken)
             ?? throw new KeyNotFoundException("The promoter cheque has not been issued for this batch.");
+        return await AppendLifecycleEventAsync(
+            lifecycle, eventType, evidenceReference, notes, sdcLedgerEntryId, cancellationToken);
+    }
+
+    public async Task<PromoterPaymentChequeEvent> RecordLifecycleEventByChequeIdAsync(
+        Guid chequeId,
+        PromoterPaymentChequeEventType eventType,
+        string? evidenceReference,
+        string? notes,
+        Guid? sdcLedgerEntryId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (chequeId == Guid.Empty)
+            throw new ArgumentException("A valid cheque identifier is required.", nameof(chequeId));
+
+        var lifecycle = await _cheques.GetLifecycleByIdAsync(chequeId, cancellationToken)
+            ?? throw new KeyNotFoundException($"Promoter cheque '{chequeId}' does not exist.");
+        return await AppendLifecycleEventAsync(
+            lifecycle, eventType, evidenceReference, notes, sdcLedgerEntryId, cancellationToken);
+    }
+
+    private async Task<PromoterPaymentChequeEvent> AppendLifecycleEventAsync(
+        PromoterPaymentChequeLifecycleSnapshot lifecycle,
+        PromoterPaymentChequeEventType eventType,
+        string? evidenceReference,
+        string? notes,
+        Guid? sdcLedgerEntryId,
+        CancellationToken cancellationToken)
+    {
         var latest = lifecycle.Events.OrderBy(item => item.Sequence).LastOrDefault()
             ?? throw new InvalidDataException("The promoter cheque is missing its initial Issued event.");
         if (!PromoterPaymentChequeEvent.IsAllowedTransition(lifecycle.Status, eventType))

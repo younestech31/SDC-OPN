@@ -286,6 +286,20 @@ public sealed class SqlitePromoterPaymentEligibilityRepository(
 
             foreach (var deposit in matchingDeposits)
             {
+                if (deposit.Status == OfficeDepositStatus.PendingTaxVerification)
+                {
+                    blocked.Add(new PromoterPaymentBlockedItem(
+                        deposit.Id,
+                        PromoterPaymentCandidateSourceType.DepositNet,
+                        deposit.OccurredOn,
+                        deposit.Reference,
+                        deposit.OfficeFileId,
+                        deposit.OfficeFile?.Reference,
+                        Money.FromCentimes(deposit.OriginalAmountCentimes),
+                        "الوديعة لم تستكمل التحقق الجبائي؛ لا يمكن اعتماد صافي نهائي."));
+                    continue;
+                }
+
                 var netAmountCentimes = deposit.Settlement?.NetAmountCentimes
                     ?? (deposit.TaxVerification is null
                         ? 0L

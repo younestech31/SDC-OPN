@@ -1,4 +1,5 @@
 using NotaryPro.Application.Abstractions;
+using NotaryPro.Domain.ValueObjects;
 
 namespace NotaryPro.Application.Workspace;
 
@@ -11,10 +12,18 @@ public sealed class PromoterPaymentBatchService(
     private readonly IPromoterPaymentBatchRepository _repository =
         repository ?? throw new ArgumentNullException(nameof(repository));
 
+    public Task<PromoterPaymentBatchSnapshot> CreateDraftAsync(
+        Guid promoterPartyId,
+        DateOnly periodStart,
+        DateOnly periodEnd,
+        CancellationToken cancellationToken = default) =>
+        CreateDraftAsync(promoterPartyId, periodStart, periodEnd, null, cancellationToken);
+
     public async Task<PromoterPaymentBatchSnapshot> CreateDraftAsync(
         Guid promoterPartyId,
         DateOnly periodStart,
         DateOnly periodEnd,
+        IReadOnlySet<Guid>? selectedCandidateIds,
         CancellationToken cancellationToken = default)
     {
         if (promoterPartyId == Guid.Empty)
@@ -26,6 +35,26 @@ public sealed class PromoterPaymentBatchService(
             promoterPartyId, periodStart, periodEnd, cancellationToken);
         if (eligibility.EligibleCandidates.Count == 0)
             throw new InvalidOperationException("No collected and allocated SDC amounts are currently eligible for this promoter and period.");
+
+        if (selectedCandidateIds is not null)
+        {
+            if (selectedCandidateIds.Count == 0)
+                throw new InvalidOperationException("At least one eligible candidate must be selected to create a draft batch.");
+
+            var filtered = eligibility.EligibleCandidates
+                .Where(item => selectedCandidateIds.Contains(item.Id))
+                .ToArray();
+            if (filtered.Length == 0)
+                throw new InvalidOperationException("None of the selected promoter candidates remain eligible for the requested period.");
+
+            var filteredTotal = filtered.Aggregate(
+                0L, (sum, item) => checked(sum + item.EligibleAmount.Centimes));
+            eligibility = eligibility with
+            {
+                EligibleCandidates = filtered,
+                TotalEligibleAmount = Money.FromCentimes(filteredTotal)
+            };
+        }
 
         return await _repository.CreateDraftAsync(eligibility, cancellationToken);
     }
@@ -77,5 +106,14 @@ public sealed class PromoterPaymentBatchService(
         if (batchId == Guid.Empty)
             throw new ArgumentException("A valid batch identifier is required.", nameof(batchId));
         return _repository.ApproveAsync(batchId, cancellationToken);
+    }
+
+    public Task<PromoterPaymentBatchSnapshot> CancelDraftAsync(
+        Guid batchId,
+        CancellationToken cancellationToken = default)
+    {
+        if (batchId == Guid.Empty)
+            throw new ArgumentException("A valid batch identifier is required.", nameof(batchId));
+        return _repository.CancelDraftAsync(batchId, cancellationToken);
     }
 }

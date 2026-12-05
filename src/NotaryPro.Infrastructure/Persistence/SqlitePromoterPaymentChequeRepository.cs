@@ -82,10 +82,15 @@ public sealed class SqlitePromoterPaymentChequeRepository(
             if (existing)
                 throw new InvalidOperationException("A cheque has already been issued for this approved batch.");
 
+            var normalizedChequeLower = chequeNumber.Trim().ToLowerInvariant();
             var numberInUse = await context.PromoterPaymentCheques.AsNoTracking()
                 .AnyAsync(item => item.TreasuryAccountId == batch.TreasuryAccountId
-                    && item.ChequeNumber == chequeNumber, token);
-            if (numberInUse)
+                    && item.ChequeNumber.ToLower() == normalizedChequeLower, token);
+            var numberInSettlementUse = await context.DepositSettlementChequeEvents.AsNoTracking()
+                .AnyAsync(item => item.TreasuryAccountId == batch.TreasuryAccountId
+                    && item.ChequeNumber != null
+                    && item.ChequeNumber.ToLower() == normalizedChequeLower, token);
+            if (numberInUse || numberInSettlementUse)
                 throw new InvalidOperationException("This cheque number is already registered for the SDC account.");
 
             var record = new PromoterPaymentChequeRecord
@@ -154,21 +159,49 @@ public sealed class SqlitePromoterPaymentChequeRepository(
                 .Include(item => item.PayeeParty)
                 .Include(item => item.Events)
                 .SingleOrDefaultAsync(item => item.BatchId == batchId, token);
-            if (record is null)
-                return null;
-
-            var events = record.Events
-                .OrderBy(item => item.Sequence)
-                .Select(FromRecord)
-                .ToArray();
-            if (events.Length == 0)
-                throw new InvalidDataException("The promoter cheque is missing its initial Issued event.");
-
-            return new PromoterPaymentChequeLifecycleSnapshot(
-                ToChequeSnapshot(record),
-                PromoterPaymentChequeEvent.ToStatus(events[^1].EventType),
-                events);
+            return record is null ? null : ToLifecycleSnapshot(record);
         }, cancellationToken);
+
+    public Task<PromoterPaymentChequeLifecycleSnapshot?> GetLifecycleByIdAsync(
+        Guid chequeId,
+        CancellationToken cancellationToken = default) =>
+        _database.WithContextAsync(async (context, token) =>
+        {
+            var record = await context.PromoterPaymentCheques.AsNoTracking()
+                .Include(item => item.TreasuryAccount)
+                .Include(item => item.PayeeParty)
+                .Include(item => item.Events)
+                .SingleOrDefaultAsync(item => item.Id == chequeId, token);
+            return record is null ? null : ToLifecycleSnapshot(record);
+        }, cancellationToken);
+
+    public Task<IReadOnlyList<PromoterPaymentChequeLifecycleSnapshot>> ListAllLifecyclesAsync(
+        CancellationToken cancellationToken = default) =>
+        _database.WithContextAsync<IReadOnlyList<PromoterPaymentChequeLifecycleSnapshot>>(async (context, token) =>
+        {
+            var records = await context.PromoterPaymentCheques.AsNoTracking()
+                .Include(item => item.TreasuryAccount)
+                .Include(item => item.PayeeParty)
+                .Include(item => item.Events)
+                .OrderByDescending(item => item.IssuedAtUtcUnixMs)
+                .ToListAsync(token);
+            return records.Select(ToLifecycleSnapshot).ToArray();
+        }, cancellationToken);
+
+    private static PromoterPaymentChequeLifecycleSnapshot ToLifecycleSnapshot(PromoterPaymentChequeRecord record)
+    {
+        var events = record.Events
+            .OrderBy(item => item.Sequence)
+            .Select(FromRecord)
+            .ToArray();
+        if (events.Length == 0)
+            throw new InvalidDataException("The promoter cheque is missing its initial Issued event.");
+
+        return new PromoterPaymentChequeLifecycleSnapshot(
+            ToChequeSnapshot(record),
+            PromoterPaymentChequeEvent.ToStatus(events[^1].EventType),
+            events);
+    }
 
     public Task AddEventAsync(
         PromoterPaymentChequeEvent chequeEvent,
@@ -218,8 +251,13 @@ public sealed class SqlitePromoterPaymentChequeRepository(
 
                 var alreadyLinked = await context.PromoterPaymentChequeEvents.AsNoTracking()
                     .AnyAsync(item => item.TreasuryLedgerEntryId == ledgerEntryId, token);
-                if (alreadyLinked)
-                    throw new InvalidOperationException("This SDC disbursement is already linked to another promoter cheque.");
+                var linkedInSettlement = await context.DepositSettlementChequeEvents.AsNoTracking()
+                    .AnyAsync(item => item.TreasuryLedgerEntryId == ledgerEntryId, token);
+                var linkedInClientPayment = await context.SdcClientLedgerEntries.AsNoTracking()
+                    .AnyAsync(item => item.SourceLedgerEntryId == ledgerEntryId
+                        && item.EntryType == SdcClientLedgerEntryType.Payment, token);
+                if (alreadyLinked || linkedInSettlement || linkedInClientPayment)
+                    throw new InvalidOperationException("This SDC disbursement is already linked to another cleared cheque or client payment.");
             }
             else if (chequeEvent.TreasuryLedgerEntryId is not null)
             {

@@ -73,6 +73,28 @@ public sealed class SqliteOfficeDepositRepository(
                     .AnyAsync(item => item.SourceLedgerEntryId == sourceLedgerEntryId, token);
                 if (alreadyLinked)
                     throw new InvalidOperationException("This SDC receipt is already linked to another deposit.");
+
+                var alreadyAllocated = await context.SdcClientLedgerEntries.AsNoTracking()
+                    .AnyAsync(item => item.SourceLedgerEntryId == sourceLedgerEntryId
+                        && item.EntryType == SdcClientLedgerEntryType.Allocation, token);
+                if (alreadyAllocated)
+                    throw new InvalidOperationException("This SDC receipt already has client allocations and cannot be linked as a deposit source.");
+
+                var sourceHolds = await context.SdcAllocationHolds.AsNoTracking()
+                    .Where(item => item.SourceLedgerEntryId == sourceLedgerEntryId)
+                    .ToListAsync(token);
+                if (sourceHolds.Count > 0)
+                {
+                    var holdIds = sourceHolds.Select(item => item.Id).ToArray();
+                    var releasedTotal = await context.SdcAllocationHoldReleases.AsNoTracking()
+                        .Where(item => holdIds.Contains(item.HoldId))
+                        .Select(item => item.AmountCentimes)
+                        .SumAsync(token);
+                    var heldTotal = sourceHolds.Aggregate(
+                        0L, (sum, item) => checked(sum + item.AmountCentimes));
+                    if (heldTotal > releasedTotal)
+                        throw new InvalidOperationException("An SDC receipt with an active allocation hold cannot be linked as a deposit source.");
+                }
             }
 
             var duplicate = await context.OfficeDeposits.AsNoTracking()

@@ -1,0 +1,422 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Data.Sqlite;
+using NotaryPro.Application.Abstractions;
+using NotaryPro.Application.Workspace;
+using NotaryPro.Infrastructure.Clock;
+using NotaryPro.Infrastructure.Persistence;
+using NotaryPro.Web.Contracts;
+
+namespace NotaryPro.Web.Services;
+
+public sealed record UnlockedWorkspaceRuntime(
+    SqliteOfficeDatabase Database,
+    IClock Clock,
+    IOfficeWorkspaceService Workspace,
+    IOfficePartyService LegacyParties,
+    IOpnLedgerRepository OpnLedgerRepository,
+    ISdcLedgerRepository SdcLedgerRepository,
+    IOpnLedgerService OpnLedger,
+    ISdcLedgerService SdcLedger,
+    ITreasuryReconciliationRepository ReconciliationRepository,
+    ITreasuryReconciliationService Reconciliation,
+    ISdcClientSubledgerRepository ClientSubledgerRepository,
+    ISdcClientSubledgerService ClientSubledger,
+    IPartyFileRoleService PartyFileRoles,
+    IIncomingLoanChequeService IncomingLoanCheques,
+    IOfficeDepositService OfficeDeposits,
+    ITaxVerificationService TaxVerifications,
+    IDepositSettlementRepository DepositSettlementRepository,
+    IDepositSettlementService DepositSettlements,
+    IPromoterPaymentEligibilityService PromoterEligibility,
+    IPromoterPaymentBatchService PromoterBatches,
+    IPromoterPaymentChequeService PromoterCheques);
+
+public sealed class WorkspaceVaultManager : IDisposable
+{
+    public const int MinimumPassphraseLength = 12;
+    private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(8);
+
+    private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
+    private readonly string _databasePath;
+    private readonly string _backupsDirectory;
+    private readonly IClock _clock;
+
+    private UnlockedWorkspaceRuntime? _activeRuntime;
+    private string? _activePassphrase;
+    private byte[]? _sessionTokenSha256;
+    private DateTimeOffset _sessionExpiresAtUtc;
+    private bool _disposed;
+
+    public WorkspaceVaultManager(
+        string databasePath,
+        string backupsDirectory,
+        IClock? clock = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(backupsDirectory);
+
+        SqlCipherRuntimeGuard.VerifySqlCipherAvailable();
+
+        _databasePath = Path.GetFullPath(databasePath);
+        _backupsDirectory = Path.GetFullPath(backupsDirectory);
+        _clock = clock ?? new SystemClock();
+
+        var dbDir = Path.GetDirectoryName(_databasePath);
+        if (!string.IsNullOrWhiteSpace(dbDir))
+            Directory.CreateDirectory(dbDir);
+        Directory.CreateDirectory(_backupsDirectory);
+    }
+
+    public string DatabasePath => _databasePath;
+    public string BackupsDirectory => _backupsDirectory;
+
+    public AuthStatusResponse GetAuthStatus()
+    {
+        var databaseExists = File.Exists(_databasePath) && new FileInfo(_databasePath).Length > 0;
+        var isUnlocked = _activeRuntime is not null && _sessionTokenSha256 is not null && _clock.UtcNow < _sessionExpiresAtUtc;
+        return new AuthStatusResponse(databaseExists, isUnlocked);
+    }
+
+    public bool ValidateSessionToken(string? bearerToken)
+    {
+        if (string.IsNullOrWhiteSpace(bearerToken))
+            return false;
+
+        var expectedHash = _sessionTokenSha256;
+        var runtime = _activeRuntime;
+        var expiresAt = _sessionExpiresAtUtc;
+        if (runtime is null || expectedHash is null || _clock.UtcNow >= expiresAt)
+            return false;
+
+        var actualHash = SHA256.HashData(Encoding.UTF8.GetBytes(bearerToken.Trim()));
+        if (!CryptographicOperations.FixedTimeEquals(expectedHash, actualHash))
+            return false;
+
+        _sessionExpiresAtUtc = _clock.UtcNow.Add(SessionLifetime);
+        return true;
+    }
+
+    public async Task<(string Token, UnlockedWorkspaceRuntime Runtime)> InitOrUnlockAsync(
+        string? rawPassphrase,
+        bool requireNewDatabase,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var passphrase = ValidatePassphrase(rawPassphrase);
+
+        await _lifecycleGate.WaitAsync(cancellationToken);
+        try
+        {
+            var exists = File.Exists(_databasePath) && new FileInfo(_databasePath).Length > 0;
+            if (requireNewDatabase && exists)
+                throw new InvalidOperationException("قاعدة البيانات موجودة بالفعل؛ استخدم فتح القاعدة بدلاً من إنشاء قاعدة جديدة.");
+
+            var candidateDb = new SqliteOfficeDatabase(_databasePath, passphrase);
+            try
+            {
+                await candidateDb.InitializeAsync(cancellationToken);
+            }
+            catch
+            {
+                candidateDb.Dispose();
+                throw;
+            }
+
+            var previous = _activeRuntime;
+            _activeRuntime = BuildRuntime(candidateDb, _clock);
+            _activePassphrase = passphrase;
+            previous?.Database.Dispose();
+
+            var token = IssueNewSessionToken();
+            return (token, _activeRuntime);
+        }
+        finally
+        {
+            _lifecycleGate.Release();
+        }
+    }
+
+    public async Task LockAsync(CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        await _lifecycleGate.WaitAsync(cancellationToken);
+        try
+        {
+            ClearActiveSessionUnsafe();
+        }
+        finally
+        {
+            _lifecycleGate.Release();
+        }
+    }
+
+    public async Task<T> ExecuteWithRuntimeAsync<T>(
+        Func<UnlockedWorkspaceRuntime, CancellationToken, Task<T>> operation,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(operation);
+
+        await _lifecycleGate.WaitAsync(cancellationToken);
+        try
+        {
+            var runtime = _activeRuntime
+                ?? throw new UnauthorizedAccessException("قاعدة البيانات المشفرة مقفلة حالياً؛ يرجى فتحها بعبارة المرور.");
+            return await operation(runtime, cancellationToken);
+        }
+        finally
+        {
+            _lifecycleGate.Release();
+        }
+    }
+
+    public async Task<BackupExportResponse> ExportBackupAsync(CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+
+        await _lifecycleGate.WaitAsync(cancellationToken);
+        try
+        {
+            var runtime = _activeRuntime
+                ?? throw new UnauthorizedAccessException("قاعدة البيانات مقفلة؛ افتحها أولاً لأخذ نسخة احتياطية مشفرة.");
+
+            Directory.CreateDirectory(_backupsDirectory);
+            var timestamp = _clock.UtcNow.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
+            var fileName = $"comptaopn-{timestamp}.db.enc";
+            var fullPath = Path.Combine(_backupsDirectory, fileName);
+
+            var info = await runtime.Database.CreateEncryptedBackupAsync(fullPath, cancellationToken);
+            var bytes = await File.ReadAllBytesAsync(info.FilePath, cancellationToken);
+            return new BackupExportResponse(
+                FileName: Path.GetFileName(info.FilePath),
+                SizeBytes: info.SizeBytes,
+                Sha256: info.Sha256.ToLowerInvariant(),
+                CreatedAtUtc: info.CreatedAtUtc.ToString("O", CultureInfo.InvariantCulture),
+                Base64Content: Convert.ToBase64String(bytes));
+        }
+        finally
+        {
+            _lifecycleGate.Release();
+        }
+    }
+
+    public async Task<(string Token, BackupRestoreInfoDto RestoreInfo, UnlockedWorkspaceRuntime Runtime)> RestoreFromBase64Async(
+        string? rawPassphrase,
+        string? fileBase64,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var passphrase = ValidatePassphrase(rawPassphrase);
+        if (string.IsNullOrWhiteSpace(fileBase64))
+            throw new ArgumentException("ملف النسخة الاحتياطية مطلوب للاسترجاع.");
+
+        byte[] backupBytes;
+        try
+        {
+            backupBytes = Convert.FromBase64String(fileBase64.Trim());
+        }
+        catch (FormatException ex)
+        {
+            throw new ArgumentException("ترميز ملف النسخة الاحتياطية (Base64) غير صالح.", ex);
+        }
+
+        if (backupBytes.Length < 4096)
+            throw new ArgumentException("ملف النسخة الاحتياطية صغير جداً أو تالف.");
+        if (backupBytes.Length > 64 * 1024 * 1024)
+            throw new ArgumentException("حجم ملف النسخة الاحتياطية يتجاوز الحد المسموح به (64 ميغابايت).");
+
+        await _lifecycleGate.WaitAsync(cancellationToken);
+        var tempUploadPath = Path.Combine(
+            Path.GetTempPath(),
+            $"comptaopn-upload-{Guid.NewGuid():N}.db.enc");
+        string? manualArchivedPreviousPath = null;
+        try
+        {
+            await File.WriteAllBytesAsync(tempUploadPath, backupBytes, cancellationToken);
+
+            // 1. Authenticate & integrity-check the uploaded SQLCipher backup before touching the live DB.
+            using (var checkConn = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabaseReadOnly(tempUploadPath, passphrase))
+            {
+                using var cmd = checkConn.CreateCommand();
+                cmd.CommandText = "PRAGMA integrity_check;";
+                var integrity = Convert.ToString(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+                if (!string.Equals(integrity, "ok", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("فشل فحص سلامة النسخة الاحتياطية (integrity_check).");
+            }
+
+            // 2. Cleanly checkpoint and close any active database & pooled connections so WAL sidecars are flushed.
+            var previousPassphrase = _activePassphrase;
+            _activeRuntime?.Database.Dispose();
+            _activeRuntime = null;
+            SqliteConnection.ClearAllPools();
+
+            if (File.Exists(_databasePath))
+            {
+                var currentDbPassphrase = previousPassphrase ?? passphrase;
+                try
+                {
+                    using var existingConn = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(_databasePath, currentDbPassphrase);
+                    using var ckpt = existingConn.CreateCommand();
+                    ckpt.CommandText = "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;";
+                    ckpt.ExecuteNonQuery();
+                }
+                catch
+                {
+                    SqliteConnection.ClearAllPools();
+                    manualArchivedPreviousPath = $"{_databasePath}.pre-restore-{DateTimeOffset.UtcNow:yyyyMMddHHmmssfff}.db";
+                    File.Move(_databasePath, manualArchivedPreviousPath);
+                    foreach (var suffix in new[] { "-wal", "-shm" })
+                    {
+                        if (File.Exists(_databasePath + suffix))
+                            File.Move(_databasePath + suffix, manualArchivedPreviousPath + suffix);
+                    }
+                }
+
+                SqliteConnection.ClearAllPools();
+
+                if (File.Exists(_databasePath)
+                    && previousPassphrase is not null
+                    && !string.Equals(previousPassphrase, passphrase, StringComparison.Ordinal))
+                {
+                    manualArchivedPreviousPath = $"{_databasePath}.pre-restore-{DateTimeOffset.UtcNow:yyyyMMddHHmmssfff}.db";
+                    File.Move(_databasePath, manualArchivedPreviousPath);
+                }
+            }
+
+            var restoreResult = await SqliteBackupRestoreService.RestoreEncryptedBackupAsync(
+                tempUploadPath,
+                _databasePath,
+                passphrase,
+                cancellationToken);
+
+            var restoredDb = new SqliteOfficeDatabase(_databasePath, passphrase);
+            await restoredDb.InitializeAsync(cancellationToken);
+
+            _activeRuntime = BuildRuntime(restoredDb, _clock);
+            _activePassphrase = passphrase;
+            var newToken = IssueNewSessionToken();
+
+            var preservedPath = restoreResult.PreservedPreviousDatabasePath ?? manualArchivedPreviousPath;
+            var restoreInfoDto = new BackupRestoreInfoDto(
+                PreservedPreviousPath: preservedPath is null ? null : Path.GetFileName(preservedPath),
+                SizeBytes: restoreResult.SizeBytes,
+                Sha256: restoreResult.Sha256.ToLowerInvariant(),
+                RestoredAtUtc: restoreResult.RestoredAtUtc.ToString("O", CultureInfo.InvariantCulture));
+
+            return (newToken, restoreInfoDto, _activeRuntime);
+        }
+        finally
+        {
+            if (File.Exists(tempUploadPath))
+                File.Delete(tempUploadPath);
+            _lifecycleGate.Release();
+        }
+    }
+
+    private static string ValidatePassphrase(string? rawPassphrase)
+    {
+        if (string.IsNullOrWhiteSpace(rawPassphrase))
+            throw new ArgumentException($"عبارة المرور مطلوبة ولا تقل عن {MinimumPassphraseLength} محرفاً.");
+
+        var passphrase = rawPassphrase.Trim();
+        if (passphrase.Length < MinimumPassphraseLength)
+            throw new ArgumentException($"يجب أن تتكون عبارة المرور من {MinimumPassphraseLength} محرفاً على الأقل.");
+        if (passphrase.Any(char.IsControl))
+            throw new ArgumentException("عبارة المرور لا يجوز أن تحتوي على محارف تحكم غير قابلة للطباعة.");
+
+        return passphrase;
+    }
+
+    private string IssueNewSessionToken()
+    {
+        var randomBytes = RandomNumberGenerator.GetBytes(32);
+        var token = Convert.ToHexStringLower(randomBytes);
+        _sessionTokenSha256 = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+        _sessionExpiresAtUtc = _clock.UtcNow.Add(SessionLifetime);
+        return token;
+    }
+
+    private void ClearActiveSessionUnsafe()
+    {
+        if (_sessionTokenSha256 is not null)
+        {
+            CryptographicOperations.ZeroMemory(_sessionTokenSha256);
+            _sessionTokenSha256 = null;
+        }
+
+        _sessionExpiresAtUtc = DateTimeOffset.MinValue;
+        _activePassphrase = null;
+        _activeRuntime?.Database.Dispose();
+        _activeRuntime = null;
+        SqliteConnection.ClearAllPools();
+    }
+
+    private static UnlockedWorkspaceRuntime BuildRuntime(SqliteOfficeDatabase database, IClock clock)
+    {
+        var fileRepo = new SqliteOfficeFileRepository(database);
+        var movementRepo = new SqliteCashMovementRepository(database);
+        var legacyPartyRepo = new SqliteOfficePartyRepository(database);
+        var opnRepo = new SqliteOpnLedgerRepository(database);
+        var sdcRepo = new SqliteSdcLedgerRepository(database);
+        var reconciliationRepo = new SqliteTreasuryReconciliationRepository(database);
+        var subledgerRepo = new SqliteSdcClientSubledgerRepository(database);
+        var partyFileRoleRepo = new SqlitePartyFileRoleRepository(database);
+        var loanChequeRepo = new SqliteIncomingLoanChequeRepository(database);
+        var depositRepo = new SqliteOfficeDepositRepository(database);
+        var taxRepo = new SqliteTaxVerificationRepository(database);
+        var settlementRepo = new SqliteDepositSettlementRepository(database);
+        var eligibilityRepo = new SqlitePromoterPaymentEligibilityRepository(database);
+        var batchRepo = new SqlitePromoterPaymentBatchRepository(database);
+        var promoterChequeRepo = new SqlitePromoterPaymentChequeRepository(database);
+
+        var workspace = new OfficeWorkspaceService(fileRepo, movementRepo, clock);
+        var legacyParties = new OfficePartyService(fileRepo, legacyPartyRepo, clock);
+        var opnLedger = new OpnLedgerService(opnRepo, clock);
+        var sdcLedger = new SdcLedgerService(sdcRepo, clock);
+        var reconciliation = new TreasuryReconciliationService(reconciliationRepo, clock);
+        var clientSubledger = new SdcClientSubledgerService(subledgerRepo, clock);
+        var partyFileRoles = new PartyFileRoleService(partyFileRoleRepo, clock);
+        var incomingLoanCheques = new IncomingLoanChequeService(loanChequeRepo, sdcRepo, clock);
+        var officeDeposits = new OfficeDepositService(depositRepo, clock);
+        var taxVerifications = new TaxVerificationService(depositRepo, taxRepo, clock);
+        var depositSettlements = new DepositSettlementService(depositRepo, taxRepo, settlementRepo, clock);
+        var promoterEligibility = new PromoterPaymentEligibilityService(eligibilityRepo);
+        var promoterBatches = new PromoterPaymentBatchService(promoterEligibility, batchRepo);
+        var promoterCheques = new PromoterPaymentChequeService(promoterBatches, promoterChequeRepo);
+
+        return new UnlockedWorkspaceRuntime(
+            database,
+            clock,
+            workspace,
+            legacyParties,
+            opnRepo,
+            sdcRepo,
+            opnLedger,
+            sdcLedger,
+            reconciliationRepo,
+            reconciliation,
+            subledgerRepo,
+            clientSubledger,
+            partyFileRoles,
+            incomingLoanCheques,
+            officeDeposits,
+            taxVerifications,
+            settlementRepo,
+            depositSettlements,
+            promoterEligibility,
+            promoterBatches,
+            promoterCheques);
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+
+        ClearActiveSessionUnsafe();
+        _lifecycleGate.Dispose();
+        _disposed = true;
+    }
+}

@@ -1,0 +1,55 @@
+name: ComptaOPN CI (.NET 10 Single Server + React SPA)
+
+on:
+  push:
+    branches: [main, "arena/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  dotnet-and-sqlcipher:
+    name: .NET 10 Build & SQLCipher v4 Tests (Schema v17)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Provision .NET 10 SDK in user-space (verifies Google AI Studio bootstrapper)
+        run: bash scripts/ensure-dotnet.sh
+
+      - name: Build ComptaOPN.sln (Domain, Application, Infrastructure, Web, Desktop, Tests)
+        run: node scripts/run-dotnet.mjs build:dotnet
+
+      - name: Run xunit.v3 Domain, SQLCipher, Cross-Workflow Invariant & Web Vault Tests
+        run: node scripts/run-dotnet.mjs test
+
+  frontend-spa:
+    name: React 19 SPA Typecheck, Offline Fonts & Vitest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install frontend dependencies (skip postinstall since dotnet job covers SDK)
+        run: npm ci --ignore-scripts
+
+      - name: Audit npm dependencies
+        run: npm audit --audit-level=moderate
+
+      - name: TypeScript strict check (tsc --noEmit)
+        run: npm run lint
+
+      - name: Run Vitest frontend & bootstrapper tests
+        run: npm run test:ui
+
+      - name: Build production SPA bundle (dist/)
+        run: npm run build:ui

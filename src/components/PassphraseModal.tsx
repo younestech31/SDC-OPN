@@ -84,7 +84,7 @@ export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists
           </div>
           <div>
             <h1 className="text-lg font-bold text-[#1F2937]">ComptaOPN — قاعدة البيانات المحلية المشفّرة</h1>
-            <p className="text-xs text-[#64748B]">تشفير محلي مستقل على الجهاز (AES-256-GCM + SQLite)</p>
+            <p className="text-xs text-[#64748B]">تشفير كامل لصفحات القاعدة محلياً (SQLite3MC / SQLCipher v4 — .NET 10)</p>
           </div>
         </div>
 

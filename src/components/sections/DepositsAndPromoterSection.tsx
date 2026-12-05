@@ -698,7 +698,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        disabled={busy || selectedSettlementCheque.currentStatus !== 'Prepared'}
+                        disabled={busy || !['Prepared', 'Returned', 'Rejected'].includes(selectedSettlementCheque.currentStatus)}
                         onClick={() => handleSettlementChequeEvent('Issued')}
                         className="h-8 px-3 rounded-lg bg-[#203A5C] text-white text-xs font-semibold disabled:opacity-40"
                       >

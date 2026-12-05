@@ -867,7 +867,7 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={busy || selectedLoanCheque.currentStatus !== 'Received'}
+                disabled={busy || !['Received', 'Returned'].includes(selectedLoanCheque.currentStatus)}
                 onClick={() => handleLoanEvent('Deposited')}
                 className="h-8 px-3 rounded-lg bg-[#203A5C] text-white text-xs font-semibold disabled:opacity-40 whitespace-nowrap shrink-0"
               >
@@ -885,7 +885,7 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
                 type="button"
                 disabled={
                   busy ||
-                  !['Deposited', 'PendingCollection'].includes(selectedLoanCheque.currentStatus) ||
+                  selectedLoanCheque.currentStatus !== 'PendingCollection' ||
                   !collectSdcReceiptId
                 }
                 onClick={() => handleLoanEvent('Collected')}
@@ -903,7 +903,7 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
               </button>
               <button
                 type="button"
-                disabled={busy || !['Deposited', 'PendingCollection'].includes(selectedLoanCheque.currentStatus)}
+                disabled={busy || selectedLoanCheque.currentStatus !== 'Received'}
                 onClick={() => handleLoanEvent('Rejected')}
                 className="h-8 px-3 rounded-lg border border-red-600 text-red-700 text-xs font-semibold disabled:opacity-40 whitespace-nowrap shrink-0"
               >

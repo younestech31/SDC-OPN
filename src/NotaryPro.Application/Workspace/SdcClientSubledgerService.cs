@@ -151,4 +151,8 @@ public sealed class SdcClientSubledgerService(
 
     public Task<SdcClientDistributionTotals> GetDistributionTotalsAsync(CancellationToken cancellationToken = default) =>
         _repository.GetDistributionTotalsAsync(cancellationToken);
+
+    public Task<IReadOnlyList<SdcClientLedgerEntry>> ListAllClientLedgerEntriesAsync(
+        CancellationToken cancellationToken = default) =>
+        _repository.ListAllClientLedgerEntriesAsync(cancellationToken);
 }

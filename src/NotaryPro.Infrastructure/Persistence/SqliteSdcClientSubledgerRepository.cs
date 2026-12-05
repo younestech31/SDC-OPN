@@ -93,6 +93,22 @@ public sealed class SqliteSdcClientSubledgerRepository(
                 .ToListAsync(token);
             var holds = await context.SdcAllocationHolds.AsNoTracking().ToListAsync(token);
             var releases = await context.SdcAllocationHoldReleases.AsNoTracking().ToListAsync(token);
+            var depositSourceIds = (await context.OfficeDeposits.AsNoTracking()
+                    .Where(item => item.TreasuryAccountId == accountId && item.SourceLedgerEntryId != null)
+                    .Select(item => item.SourceLedgerEntryId!.Value)
+                    .ToListAsync(token))
+                .ToHashSet();
+            var clearedSettlementDisbursementIds = await context.DepositSettlementChequeEvents.AsNoTracking()
+                .Where(item => item.TreasuryAccountId == accountId && item.TreasuryLedgerEntryId != null)
+                .Select(item => item.TreasuryLedgerEntryId!.Value)
+                .ToListAsync(token);
+            var clearedPromoterDisbursementIds = await context.PromoterPaymentChequeEvents.AsNoTracking()
+                .Where(item => item.TreasuryAccountId == accountId && item.TreasuryLedgerEntryId != null)
+                .Select(item => item.TreasuryLedgerEntryId!.Value)
+                .ToListAsync(token);
+            var clearedChequeDisbursementIds = clearedSettlementDisbursementIds
+                .Concat(clearedPromoterDisbursementIds)
+                .ToHashSet();
 
             var results = new List<SdcSourceAvailability>(sourceRecords.Count);
             foreach (var record in sourceRecords)
@@ -104,6 +120,16 @@ public sealed class SqliteSdcClientSubledgerRepository(
                 var heldCentimes = source.Direction == LedgerDirection.Receipt
                     ? CalculateActiveHeldCentimes(holds, releases, source.Id)
                     : 0L;
+                if (source.Direction == LedgerDirection.Receipt && depositSourceIds.Contains(source.Id))
+                {
+                    var depositReserved = Math.Max(0L, checked(source.Amount.Centimes - distributedCentimes - heldCentimes));
+                    heldCentimes = checked(heldCentimes + depositReserved);
+                }
+                else if (source.Direction == LedgerDirection.Disbursement && clearedChequeDisbursementIds.Contains(source.Id))
+                {
+                    heldCentimes = Math.Max(0L, checked(source.Amount.Centimes - distributedCentimes));
+                }
+
                 var availableCentimes = checked(source.Amount.Centimes - distributedCentimes - heldCentimes);
                 if (distributedCentimes < 0 || heldCentimes < 0 || availableCentimes < 0)
                     throw new InvalidDataException("SDC source distribution or hold totals exceed the posted source amount.");
@@ -138,6 +164,11 @@ public sealed class SqliteSdcClientSubledgerRepository(
             var source = FromRecord(sourceRecord);
             if (source.Status != LedgerEntryStatus.Posted || source.Direction != LedgerDirection.Receipt)
                 throw new InvalidOperationException("Only posted SDC receipts can be held.");
+
+            var linkedToDeposit = await context.OfficeDeposits.AsNoTracking()
+                .AnyAsync(item => item.SourceLedgerEntryId == source.Id, token);
+            if (linkedToDeposit)
+                throw new InvalidOperationException("This posted SDC receipt is already linked as an office deposit source and cannot be held for allocation.");
 
             var duplicateHold = await context.SdcAllocationHolds.AsNoTracking()
                 .AnyAsync(item => item.SourceLedgerEntryId == source.Id
@@ -238,6 +269,23 @@ public sealed class SqliteSdcClientSubledgerRepository(
             }).ToArray();
         }, cancellationToken);
 
+    public Task<IReadOnlyList<SdcAllocationHoldRelease>> ListAllHoldReleasesAsync(
+        CancellationToken cancellationToken = default) =>
+        _database.WithContextAsync<IReadOnlyList<SdcAllocationHoldRelease>>(async (context, token) =>
+        {
+            var records = await context.SdcAllocationHoldReleases.AsNoTracking()
+                .OrderBy(item => item.ReleasedAtUtcUnixMs)
+                .ThenBy(item => item.Id)
+                .ToListAsync(token);
+
+            return records.Select(record => SdcAllocationHoldRelease.Rehydrate(
+                record.Id,
+                record.HoldId,
+                Money.FromCentimes(record.AmountCentimes),
+                record.Reason,
+                DateTimeOffset.FromUnixTimeMilliseconds(record.ReleasedAtUtcUnixMs))).ToArray();
+        }, cancellationToken);
+
     public Task AddClientLedgerEntryAsync(
         SdcClientLedgerEntry entry,
         CancellationToken cancellationToken = default)
@@ -283,6 +331,16 @@ public sealed class SqliteSdcClientSubledgerRepository(
                 if (entry.Direction != expectedDirection || source.Direction != expectedDirection)
                     throw new InvalidOperationException("The client ledger event type does not match the source SDC movement direction.");
 
+                if (entry.EntryType == SdcClientLedgerEntryType.Payment)
+                {
+                    var linkedToSettlementCheque = await context.DepositSettlementChequeEvents.AsNoTracking()
+                        .AnyAsync(item => item.TreasuryLedgerEntryId == source.Id, token);
+                    var linkedToPromoterCheque = await context.PromoterPaymentChequeEvents.AsNoTracking()
+                        .AnyAsync(item => item.TreasuryLedgerEntryId == source.Id, token);
+                    if (linkedToSettlementCheque || linkedToPromoterCheque)
+                        throw new InvalidOperationException("This posted SDC disbursement is already linked to a cleared cheque and cannot be reused for a client payment.");
+                }
+
                 var duplicate = await context.SdcClientLedgerEntries.AsNoTracking()
                     .AnyAsync(item =>
                         item.SourceLedgerEntryId == source.Id
@@ -324,7 +382,17 @@ public sealed class SqliteSdcClientSubledgerRepository(
                     await EnsurePartyFileRoleAsync(context, rightsHolderId, fileId, PartyFileRoleType.RightsHolder, entry.RecordedAtUtc, token);
             }
 
-            await context.SaveChangesAsync(token);
+            try
+            {
+                await context.SaveChangesAsync(token);
+            }
+            catch (DbUpdateException exception)
+                when (exception.InnerException?.Message.Contains("deposit source", StringComparison.OrdinalIgnoreCase) == true
+                    || exception.InnerException?.Message.Contains("cleared cheque", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                throw new InvalidOperationException(exception.InnerException.Message, exception);
+            }
+
             await transaction.CommitAsync(token);
         }, cancellationToken);
     }
@@ -350,6 +418,21 @@ public sealed class SqliteSdcClientSubledgerRepository(
                 .Where(item => item.PartyId == partyId)
                 .OrderBy(item => item.OccurredOn)
                 .ThenBy(item => item.RecordedAtUtcUnixMs)
+                .ThenBy(item => item.Id)
+                .ToListAsync(token);
+            return records.Select(FromRecord).ToArray();
+        }, cancellationToken);
+
+    public Task<IReadOnlyList<SdcClientLedgerEntry>> ListAllClientLedgerEntriesAsync(
+        CancellationToken cancellationToken = default) =>
+        _database.WithContextAsync<IReadOnlyList<SdcClientLedgerEntry>>(async (context, token) =>
+        {
+            var accountId = await GetSdcAccountIdAsync(context, token);
+            var records = await context.SdcClientLedgerEntries.AsNoTracking()
+                .Include(item => item.Context)
+                .Where(item => item.TreasuryAccountId == accountId)
+                .OrderByDescending(item => item.OccurredOn)
+                .ThenByDescending(item => item.RecordedAtUtcUnixMs)
                 .ThenBy(item => item.Id)
                 .ToListAsync(token);
             return records.Select(FromRecord).ToArray();

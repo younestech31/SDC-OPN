@@ -17,5 +17,6 @@
     <ProjectReference Include="..\..\src\NotaryPro.Application\NotaryPro.Application.csproj" />
     <ProjectReference Include="..\..\src\NotaryPro.Domain\NotaryPro.Domain.csproj" />
     <ProjectReference Include="..\..\src\NotaryPro.Infrastructure\NotaryPro.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\NotaryPro.Web\NotaryPro.Web.csproj" />
   </ItemGroup>
 </Project>

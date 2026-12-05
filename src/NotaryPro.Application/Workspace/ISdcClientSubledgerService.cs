@@ -61,5 +61,6 @@ public interface ISdcClientSubledgerService
 
     Task<IReadOnlyList<SdcAllocationHoldView>> ListAllocationHoldsAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<SdcClientLedgerLine>> GetClientLedgerAsync(Guid partyId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<SdcClientLedgerEntry>> ListAllClientLedgerEntriesAsync(CancellationToken cancellationToken = default);
     Task<SdcClientDistributionTotals> GetDistributionTotalsAsync(CancellationToken cancellationToken = default);
 }

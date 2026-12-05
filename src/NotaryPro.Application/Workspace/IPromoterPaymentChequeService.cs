@@ -19,8 +19,23 @@ public interface IPromoterPaymentChequeService
         Guid batchId,
         CancellationToken cancellationToken = default);
 
+    Task<PromoterPaymentChequeLifecycleSnapshot?> GetLifecycleByChequeIdAsync(
+        Guid chequeId,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<PromoterPaymentChequeLifecycleSnapshot>> ListAllLifecyclesAsync(
+        CancellationToken cancellationToken = default);
+
     Task<PromoterPaymentChequeEvent> RecordLifecycleEventAsync(
         Guid batchId,
+        PromoterPaymentChequeEventType eventType,
+        string? evidenceReference,
+        string? notes,
+        Guid? sdcLedgerEntryId = null,
+        CancellationToken cancellationToken = default);
+
+    Task<PromoterPaymentChequeEvent> RecordLifecycleEventByChequeIdAsync(
+        Guid chequeId,
         PromoterPaymentChequeEventType eventType,
         string? evidenceReference,
         string? notes,
