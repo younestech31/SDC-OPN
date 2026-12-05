@@ -387,8 +387,7 @@ public sealed class SqliteSdcClientSubledgerRepository(
                 await context.SaveChangesAsync(token);
             }
             catch (DbUpdateException exception)
-                when (exception.InnerException?.Message.Contains("deposit source", StringComparison.OrdinalIgnoreCase) == true
-                    || exception.InnerException?.Message.Contains("cleared cheque", StringComparison.OrdinalIgnoreCase) == true)
+                when (exception.InnerException?.Message.Contains("cleared cheque", StringComparison.OrdinalIgnoreCase) == true)
             {
                 throw new InvalidOperationException(exception.InnerException.Message, exception);
             }

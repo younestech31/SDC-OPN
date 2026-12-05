@@ -180,6 +180,11 @@ app.Use(async (context, next) =>
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
         await context.Response.WriteAsJsonAsync(new ApiErrorResponse(ex.Message));
     }
+    catch (Microsoft.EntityFrameworkCore.DbUpdateException ex)
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        await context.Response.WriteAsJsonAsync(new ApiErrorResponse(ex.InnerException?.Message ?? ex.Message));
+    }
     catch (Exception ex) when (ex is ArgumentException
         or InvalidOperationException
         or InvalidDataException

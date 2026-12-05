@@ -74,12 +74,6 @@ public sealed class SqliteOfficeDepositRepository(
                 if (alreadyLinked)
                     throw new InvalidOperationException("This SDC receipt is already linked to another deposit.");
 
-                var alreadyAllocated = await context.SdcClientLedgerEntries.AsNoTracking()
-                    .AnyAsync(item => item.SourceLedgerEntryId == sourceLedgerEntryId
-                        && item.EntryType == SdcClientLedgerEntryType.Allocation, token);
-                if (alreadyAllocated)
-                    throw new InvalidOperationException("This SDC receipt already has client allocations and cannot be linked as a deposit source.");
-
                 var sourceHolds = await context.SdcAllocationHolds.AsNoTracking()
                     .Where(item => item.SourceLedgerEntryId == sourceLedgerEntryId)
                     .ToListAsync(token);
