@@ -4,6 +4,7 @@ import {
   Banknote,
   DatabaseBackup,
   FileSpreadsheet,
+  FileText,
   FolderKanban,
   Landmark,
   Lock,
@@ -26,8 +27,10 @@ import { FilesRolesAndLegacySection } from './components/sections/FilesRolesAndL
 import { ChequesSection } from './components/sections/ChequesSection.js';
 import { ReportsSection } from './components/sections/ReportsSection.js';
 import { SettingsSecuritySection } from './components/sections/SettingsSecuritySection.js';
+import { DocumentStudioSection } from './components/sections/DocumentStudioSection.js';
+import { NotificationBell } from './components/NotificationBell.js';
 
-type ActiveTab = 'treasury' | 'clients' | 'cheques' | 'deposits' | 'promoters' | 'reports' | 'settings';
+type ActiveTab = 'treasury' | 'clients' | 'cheques' | 'deposits' | 'promoters' | 'reports' | 'docs' | 'settings';
 
 export function App() {
   const [booting, setBooting] = useState(true);
@@ -136,6 +139,7 @@ export function App() {
     { id: 'deposits', label: 'الودائع والتسويات', icon: <Landmark className="w-4 h-4" /> },
     { id: 'promoters', label: 'المرقّون العقاريون', icon: <WalletCards className="w-4 h-4" /> },
     { id: 'reports', label: 'التقارير والمطابقة', icon: <FolderKanban className="w-4 h-4" /> },
+    { id: 'docs', label: 'الوثائق', icon: <FileText className="w-4 h-4" /> },
     { id: 'settings', label: 'الإعدادات والحماية', icon: <ShieldCheck className="w-4 h-4" /> },
   ];
 
@@ -162,6 +166,7 @@ export function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <NotificationBell onError={handleError} />
             {snapshot.kpis.totalFiles === 0 && (
               <button
                 type="button"
@@ -330,6 +335,11 @@ export function App() {
         {/* الوحدة 6: المطابقة والتقارير المطبوعة (MVP-11) */}
         {activeTab === 'reports' && (
           <ReportsSection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+        )}
+
+        {/* الوحدة 8: استوديو الوثائق — قوالب قابلة للضبط، معاينة، طباعة، تصدير DOCX */}
+        {activeTab === 'docs' && (
+          <DocumentStudioSection snapshot={snapshot} onError={handleError} />
         )}
 
         {/* الوحدة 7: الإعدادات والحماية (MVP-01/04/07) */}

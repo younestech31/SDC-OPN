@@ -329,6 +329,12 @@ api.AddEndpointFilter(async (invocationContext, next) =>
     if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method))
         return await next(invocationContext);
 
+    // Bell state changes (refresh/read) are ephemeral UI concerns, not
+    // operations — keep them out of the financial audit trail.
+    var requestPath = httpContext.Request.Path.Value ?? string.Empty;
+    if (requestPath.StartsWith("/api/notifications", StringComparison.OrdinalIgnoreCase))
+        return await next(invocationContext);
+
     var label = $"{method} {httpContext.Request.Path.Value}";
     var vault = httpContext.RequestServices.GetRequiredService<WorkspaceVaultManager>();
 
@@ -369,6 +375,37 @@ static async Task TryAuditAsync(
     {
         // The audit trail must never break the operational call itself.
     }
+}
+
+static NotificationDto ToNotificationDto(NotificationData item) => new(
+    item.Id.ToString("D"),
+    item.Kind,
+    item.Severity,
+    item.Title,
+    item.Body,
+    item.EntityType,
+    item.EntityId,
+    item.CreatedAtUtcUnixMs,
+    item.ReadAtUtcUnixMs,
+    item.DueOn);
+
+static DocumentTemplateDto ToTemplateDto(DocumentTemplateData template) => new(
+    template.Id.ToString("D"),
+    template.Code,
+    template.Name,
+    template.Category,
+    template.PaperSize,
+    template.Orientation,
+    template.BodyHtml,
+    template.IsActive,
+    template.Version,
+    template.CreatedAtUtcUnixMs,
+    template.UpdatedAtUtcUnixMs);
+
+static string SanitizeFileName(string value)
+{
+    var sanitized = new string(value.Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray());
+    return string.IsNullOrWhiteSpace(sanitized) ? "document" : sanitized.ToLowerInvariant();
 }
 
 api.MapPost("/backup/export", async (WorkspaceVaultManager vault, CancellationToken ct) =>
@@ -449,6 +486,219 @@ api.MapGet("/audit-log", async (
             e.Detail,
             e.Outcome,
             e.HttpStatus)).ToArray()));
+});
+
+// Operational notifications (header bell): rule-based, deduplicated, read-state
+// tracking. Refresh recomputes the active set from live workspace data.
+api.MapGet("/notifications", async (
+    bool? unreadOnly,
+    int? take,
+    WorkspaceVaultManager vault,
+    CancellationToken ct) =>
+{
+    var limit = take is > 0 ? Math.Min(take.Value, 500) : 100;
+    var result = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
+    {
+        var list = await runtime.Notifications.ListAsync(limit, unreadOnly == true, token);
+        var unread = await runtime.Notifications.CountUnreadAsync(token);
+        return (List: list, Unread: unread);
+    }, ct);
+    return Results.Ok(new NotificationListResponse(
+        result.List.Select(ToNotificationDto).ToArray(),
+        result.Unread));
+});
+
+api.MapPost("/notifications/refresh", async (WorkspaceVaultManager vault, CancellationToken ct) =>
+{
+    var result = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
+    {
+        var active = await NotificationEngine.ComputeActiveAsync(runtime, token);
+        await runtime.Notifications.ReconcileAsync(
+            active,
+            runtime.Clock.UtcNow.ToUnixTimeMilliseconds(),
+            cancellationToken: token);
+        var list = await runtime.Notifications.ListAsync(100, unreadOnly: false, token);
+        var unread = await runtime.Notifications.CountUnreadAsync(token);
+        return (List: list, Unread: unread);
+    }, ct);
+    return Results.Ok(new NotificationListResponse(
+        result.List.Select(ToNotificationDto).ToArray(),
+        result.Unread));
+});
+
+api.MapPost("/notifications/{id:guid}/read", async (
+    Guid id,
+    WorkspaceVaultManager vault,
+    CancellationToken ct) =>
+{
+    var marked = await vault.ExecuteWithRuntimeAsync(
+        (runtime, token) => runtime.Notifications.MarkReadAsync(
+            id, runtime.Clock.UtcNow.ToUnixTimeMilliseconds(), token),
+        ct);
+    if (!marked)
+        return Results.NotFound(new ApiErrorResponse("الإشعار غير موجود."));
+    return Results.Ok(new { read = true });
+});
+
+api.MapPost("/notifications/read-all", async (WorkspaceVaultManager vault, CancellationToken ct) =>
+{
+    var count = await vault.ExecuteWithRuntimeAsync(
+        (runtime, token) => runtime.Notifications.MarkAllReadAsync(
+            runtime.Clock.UtcNow.ToUnixTimeMilliseconds(), token),
+        ct);
+    return Results.Ok(new { count });
+});
+
+// Document studio: template CRUD + render (HTML preview / DOCX export).
+api.MapGet("/templates", async (WorkspaceVaultManager vault, CancellationToken ct) =>
+{
+    var templates = await vault.ExecuteWithRuntimeAsync(
+        (runtime, token) => runtime.DocumentTemplates.ListAsync(token), ct);
+    return Results.Ok(new DocumentTemplateListResponse(
+        templates.Select(ToTemplateDto).ToArray()));
+});
+
+api.MapGet("/templates/{id:guid}", async (
+    Guid id,
+    WorkspaceVaultManager vault,
+    CancellationToken ct) =>
+{
+    var template = await vault.ExecuteWithRuntimeAsync(
+        (runtime, token) => runtime.DocumentTemplates.GetByIdAsync(id, token), ct);
+    return template is null
+        ? Results.NotFound(new ApiErrorResponse("القالب غير موجود."))
+        : Results.Ok(ToTemplateDto(template));
+});
+
+api.MapPost("/templates", async (
+    UpdateDocumentTemplateWebRequest req,
+    WorkspaceVaultManager vault,
+    CancellationToken ct) =>
+{
+    var code = (req.Code ?? string.Empty).Trim();
+    var name = (req.Name ?? string.Empty).Trim();
+    var body = req.BodyHtml ?? string.Empty;
+    var category = (req.Category ?? "Statement").Trim();
+    var paper = (req.PaperSize ?? "A4").Trim();
+    var orientation = (req.Orientation ?? "Portrait").Trim();
+
+    if (code.Length is < 2 or > 60 || code.Any(ch => !(char.IsLetterOrDigit(ch) || ch is '-' or '_')))
+        throw new InvalidOperationException("رمز القالب يجب أن يكون حروفاً إنجليزية/أرقاماً أو شرطات (2 إلى 60 رمزاً).");
+    if (name.Length is < 2 or > 160)
+        throw new InvalidOperationException("اسم القالب مطلوب (2 إلى 160 حرفاً).");
+    if (body.Length is 0 or > 200_000)
+        throw new InvalidOperationException("محتوى القالب مطلوب (بحد أقصى 200,000 حرف).");
+    if (category is not ("Statement" or "Letter" or "Report" or "Notice" or "Form"))
+        throw new InvalidOperationException("فئة القالب غير صالحة.");
+    if (paper is not ("A4" or "A5"))
+        throw new InvalidOperationException("مقاس الورق غير صالح.");
+    if (orientation is not ("Portrait" or "Landscape"))
+        throw new InvalidOperationException("اتجاه الورق غير صالح.");
+
+    var dto = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
+    {
+        var isNew = !(Guid.TryParse(req.Id, out var existingId) && existingId != Guid.Empty);
+        DocumentTemplateData current;
+        if (!isNew)
+        {
+            var existing = await runtime.DocumentTemplates.GetByIdAsync(existingId, token)
+                ?? throw new InvalidOperationException("القالب غير موجود.");
+            current = existing;
+        }
+        else
+        {
+            var duplicate = await runtime.DocumentTemplates.GetByCodeAsync(code, token);
+            if (duplicate is not null)
+                throw new InvalidOperationException($"رمز القالب مستخدم مسبقاً: {code}.");
+            current = new DocumentTemplateData(
+                Guid.NewGuid(), code, name, category, paper, orientation, body,
+                req.IsActive ?? true, 1,
+                runtime.Clock.UtcNow.ToUnixTimeMilliseconds(),
+                runtime.Clock.UtcNow.ToUnixTimeMilliseconds());
+        }
+
+        var updated = current with
+        {
+            Code = code,
+            Name = name,
+            Category = category,
+            PaperSize = paper,
+            Orientation = orientation,
+            BodyHtml = body,
+            IsActive = req.IsActive ?? current.IsActive,
+            Version = isNew ? 1 : current.Version + 1,
+            UpdatedAtUtcUnixMs = runtime.Clock.UtcNow.ToUnixTimeMilliseconds()
+        };
+        await runtime.DocumentTemplates.UpsertAsync(updated, token);
+        return updated;
+    }, ct);
+    return Results.Ok(ToTemplateDto(dto));
+});
+
+api.MapDelete("/templates/{id:guid}", async (
+    Guid id,
+    WorkspaceVaultManager vault,
+    CancellationToken ct) =>
+{
+    var deleted = await vault.ExecuteWithRuntimeAsync(
+        (runtime, token) => runtime.DocumentTemplates.DeleteAsync(id, token), ct);
+    return deleted
+        ? Results.Ok(new { deleted = true })
+        : Results.NotFound(new ApiErrorResponse("القالب غير موجود."));
+});
+
+api.MapPost("/templates/{id:guid}/render", async (
+    Guid id,
+    DocumentRenderWebRequest req,
+    WorkspaceVaultManager vault,
+    CancellationToken ct) =>
+{
+    var contextType = (req.ContextType ?? string.Empty).Trim();
+    if (contextType.Length is 0 or > 60)
+        throw new InvalidOperationException("نوع الوثيقة مطلوب.");
+
+    Guid? targetId = null;
+    if (!string.IsNullOrWhiteSpace(req.TargetId))
+    {
+        if (!Guid.TryParse(req.TargetId, out var parsed) || parsed == Guid.Empty)
+            throw new InvalidOperationException("معرّف الهدف غير صالح.");
+        targetId = parsed;
+    }
+
+    var result = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
+    {
+        var template = await runtime.DocumentTemplates.GetByIdAsync(id, token)
+            ?? throw new InvalidOperationException("القالب غير موجود.");
+        if (!template.IsActive)
+            throw new InvalidOperationException("القالب معطّل — فعّله قبل التوليد.");
+
+        var context = await DocumentContextBuilder.BuildAsync(
+            runtime, contextType, targetId, req.AccountCode, token);
+        var rendered = DocumentTemplateRenderer.Render(template.BodyHtml, context);
+
+        var format = (req.Format ?? "html").Trim().ToLowerInvariant();
+        if (format == "docx")
+        {
+            var bytes = MinimalDocxWriter.Build(rendered, template.PaperSize, template.Orientation);
+            return (Kind: "file", Html: string.Empty,
+                FileName: SanitizeFileName(template.Code) + ".docx",
+                Base64: Convert.ToBase64String(bytes),
+                ContentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                Template: template);
+        }
+
+        var page = DocumentTemplateRenderer.WrapFullPage(
+            rendered, context, template.Name, template.PaperSize, template.Orientation);
+        return (Kind: "html", Html: page,
+            FileName: SanitizeFileName(template.Code) + ".html",
+            Base64: string.Empty,
+            ContentType: "text/html; charset=utf-8",
+            Template: template);
+    }, ct);
+
+    return result.Kind == "file"
+        ? Results.Ok(new DocumentRenderFileResponse(result.FileName, result.Base64, result.ContentType))
+        : Results.Ok(new DocumentRenderHtmlResponse(result.Html, result.Template.Name, result.FileName));
 });
 
 // 1. OPN / SDC Treasury Ledgers

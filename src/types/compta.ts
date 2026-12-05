@@ -73,6 +73,50 @@ export interface AuditLogEntryDto {
   httpStatus: number | null;
 }
 
+export type NotificationSeverity = 'Info' | 'Warning' | 'Critical';
+
+export interface NotificationDto {
+  id: string;
+  kind: string;
+  severity: NotificationSeverity;
+  title: string;
+  body: string;
+  entityType: string | null;
+  entityId: string | null;
+  createdAtUtcUnixMs: number;
+  readAtUtcUnixMs: number | null;
+  dueOn: string | null;
+}
+
+export interface NotificationListDto {
+  notifications: NotificationDto[];
+  unreadCount: number;
+}
+
+export type DocumentTemplateCategory = 'Statement' | 'Letter' | 'Report' | 'Notice' | 'Form';
+
+export interface DocumentTemplateDto {
+  id: string;
+  code: string;
+  name: string;
+  category: DocumentTemplateCategory;
+  paperSize: 'A4' | 'A5';
+  orientation: 'Portrait' | 'Landscape';
+  bodyHtml: string;
+  isActive: boolean;
+  version: number;
+  createdAtUtcUnixMs: number;
+  updatedAtUtcUnixMs: number;
+}
+
+export interface DocumentRenderResultDto {
+  html?: string;
+  title?: string;
+  fileName?: string;
+  base64Content?: string;
+  contentType?: string;
+}
+
 export interface TreasuryStatementLineDto {
   id: string;
   statementId: string;

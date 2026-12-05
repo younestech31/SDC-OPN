@@ -33,7 +33,9 @@ public sealed record UnlockedWorkspaceRuntime(
     IPromoterPaymentBatchService PromoterBatches,
     IPromoterPaymentChequeService PromoterCheques,
     IOfficeProfileRepository OfficeProfiles,
-    IAuditLogRepository AuditLog);
+    IAuditLogRepository AuditLog,
+    INotificationRepository Notifications,
+    IDocumentTemplateRepository DocumentTemplates);
 
 public sealed class WorkspaceVaultManager : IDisposable
 {
@@ -374,6 +376,8 @@ public sealed class WorkspaceVaultManager : IDisposable
         var promoterChequeRepo = new SqlitePromoterPaymentChequeRepository(database);
         var officeProfileRepo = new SqliteOfficeProfileRepository(database);
         var auditLogRepo = new SqliteAuditLogRepository(database);
+        var notificationRepo = new SqliteNotificationRepository(database);
+        var documentTemplateRepo = new SqliteDocumentTemplateRepository(database);
 
         var workspace = new OfficeWorkspaceService(fileRepo, movementRepo, clock);
         var legacyParties = new OfficePartyService(fileRepo, legacyPartyRepo, clock);
@@ -413,7 +417,9 @@ public sealed class WorkspaceVaultManager : IDisposable
             promoterBatches,
             promoterCheques,
             officeProfileRepo,
-            auditLogRepo);
+            auditLogRepo,
+            notificationRepo,
+            documentTemplateRepo);
     }
 
     /// <summary>
