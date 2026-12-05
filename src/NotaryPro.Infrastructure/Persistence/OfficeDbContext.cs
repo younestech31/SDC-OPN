@@ -42,6 +42,8 @@ public sealed class OfficeDbContext(DbContextOptions<OfficeDbContext> options) :
     public DbSet<PromoterPaymentChequeEventRecord> PromoterPaymentChequeEvents => Set<PromoterPaymentChequeEventRecord>();
     public DbSet<OfficeProfileRecord> OfficeProfiles => Set<OfficeProfileRecord>();
     public DbSet<AuditLogRecord> AuditLogEntries => Set<AuditLogRecord>();
+    public DbSet<NotificationRecord> Notifications => Set<NotificationRecord>();
+    public DbSet<DocumentTemplateRecord> DocumentTemplates => Set<DocumentTemplateRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -707,6 +709,57 @@ public sealed class OfficeDbContext(DbContextOptions<OfficeDbContext> options) :
             entity.Property(item => item.HttpStatus).HasColumnName("http_status");
             entity.HasIndex(item => item.OccurredAtUtcUnixMs)
                 .HasDatabaseName("IX_audit_log_occurred_at");
+        });
+
+        modelBuilder.Entity<NotificationRecord>(entity =>
+        {
+            entity.ToTable("notifications", table =>
+            {
+                table.HasCheckConstraint("CK_notifications_severity", "severity IN ('Info', 'Warning', 'Critical')");
+                table.HasCheckConstraint("CK_notifications_kind", "length(trim(kind)) > 0");
+                table.HasCheckConstraint("CK_notifications_title", "length(trim(title)) > 0");
+            });
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Id).HasColumnName("id");
+            entity.Property(item => item.Kind).HasColumnName("kind").HasMaxLength(80).IsRequired();
+            entity.Property(item => item.Severity).HasColumnName("severity").HasMaxLength(16).IsRequired();
+            entity.Property(item => item.Title).HasColumnName("title").HasMaxLength(200).IsRequired();
+            entity.Property(item => item.Body).HasColumnName("body").HasMaxLength(1000).IsRequired();
+            entity.Property(item => item.EntityType).HasColumnName("entity_type").HasMaxLength(80);
+            entity.Property(item => item.EntityId).HasColumnName("entity_id").HasMaxLength(80);
+            entity.Property(item => item.DedupeKey).HasColumnName("dedupe_key").HasMaxLength(160).IsRequired();
+            entity.Property(item => item.CreatedAtUtcUnixMs).HasColumnName("created_at_utc_unix_ms").IsRequired();
+            entity.Property(item => item.ReadAtUtcUnixMs).HasColumnName("read_at_utc_unix_ms");
+            entity.Property(item => item.DueOn).HasColumnName("due_on").HasMaxLength(10);
+            entity.HasIndex(item => item.DedupeKey).IsUnique().HasDatabaseName("UX_notifications_dedupe_key");
+            entity.HasIndex(item => item.CreatedAtUtcUnixMs).HasDatabaseName("IX_notifications_created_at");
+        });
+
+        modelBuilder.Entity<DocumentTemplateRecord>(entity =>
+        {
+            entity.ToTable("document_templates", table =>
+            {
+                table.HasCheckConstraint("CK_document_templates_category",
+                    "category IN ('Statement', 'Letter', 'Report', 'Notice', 'Form')");
+                table.HasCheckConstraint("CK_document_templates_paper",
+                    "paper_size IN ('A4', 'A5')");
+                table.HasCheckConstraint("CK_document_templates_orientation",
+                    "orientation IN ('Portrait', 'Landscape')");
+                table.HasCheckConstraint("CK_document_templates_version", "version > 0");
+            });
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Id).HasColumnName("id");
+            entity.Property(item => item.Code).HasColumnName("code").HasMaxLength(80).IsRequired();
+            entity.Property(item => item.Name).HasColumnName("name").HasMaxLength(160).IsRequired();
+            entity.Property(item => item.Category).HasColumnName("category").HasMaxLength(20).IsRequired();
+            entity.Property(item => item.PaperSize).HasColumnName("paper_size").HasMaxLength(10).IsRequired();
+            entity.Property(item => item.Orientation).HasColumnName("orientation").HasMaxLength(10).IsRequired();
+            entity.Property(item => item.BodyHtml).HasColumnName("body_html").IsRequired();
+            entity.Property(item => item.IsActive).HasColumnName("is_active").IsRequired();
+            entity.Property(item => item.Version).HasColumnName("version").IsRequired();
+            entity.Property(item => item.CreatedAtUtcUnixMs).HasColumnName("created_at_utc_unix_ms").IsRequired();
+            entity.Property(item => item.UpdatedAtUtcUnixMs).HasColumnName("updated_at_utc_unix_ms").IsRequired();
+            entity.HasIndex(item => item.Code).IsUnique().HasDatabaseName("UX_document_templates_code");
         });
 
         modelBuilder.Entity<DepositSettlementRecord>(entity =>
@@ -1576,4 +1629,36 @@ public sealed class AuditLogRecord
     public string? Detail { get; set; }
     public string Outcome { get; set; } = "Success";
     public int? HttpStatus { get; set; }
+}
+
+/// <summary>Operational notification surfaced in the header bell (schema v19).</summary>
+public sealed class NotificationRecord
+{
+    public Guid Id { get; set; }
+    public string Kind { get; set; } = string.Empty;
+    public string Severity { get; set; } = "Info";
+    public string Title { get; set; } = string.Empty;
+    public string Body { get; set; } = string.Empty;
+    public string? EntityType { get; set; }
+    public string? EntityId { get; set; }
+    public string DedupeKey { get; set; } = string.Empty;
+    public long CreatedAtUtcUnixMs { get; set; }
+    public long? ReadAtUtcUnixMs { get; set; }
+    public string? DueOn { get; set; }
+}
+
+/// <summary>Editable printable/exportable document template (schema v19).</summary>
+public sealed class DocumentTemplateRecord
+{
+    public Guid Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string Category { get; set; } = "Statement";
+    public string PaperSize { get; set; } = "A4";
+    public string Orientation { get; set; } = "Portrait";
+    public string BodyHtml { get; set; } = string.Empty;
+    public bool IsActive { get; set; } = true;
+    public int Version { get; set; } = 1;
+    public long CreatedAtUtcUnixMs { get; set; }
+    public long UpdatedAtUtcUnixMs { get; set; }
 }

@@ -283,6 +283,63 @@ public sealed record AuthRekeyWebRequest(string? CurrentPassphrase, string? NewP
 
 public sealed record AuthRekeyResponse(bool Rekeyed);
 
+public sealed record NotificationDto(
+    string Id,
+    string Kind,
+    string Severity,
+    string Title,
+    string Body,
+    string? EntityType,
+    string? EntityId,
+    long CreatedAtUtcUnixMs,
+    long? ReadAtUtcUnixMs,
+    string? DueOn);
+
+public sealed record NotificationListResponse(
+    IReadOnlyList<NotificationDto> Notifications,
+    int UnreadCount);
+
+public sealed record DocumentTemplateDto(
+    string Id,
+    string Code,
+    string Name,
+    string Category,
+    string PaperSize,
+    string Orientation,
+    string BodyHtml,
+    bool IsActive,
+    int Version,
+    long CreatedAtUtcUnixMs,
+    long UpdatedAtUtcUnixMs);
+
+public sealed record DocumentTemplateListResponse(IReadOnlyList<DocumentTemplateDto> Templates);
+
+public sealed record UpdateDocumentTemplateWebRequest(
+    string? Id,
+    string? Code,
+    string? Name,
+    string? Category,
+    string? PaperSize,
+    string? Orientation,
+    string? BodyHtml,
+    bool? IsActive);
+
+public sealed record DocumentRenderWebRequest(
+    string? ContextType,
+    string? TargetId,
+    string? AccountCode,
+    string? Format);
+
+public sealed record DocumentRenderHtmlResponse(
+    string Html,
+    string Title,
+    string FileName);
+
+public sealed record DocumentRenderFileResponse(
+    string FileName,
+    string Base64Content,
+    string ContentType);
+
 public sealed record TreasuryStatementLineDto(
     string Id,
     string StatementId,

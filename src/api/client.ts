@@ -1,5 +1,8 @@
 import type {
   AuditLogEntryDto,
+  DocumentRenderResultDto,
+  DocumentTemplateDto,
+  NotificationListDto,
   OfficeProfileDto,
   PromoterEligibilityResultDto,
   PromoterReportSnapshotDto,
@@ -248,4 +251,37 @@ export const comptaApi = {
     taxId: string;
   }) => request<OfficeProfileDto>('/api/settings/office-profile', { method: 'POST', body: JSON.stringify(body) }),
   getAuditLog: (take = 200) => request<{ entries: AuditLogEntryDto[] }>(`/api/audit-log?take=${take}`),
+
+  // Operational notifications (header bell)
+  getNotifications: (unreadOnly = false, take = 100) =>
+    request<NotificationListDto>(`/api/notifications?unreadOnly=${unreadOnly}&take=${take}`),
+  refreshNotifications: () =>
+    request<NotificationListDto>('/api/notifications/refresh', { method: 'POST' }),
+  markNotificationRead: (id: string) =>
+    request<{ read: boolean }>(`/api/notifications/${id}/read`, { method: 'POST' }),
+  markAllNotificationsRead: () =>
+    request<{ count: number }>('/api/notifications/read-all', { method: 'POST' }),
+
+  // Document studio (templates + render)
+  listTemplates: () => request<{ templates: DocumentTemplateDto[] }>('/api/templates'),
+  getTemplate: (id: string) => request<DocumentTemplateDto>(`/api/templates/${id}`),
+  saveTemplate: (body: {
+    id?: string;
+    code: string;
+    name: string;
+    category: string;
+    paperSize: string;
+    orientation: string;
+    bodyHtml: string;
+    isActive: boolean;
+  }) => request<DocumentTemplateDto>('/api/templates', { method: 'POST', body: JSON.stringify(body) }),
+  deleteTemplate: (id: string) =>
+    request<{ deleted: boolean }>(`/api/templates/${id}`, { method: 'DELETE' }),
+  renderTemplate: (
+    id: string,
+    body: { contextType: string; targetId?: string; accountCode?: string; format?: 'html' | 'docx' }
+  ) => request<DocumentRenderResultDto>(`/api/templates/${id}/render`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  }),
 };

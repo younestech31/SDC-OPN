@@ -21,7 +21,7 @@ public sealed class SqliteSchemaMigrationTests
             await database.InitializeAsync(CancellationToken);
 
             using var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(path, Key);
-            Assert.Equal(18, ReadUserVersion(connection));
+            Assert.Equal(19, ReadUserVersion(connection));
             Assert.Equal(1L, ExecuteScalarLong(
                 connection,
                 "SELECT COUNT(*) FROM schema_migrations WHERE version = 17 AND migration_id = '20261205_0016_cross_workflow_accounting_invariants';"));
@@ -41,6 +41,21 @@ public sealed class SqliteSchemaMigrationTests
             Assert.Equal(1L, ExecuteScalarLong(
                 connection,
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'TR_audit_log_no_delete';"));
+            Assert.Equal(1L, ExecuteScalarLong(
+                connection,
+                "SELECT COUNT(*) FROM schema_migrations WHERE version = 19 AND migration_id = '20261205_0018_notifications_document_templates';"));
+            Assert.Equal(1L, ExecuteScalarLong(
+                connection,
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'notifications';"));
+            Assert.Equal(1L, ExecuteScalarLong(
+                connection,
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'document_templates';"));
+            Assert.Equal(1L, ExecuteScalarLong(
+                connection,
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'TR_notifications_identity_immutable';"));
+            Assert.Equal(6L, ExecuteScalarLong(
+                connection,
+                "SELECT COUNT(*) FROM document_templates;"));
             Assert.Equal(1L, ExecuteScalarLong(
                 connection,
                 "SELECT COUNT(*) FROM schema_migrations WHERE version = 2 AND migration_id = '20261202_0001_schema_migration_history';"));
@@ -172,7 +187,7 @@ public sealed class SqliteSchemaMigrationTests
             }
 
             using var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(path, Key);
-            Assert.Equal(18, ReadUserVersion(connection));
+            Assert.Equal(19, ReadUserVersion(connection));
             Assert.Equal(1L, ExecuteScalarLong(connection, "SELECT COUNT(*) FROM office_files;"));
             Assert.Equal(1L, ExecuteScalarLong(connection, "SELECT COUNT(*) FROM schema_migrations WHERE version = 2;"));
         }
@@ -256,7 +271,7 @@ public sealed class SqliteSchemaMigrationTests
             }
 
             using var verification = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(restoredPath, Key);
-            Assert.Equal(18, ReadUserVersion(verification));
+            Assert.Equal(19, ReadUserVersion(verification));
         }
         finally
         {

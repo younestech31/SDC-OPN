@@ -10,7 +10,7 @@ namespace NotaryPro.Infrastructure.Persistence;
 /// </summary>
 public sealed class SqliteOfficeDatabase : IDisposable
 {
-    public const int CurrentSchemaVersion = 18;
+    public const int CurrentSchemaVersion = 19;
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _passphrase;
@@ -1999,6 +1999,241 @@ internal static class SqliteSchemaMigrator
                     SELECT RAISE(ABORT, 'Treasury ledger entry account, direction, amount and date are immutable.');
                 END;
                 """
+            ]),
+        new(
+            19,
+            "20261205_0018_notifications_document_templates",
+            [
+                """
+                CREATE TABLE IF NOT EXISTS notifications (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    kind TEXT NOT NULL CHECK (length(trim(kind)) > 0),
+                    severity TEXT NOT NULL CHECK (severity IN ('Info', 'Warning', 'Critical')),
+                    title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+                    body TEXT NOT NULL,
+                    entity_type TEXT NULL,
+                    entity_id TEXT NULL,
+                    dedupe_key TEXT NOT NULL UNIQUE,
+                    created_at_utc_unix_ms INTEGER NOT NULL CHECK (created_at_utc_unix_ms > 0),
+                    read_at_utc_unix_ms INTEGER NULL,
+                    due_on TEXT NULL
+                );
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS IX_notifications_created_at
+                    ON notifications(created_at_utc_unix_ms);
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS IX_notifications_unread
+                    ON notifications(read_at_utc_unix_ms)
+                    WHERE read_at_utc_unix_ms IS NULL;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_notifications_identity_immutable
+                BEFORE UPDATE ON notifications
+                WHEN OLD.id <> NEW.id OR OLD.kind <> NEW.kind
+                    OR OLD.dedupe_key <> NEW.dedupe_key
+                    OR OLD.created_at_utc_unix_ms <> NEW.created_at_utc_unix_ms
+                BEGIN
+                    SELECT RAISE(ABORT, 'Notification identity and creation time are immutable; only presentation and read state may change.');
+                END;
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS document_templates (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    code TEXT NOT NULL UNIQUE CHECK (length(trim(code)) > 0),
+                    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+                    category TEXT NOT NULL CHECK (category IN ('Statement', 'Letter', 'Report', 'Notice', 'Form')),
+                    paper_size TEXT NOT NULL CHECK (paper_size IN ('A4', 'A5')),
+                    orientation TEXT NOT NULL CHECK (orientation IN ('Portrait', 'Landscape')),
+                    body_html TEXT NOT NULL,
+                    is_active INTEGER NOT NULL CHECK (is_active IN (0, 1)),
+                    version INTEGER NOT NULL CHECK (version > 0),
+                    created_at_utc_unix_ms INTEGER NOT NULL CHECK (created_at_utc_unix_ms > 0),
+                    updated_at_utc_unix_ms INTEGER NOT NULL CHECK (updated_at_utc_unix_ms > 0)
+                );
+                """,
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS UX_document_templates_code
+                    ON document_templates(code COLLATE NOCASE);
+                """,
+                """
+                INSERT OR IGNORE INTO document_templates
+                    (id, code, name, category, paper_size, orientation, body_html, is_active, version,
+                     created_at_utc_unix_ms, updated_at_utc_unix_ms)
+                VALUES (
+                    '11111111-1111-1111-1111-111111111101',
+                    'client-statement',
+                    'كشف حساب زبون',
+                    'Statement',
+                    'A4',
+                    'Portrait',
+                    '<h1 class="doc-title">كشف حساب زبون</h1>
+                <p class="doc-subtitle">الزبون: <strong>{{party.name}}</strong> — النوع: {{party.type}}</p>
+                <table class="doc-table">
+                <thead><tr><th>#</th><th>التاريخ</th><th>النوع</th><th>المبلغ (دج)</th><th>المرجع</th><th>الملف</th></tr></thead>
+                <tbody>
+                {{#each entries}}
+                <tr><td>{{index}}</td><td>{{date}}</td><td>{{type}}</td><td class="num">{{amount}}</td><td>{{reference}}</td><td>{{file}}</td></tr>
+                {{/each}}
+                </tbody>
+                </table>
+                <p class="doc-totals">إجمالي التخصيصات: <strong>{{totals.allocations}}</strong> دج — إجمالي الدفعات: <strong>{{totals.payments}}</strong> دج — الرصيد المستحق: <strong>{{totals.balance}}</strong> دج</p>
+                <p class="doc-note">هذا الكشف صادر آلياً عن نظام ComptaOPN المحلي ولا يحتاج إلى توقيع إضافي.</p>',
+                    1,
+                    1,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                );
+                """,
+                """
+                INSERT OR IGNORE INTO document_templates
+                    (id, code, name, category, paper_size, orientation, body_html, is_active, version,
+                     created_at_utc_unix_ms, updated_at_utc_unix_ms)
+                VALUES (
+                    '11111111-1111-1111-1111-111111111102',
+                    'file-statement',
+                    'كشف حساب ملف توثيق',
+                    'Statement',
+                    'A4',
+                    'Portrait',
+                    '<h1 class="doc-title">كشف حساب ملف توثيق</h1>
+                <p class="doc-subtitle">الملف: <strong>{{file.reference}}</strong> — {{file.title}} — الحالة: {{file.status}}</p>
+                <table class="doc-table">
+                <thead><tr><th>#</th><th>التاريخ</th><th>الزبون</th><th>النوع</th><th>المبلغ (دج)</th><th>المرجع</th></tr></thead>
+                <tbody>
+                {{#each entries}}
+                <tr><td>{{index}}</td><td>{{date}}</td><td>{{party}}</td><td>{{type}}</td><td class="num">{{amount}}</td><td>{{reference}}</td></tr>
+                {{/each}}
+                </tbody>
+                </table>
+                <p class="doc-totals">إجمالي التخصيصات: <strong>{{totals.allocations}}</strong> دج — إجمالي الدفعات: <strong>{{totals.payments}}</strong> دج — الرصيد المستحق: <strong>{{totals.balance}}</strong> دج</p>',
+                    1,
+                    1,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                );
+                """,
+                """
+                INSERT OR IGNORE INTO document_templates
+                    (id, code, name, category, paper_size, orientation, body_html, is_active, version,
+                     created_at_utc_unix_ms, updated_at_utc_unix_ms)
+                VALUES (
+                    '11111111-1111-1111-1111-111111111103',
+                    'treasury-statement',
+                    'كشف حساب الخزينة',
+                    'Statement',
+                    'A4',
+                    'Landscape',
+                    '<h1 class="doc-title">كشف حساب الخزينة — {{account.label}}</h1>
+                <p class="doc-subtitle">الرصيد المرحّل الحالي: <strong>{{account.balance}}</strong> دج</p>
+                <table class="doc-table">
+                <thead><tr><th>#</th><th>التاريخ</th><th>الاتجاه</th><th>المبلغ (دج)</th><th>الرصيد الجديد</th><th>وسيلة الدفع</th><th>المرجع</th><th>الإثبات</th></tr></thead>
+                <tbody>
+                {{#each entries}}
+                <tr><td>{{index}}</td><td>{{date}}</td><td>{{direction}}</td><td class="num">{{amount}}</td><td class="num">{{balance}}</td><td>{{paymentMethod}}</td><td>{{reference}}</td><td>{{evidence}}</td></tr>
+                {{/each}}
+                </tbody>
+                </table>',
+                    1,
+                    1,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                );
+                """,
+                """
+                INSERT OR IGNORE INTO document_templates
+                    (id, code, name, category, paper_size, orientation, body_html, is_active, version,
+                     created_at_utc_unix_ms, updated_at_utc_unix_ms)
+                VALUES (
+                    '11111111-1111-1111-1111-111111111104',
+                    'balance-letter',
+                    'خطاب تأكيد رصيد',
+                    'Letter',
+                    'A4',
+                    'Portrait',
+                    '<h1 class="doc-title">خطاب تأكيد رصيد</h1>
+                <p class="doc-lead">نشهد نحن {{office.notary}}، الموثّق ب{{office.wilaya}}، أن السيد(ة) <strong>{{party.name}}</strong> لديه(لها) لدى حسابات مكتبنا الرصيد الآتي:</p>
+                <table class="doc-table doc-amounts">
+                <tbody>
+                <tr><th>المبلغ المستحق (دج)</th><td class="num">{{totals.balance}}</td></tr>
+                <tr><th>إجمالي التخصيصات (دج)</th><td class="num">{{totals.allocations}}</td></tr>
+                <tr><th>إجمالي الدفعات (دج)</th><td class="num">{{totals.payments}}</td></tr>
+                </tbody>
+                </table>
+                <p class="doc-lead">وأُصدر هذا الخطاب بناءً على طلب المعني(ة) بتاريخ {{generatedOn}} للاستعمال الرسمي.</p>
+                <p class="doc-sign">الموثق: {{office.notary}} — ختم المكتب</p>',
+                    1,
+                    1,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                );
+                """,
+                """
+                INSERT OR IGNORE INTO document_templates
+                    (id, code, name, category, paper_size, orientation, body_html, is_active, version,
+                     created_at_utc_unix_ms, updated_at_utc_unix_ms)
+                VALUES (
+                    '11111111-1111-1111-1111-111111111105',
+                    'promoter-report',
+                    'تقرير دفعة المرقي',
+                    'Report',
+                    'A4',
+                    'Landscape',
+                    '<h1 class="doc-title">تقرير دفعة المرقي العقاري</h1>
+                <p class="doc-subtitle">المرقي: <strong>{{batch.promoter}}</strong> — الفترة: {{batch.period}} — الحالة: {{batch.status}}</p>
+                <table class="doc-table">
+                <thead><tr><th>#</th><th>الملف</th><th>الزبون</th><th>المبلغ المعتمد (دج)</th></tr></thead>
+                <tbody>
+                {{#each lines}}
+                <tr><td>{{index}}</td><td>{{file}}</td><td>{{client}}</td><td class="num">{{amount}}</td></tr>
+                {{/each}}
+                </tbody>
+                </table>
+                <p class="doc-totals">إجمالي الدفعة: <strong>{{batch.total}}</strong> دج</p>
+                <table class="doc-table doc-amounts">
+                <tbody>
+                <tr><th>رقم الشيك</th><td>{{cheque.number}}</td></tr>
+                <tr><th>تاريخ الشيك</th><td>{{cheque.date}}</td></tr>
+                <tr><th>حالة الشيك</th><td>{{cheque.status}}</td></tr>
+                </tbody>
+                </table>',
+                    1,
+                    1,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                );
+                """,
+                """
+                INSERT OR IGNORE INTO document_templates
+                    (id, code, name, category, paper_size, orientation, body_html, is_active, version,
+                     created_at_utc_unix_ms, updated_at_utc_unix_ms)
+                VALUES (
+                    '11111111-1111-1111-1111-111111111106',
+                    'deposit-notice',
+                    'إشعار وديعة خزينة',
+                    'Notice',
+                    'A4',
+                    'Portrait',
+                    '<h1 class="doc-title">إشعار وديعة خزينة</h1>
+                <table class="doc-table doc-amounts">
+                <tbody>
+                <tr><th>مرجع الوديعة</th><td>{{deposit.reference}}</td></tr>
+                <tr><th>الملف</th><td>{{deposit.file}}</td></tr>
+                <tr><th>المودع</th><td>{{deposit.depositor}}</td></tr>
+                <tr><th>المبلغ الأصلي (دج)</th><td class="num">{{deposit.original}}</td></tr>
+                <tr><th>الضريبة الموثّقة (دج)</th><td class="num">{{deposit.tax}}</td></tr>
+                <tr><th>المبلغ الصافي (دج)</th><td class="num">{{deposit.net}}</td></tr>
+                <tr><th>الحالة</th><td>{{deposit.status}}</td></tr>
+                </tbody>
+                </table>
+                <p class="doc-note">أُعدّ هذا الإشعار آلياً بتاريخ {{generatedOn}} ولا يُعدّ وصلاً بنكياً.</p>',
+                    1,
+                    1,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                );
+                """,
             ]),
     ];
 
