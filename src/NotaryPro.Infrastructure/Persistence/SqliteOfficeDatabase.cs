@@ -2014,14 +2014,10 @@ internal static class SqliteSchemaMigrator
             cancellationToken.ThrowIfCancellationRequested();
 
             using var transaction = connection.BeginTransaction();
-            var depositSourceColumnAlreadyExists = migration.Version == 15
-                && ColumnExists(connection, transaction, "office_deposits", "source_ledger_entry_id");
             foreach (var sql in migration.Commands)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (migration.Version == 15
-                    && depositSourceColumnAlreadyExists
-                    && sql.StartsWith("ALTER TABLE office_deposits", StringComparison.OrdinalIgnoreCase))
+                if (IsAlreadyAppliedAddColumn(sql, connection, transaction))
                     continue;
 
                 using var command = connection.CreateCommand();
@@ -2055,6 +2051,34 @@ internal static class SqliteSchemaMigrator
             transaction.Commit();
             currentVersion = migration.Version;
         }
+    }
+
+    /// <summary>
+    /// The baseline for a brand-new database is created by EF <c>EnsureCreated</c>
+    /// from the CURRENT model, so columns introduced by later <c>ALTER TABLE … ADD
+    /// COLUMN</c> migrations (e.g. v15 source_ledger_entry_id, v18 payment_method)
+    /// may already exist. Those statements are skipped so migration replay stays
+    /// idempotent; every other command runs unchanged.
+    /// </summary>
+    private static bool IsAlreadyAppliedAddColumn(
+        string sql,
+        SqliteConnection connection,
+        SqliteTransaction transaction)
+    {
+        var tokens = sql.TrimStart()
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (tokens.Length < 6
+            || !tokens[0].Equals("ALTER", StringComparison.OrdinalIgnoreCase)
+            || !tokens[1].Equals("TABLE", StringComparison.OrdinalIgnoreCase)
+            || !tokens[3].Equals("ADD", StringComparison.OrdinalIgnoreCase)
+            || !tokens[4].Equals("COLUMN", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var tableName = tokens[2].Trim('"', '[', ']');
+        var columnName = tokens[5].TrimEnd(';', '"', '[', ']');
+        return ColumnExists(connection, transaction, tableName, columnName);
     }
 
     private static bool ColumnExists(
