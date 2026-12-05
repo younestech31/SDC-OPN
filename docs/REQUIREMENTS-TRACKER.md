@@ -29,7 +29,7 @@
 | --- | --- | --- | --- | --- | --- |
 | SEC-01 | ربط loopback افتراضي + وضع شبكي صريح موثّق | `Hosting/ListenConfiguration.cs`, `Program.cs`, `run-dotnet.mjs`, `vite.config.ts` | `ListenConfigurationTests` (18 حالة) | مكتمل | PR #7 / `d85a03c` |
 | SEC-02 | اختبارات Origin/CSRF/الجلسات/مقاومة التخمين | `Program.cs` | سيناريوهات رفض صريحة | مفتوح | `security/local-runtime-hardening` |
-| SEC-05 | تحقق النسخ/الاستعادة: تلف، نقص، مخطط قديم، جهاز نظيف | `SqliteBackupRestoreService` | سيناريوهات §TEST-STRATEGY | مفتوح | `security/backup-restore-validation` |
+| SEC-05 | تحقق النسخ/الاستعادة: تلف، نقص، مخطط قديم، جهاز نظيف | `SqliteBackupRestoreService` | `BackupRestoreValidationTests` (10 سيناريوهات) — جهاز نظيف في WIN-* | مكتمل (جزئي) | PR #8 / `704dee8` |
 | SEC-06 | نظام المرفقات كاملًا (تخزين/أنواع/أحجام/traversal/ربط/نسخ) | جديد | مرفقات في نسخة + رفض traversal | مفتوح | فرع مستقل |
 | SEC-08 | إثبات خلو النسخة من مفاتيح/عبارات قابلة للاستخراج | `SqliteBackupRestoreService` | فحص محتوى | مفتوح | `security/backup-restore-validation` |
 | FIN-R01 | حزمة تراجع مالية تكاملية عابرة للمسارات | `tests/Acceptance` | تغطية FIN-01..17 | مفتوح | `quality/financial-regression-suite` |

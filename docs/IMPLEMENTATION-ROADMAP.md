@@ -30,7 +30,7 @@
 | المهمة | المتطلبات | الفرع المقترح |
 | --- | --- | --- |
 | ~~ربط loopback افتراضي + وضع شبكي صريح~~ ✅ SEC-01 (PR #7) | SEC-01 ✅ / SEC-02 مفتوح | `security/local-runtime-hardening` |
-| سيناريوهات نسخ/استعادة + أمانة المفاتيح | SEC-05, SEC-08 | `security/backup-restore-validation` |
+| ~~سيناريوهات نسخ/استعادة + أمانة المفاتيح~~ ✅ SEC-05 (PR #8) — SEC-08 وجهاز نظيف مفتوحان | SEC-05 ✅ / SEC-08 مفتوح | `security/backup-restore-validation` |
 | اختبارات Origin/الجلسات/التسرّع + تغطية رسائل الخطأ | SEC-02, SEC-07 | `security/local-runtime-hardening` |
 | نظام المرفقات (بند بناء جديد) | SEC-06 | فرع مستقل بعد السابقتين |
 
