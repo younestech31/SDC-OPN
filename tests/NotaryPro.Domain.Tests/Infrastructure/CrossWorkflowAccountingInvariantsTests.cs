@@ -147,7 +147,10 @@ public sealed class CrossWorkflowAccountingInvariantsTests
                 deposit.Id, "SYN-TAX-DOC-001", new DateOnly(2026, 12, 5),
                 taxOffice.Id, Money.FromDinars(50000m), null, CancellationToken);
             var settlement = await settlementService.PrepareAsync(deposit.Id, CancellationToken);
-            var taxCheque = settlement.Cheques.Single(c => c.Cheque.ChequeType == DepositSettlementChequeType.Tax).Cheque;
+            var settlementSnap = Assert.Single(
+                await settlementService.ListAsync(CancellationToken),
+                item => item.Settlement.Id == settlement.Id);
+            var taxCheque = settlementSnap.Cheques.Single(c => c.Cheque.ChequeType == DepositSettlementChequeType.Tax).Cheque;
 
             await settlementService.RecordChequeEventAsync(
                 taxCheque.Id, DepositSettlementChequeEventType.Issued, clock.UtcNow,
