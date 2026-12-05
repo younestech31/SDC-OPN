@@ -11,7 +11,8 @@
 - [حل .NET الموحّد](ComptaOPN.sln) — يضم النواة المحاسبية (`Domain`, `Application`, `Infrastructure`) مع خادم الويب الموحّد **`NotaryPro.Web`** (ASP.NET Core على .NET 10 — الخادم الوحيد لواجهة الويب) وتطبيق سطح المكتب **`NotaryPro.Desktop`** (WPF على .NET 10).
 - [حالة التنفيذ الفعلية](docs/implementation-status.md) — المنجز والقيود وما لم ينفذ بعد.
 - [طلب البحث المحاسبي والقانوني](docs/طلب-بحث-محاسبي-وقانوني.md) و[ملف التحقق والاعتماد](docs/ملف-التحقق-والاعتماد.md) و[أرشيف الأبحاث](docs/research-archive/README.md).
-- [النطاق العملي](docs/noyau-pratique.md) — الوظائف الحالية وما تبقى من جوهر MVP.
+- [نطاق MVP المعتمد والمعمارية النهائية](docs/mvp-scope.md) — الميثاق المرجعي للوحدات السبع وقبول MVP.
+- [النطاق العملي](docs/research-archive/noyau-pratique.md) — الوظائف الحالية وما تبقى من جوهر MVP (أرشيفي).
 - [المتطلبات الوظيفية الأساسية](docs/functional/core-financial-workflows.md) — وصف دورات العمل المستهدفة، وليس إثباتاً بأن كل مرحلة منفذة.
 - [نموذج النطاق المالي](docs/financial-domain-model.md) — الكيانات والعلاقات والثوابت؛ تصميم مرجعي وليس اعتماداً محاسبياً.
 - [قرار النطاق ADR-004](docs/decisions/ADR-004-proportionate-internal-scope.md) و[سجل البوابات](docs/decisions/gate-register.md).

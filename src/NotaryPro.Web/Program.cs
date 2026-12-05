@@ -228,6 +228,8 @@ app.MapPost("/api/auth/init", async (
     CancellationToken ct) =>
 {
     var (token, runtime) = await vault.InitOrUnlockAsync(req.Passphrase, requireNewDatabase: true, ct);
+    await AuditLogRecorder.TryAppendAsync(
+        runtime, "auth.init", "إنشاء وفتح قاعدة بيانات مشفرة جديدة", cancellationToken: ct);
     var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, ct);
     return Results.Ok(new AuthTokenSnapshotResponse(token, snapshot));
 }).RequireRateLimiting(VaultAuthRateLimitPolicy);
@@ -238,15 +240,48 @@ app.MapPost("/api/auth/unlock", async (
     CancellationToken ct) =>
 {
     var (token, runtime) = await vault.InitOrUnlockAsync(req.Passphrase, requireNewDatabase: false, ct);
+    await AuditLogRecorder.TryAppendAsync(
+        runtime, "auth.unlock", "فتح القاعدة المشفرة", cancellationToken: ct);
     var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, ct);
     return Results.Ok(new AuthTokenSnapshotResponse(token, snapshot));
 }).RequireRateLimiting(VaultAuthRateLimitPolicy);
 
 app.MapPost("/api/auth/lock", async (WorkspaceVaultManager vault, CancellationToken ct) =>
 {
+    // Record the lock in the operations audit log while the vault is still open.
+    if (vault.GetAuthStatus().IsUnlocked)
+    {
+        await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
+        {
+            await AuditLogRecorder.TryAppendAsync(
+                runtime, "auth.lock", "إقفال القاعدة المشفرة", cancellationToken: token);
+            return true;
+        }, ct);
+    }
+
     await vault.LockAsync(ct);
     return Results.Ok(new AuthLockResponse(Locked: true));
 });
+
+app.MapPost("/api/auth/rekey", async (
+    AuthRekeyWebRequest req,
+    WorkspaceVaultManager vault,
+    CancellationToken ct) =>
+{
+    await vault.RekeyAsync(req.CurrentPassphrase, req.NewPassphrase, ct);
+
+    if (vault.GetAuthStatus().IsUnlocked)
+    {
+        await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
+        {
+            await AuditLogRecorder.TryAppendAsync(
+                runtime, "auth.rekey", "إعادة تعيين عبارة مرور القاعدة المشفرة", cancellationToken: token);
+            return true;
+        }, ct);
+    }
+
+    return Results.Ok(new AuthRekeyResponse(Rekeyed: true));
+}).RequireRateLimiting(VaultAuthRateLimitPolicy);
 
 app.MapPost("/api/backup/restore", async (
     BackupRestoreWebRequest req,
@@ -254,6 +289,10 @@ app.MapPost("/api/backup/restore", async (
     CancellationToken ct) =>
 {
     var (token, restoreInfo, runtime) = await vault.RestoreFromBase64Async(req.Passphrase, req.FileBase64, ct);
+    await AuditLogRecorder.TryAppendAsync(
+        runtime, "auth.restore",
+        $"استعادة نسخة احتياطية مشفّرة ({restoreInfo.Sha256[..12]}…)",
+        cancellationToken: ct);
     var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, ct);
     return Results.Ok(new BackupRestoreResponse(token, restoreInfo, snapshot));
 }).RequireRateLimiting(VaultAuthRateLimitPolicy);
@@ -281,6 +320,57 @@ var api = app.MapGroup("/api")
         return await next(invocationContext);
     });
 
+// Chronological operations audit: every mutating authenticated call is appended
+// to the append-only audit_log table (GET/HEAD/OPTIONS are read-only, skipped).
+api.AddEndpointFilter(async (invocationContext, next) =>
+{
+    var httpContext = invocationContext.HttpContext;
+    var method = httpContext.Request.Method;
+    if (HttpMethods.IsGet(method) || HttpMethods.IsHead(method) || HttpMethods.IsOptions(method))
+        return await next(invocationContext);
+
+    var label = $"{method} {httpContext.Request.Path.Value}";
+    var vault = httpContext.RequestServices.GetRequiredService<WorkspaceVaultManager>();
+
+    try
+    {
+        var result = await next(invocationContext);
+        await TryAuditAsync(vault, label, "Success", 200, httpContext.RequestAborted);
+        return result;
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException || !httpContext.RequestAborted.IsCancellationRequested)
+    {
+        await TryAuditAsync(vault, label, "Failure", 400, CancellationToken.None, ex.GetType().Name);
+        throw;
+    }
+});
+
+static async Task TryAuditAsync(
+    WorkspaceVaultManager vault,
+    string action,
+    string outcome,
+    int httpStatus,
+    CancellationToken cancellationToken,
+    string? detail = null)
+{
+    if (!vault.GetAuthStatus().IsUnlocked)
+        return;
+
+    try
+    {
+        await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
+        {
+            await AuditLogRecorder.TryAppendAsync(
+                runtime, action, detail, outcome, httpStatus, token);
+            return true;
+        }, cancellationToken);
+    }
+    catch
+    {
+        // The audit trail must never break the operational call itself.
+    }
+}
+
 api.MapPost("/backup/export", async (WorkspaceVaultManager vault, CancellationToken ct) =>
 {
     var exported = await vault.ExportBackupAsync(ct);
@@ -303,6 +393,64 @@ api.MapPost("/workspace/seed-synthetic", async (WorkspaceVaultManager vault, Can
     return Results.Ok(new SnapshotEnvelope(snapshot));
 });
 
+// Office profile (printable header metadata for every MVP report).
+api.MapGet("/settings/office-profile", async (WorkspaceVaultManager vault, CancellationToken ct) =>
+{
+    var profile = await vault.ExecuteWithRuntimeAsync(
+        (runtime, token) => runtime.OfficeProfiles.GetAsync(token), ct);
+    return Results.Ok(profile is null
+        ? new OfficeProfileDto(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, 0L)
+        : new OfficeProfileDto(
+            profile.OfficeName, profile.NotaryName, profile.Address, profile.Wilaya,
+            profile.TaxId, profile.UpdatedAtUtcUnixMs));
+});
+
+api.MapPost("/settings/office-profile", async (
+    UpdateOfficeProfileWebRequest req,
+    WorkspaceVaultManager vault,
+    CancellationToken ct) =>
+{
+    var profile = new NotaryPro.Application.Abstractions.OfficeProfileData(
+        req.OfficeName?.Trim() ?? string.Empty,
+        req.NotaryName?.Trim() ?? string.Empty,
+        req.Address?.Trim() ?? string.Empty,
+        req.Wilaya?.Trim() ?? string.Empty,
+        req.TaxId?.Trim() ?? string.Empty);
+
+    var dto = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
+    {
+        await runtime.OfficeProfiles.UpsertAsync(
+            profile, runtime.Clock.UtcNow.ToUnixTimeMilliseconds(), token);
+        var saved = await runtime.OfficeProfiles.GetAsync(token)
+            ?? throw new InvalidOperationException("تعذر حفظ ملف المكتب.");
+        return new OfficeProfileDto(
+            saved.OfficeName, saved.NotaryName, saved.Address, saved.Wilaya,
+            saved.TaxId, saved.UpdatedAtUtcUnixMs);
+    }, ct);
+    return Results.Ok(dto);
+});
+
+// Chronological operations audit log (append-only).
+api.MapGet("/audit-log", async (
+    int? take,
+    WorkspaceVaultManager vault,
+    CancellationToken ct) =>
+{
+    var limit = take is > 0 ? Math.Min(take.Value, 1000) : 200;
+    var entries = await vault.ExecuteWithRuntimeAsync(
+        (runtime, token) => runtime.AuditLog.ListAsync(limit, token), ct);
+    return Results.Ok(new AuditLogListResponse(
+        entries.Select(e => new AuditLogEntryDto(
+            e.Id.ToString("D"),
+            e.OccurredAtUtcUnixMs,
+            e.Action,
+            e.EntityType,
+            e.EntityId,
+            e.Detail,
+            e.Outcome,
+            e.HttpStatus)).ToArray()));
+});
+
 // 1. OPN / SDC Treasury Ledgers
 api.MapPost("/ledger/entries", async (
     RegisterLedgerEntryWebRequest req,
@@ -313,12 +461,19 @@ api.MapPost("/ledger/entries", async (
     var direction = WebInputParser.ParseRequiredEnum<LedgerDirection>(req.Direction, "اتجاه القيد");
     var amount = WebInputParser.ParsePositiveMoney(req.Amount, "المبلغ");
     var occurredOn = WebInputParser.ParseRequiredDate(req.OccurredOn, "تاريخ الحركة");
+    var paymentMethod = WebInputParser.ParseOptionalEnum<PaymentMethod>(req.PaymentMethod, "وسيلة الدفع");
 
     var result = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
     {
+        // MVP control: reject an operation identical to one already recorded.
+        await TreasuryOperationGuard.EnsureNoDuplicateOperationAsync(
+            runtime, accountCode, direction, amount, occurredOn, req.Reference, token);
+
         var entry = accountCode == TreasuryAccountCode.OPN
-            ? await runtime.OpnLedger.RegisterPendingAsync(direction, amount, occurredOn, req.Reference, req.Notes, token)
-            : await runtime.SdcLedger.RegisterPendingAsync(direction, amount, occurredOn, req.Reference, req.Notes, token);
+            ? await runtime.OpnLedger.RegisterPendingAsync(
+                direction, amount, occurredOn, req.Reference, req.Notes, token, paymentMethod)
+            : await runtime.SdcLedger.RegisterPendingAsync(
+                direction, amount, occurredOn, req.Reference, req.Notes, token, paymentMethod);
         var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, token);
         return new IdSnapshotEnvelope(entry.Id.ToString("D"), snapshot);
     }, ct);
@@ -340,6 +495,13 @@ api.MapPost("/ledger/entries/{entryId}/post", async (
         var inOpn = await runtime.OpnLedgerRepository.GetByIdAsync(parsedId, token);
         if (inOpn is not null)
         {
+            // MVP control: a disbursement may never overdraw the posted balance.
+            if (inOpn.Direction == LedgerDirection.Disbursement)
+            {
+                await TreasuryOperationGuard.EnsureDisbursementCoveredAsync(
+                    runtime, TreasuryAccountCode.OPN, inOpn.Amount, token);
+            }
+
             await runtime.OpnLedger.PostAsync(parsedId, req.EvidenceReference, token);
         }
         else
@@ -347,6 +509,13 @@ api.MapPost("/ledger/entries/{entryId}/post", async (
             var inSdc = await runtime.SdcLedgerRepository.GetByIdAsync(parsedId, token);
             if (inSdc is null)
                 throw new KeyNotFoundException("قيد الخزينة المطلوب غير موجود في OPN أو SDC.");
+
+            if (inSdc.Direction == LedgerDirection.Disbursement)
+            {
+                await TreasuryOperationGuard.EnsureDisbursementCoveredAsync(
+                    runtime, TreasuryAccountCode.SDC, inSdc.Amount, token);
+            }
+
             await runtime.SdcLedger.PostAsync(parsedId, req.EvidenceReference, token);
         }
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Banknote,
   DatabaseBackup,
   FileSpreadsheet,
   FolderKanban,
@@ -22,15 +23,18 @@ import { LedgerAndReconciliationSection } from './components/sections/LedgerAndR
 import { SubledgerAndLoansSection } from './components/sections/SubledgerAndLoansSection.js';
 import { DepositsAndPromoterSection } from './components/sections/DepositsAndPromoterSection.js';
 import { FilesRolesAndLegacySection } from './components/sections/FilesRolesAndLegacySection.js';
+import { ChequesSection } from './components/sections/ChequesSection.js';
+import { ReportsSection } from './components/sections/ReportsSection.js';
+import { SettingsSecuritySection } from './components/sections/SettingsSecuritySection.js';
 
-type ActiveTab = 'ledgers' | 'subledger' | 'deposits' | 'promoter' | 'files';
+type ActiveTab = 'treasury' | 'clients' | 'cheques' | 'deposits' | 'promoters' | 'reports' | 'settings';
 
 export function App() {
   const [booting, setBooting] = useState(true);
   const [databaseExists, setDatabaseExists] = useState(false);
   const [unlocked, setUnlocked] = useState(false);
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshotDto | null>(null);
-  const [activeTab, setActiveTab] = useState<ActiveTab>('ledgers');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('treasury');
   const [showBackupModal, setShowBackupModal] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string>('جاهز للعمل.');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -126,11 +130,13 @@ export function App() {
   const sdcAccount = snapshot.accounts.find((a) => a.code === 'SDC');
 
   const navTabs: Array<{ id: ActiveTab; label: string; icon: React.ReactNode }> = [
-    { id: 'ledgers', label: 'دفاتر OPN/SDC والمطابقة', icon: <Landmark className="w-4 h-4" /> },
-    { id: 'subledger', label: 'دفتر الزبائن وشيكات القروض', icon: <Users className="w-4 h-4" /> },
-    { id: 'deposits', label: 'الودائع والتحقق الجبائي والتسوية', icon: <WalletCards className="w-4 h-4" /> },
-    { id: 'promoter', label: 'دفعات المرقّين والشيك والطباعة', icon: <FileSpreadsheet className="w-4 h-4" /> },
-    { id: 'files', label: 'الملفات والأدوار والسجل التمهيدي', icon: <FolderKanban className="w-4 h-4" /> },
+    { id: 'treasury', label: 'الخزينة والحسابات', icon: <Banknote className="w-4 h-4" /> },
+    { id: 'clients', label: 'الزبائن والملفات', icon: <Users className="w-4 h-4" /> },
+    { id: 'cheques', label: 'الشيكات', icon: <FileSpreadsheet className="w-4 h-4" /> },
+    { id: 'deposits', label: 'الودائع والتسويات', icon: <Landmark className="w-4 h-4" /> },
+    { id: 'promoters', label: 'المرقّون العقاريون', icon: <WalletCards className="w-4 h-4" /> },
+    { id: 'reports', label: 'التقارير والمطابقة', icon: <FolderKanban className="w-4 h-4" /> },
+    { id: 'settings', label: 'الإعدادات والحماية', icon: <ShieldCheck className="w-4 h-4" /> },
   ];
 
   return (
@@ -195,7 +201,7 @@ export function App() {
           </div>
         </div>
 
-        {/* Navigation Tabs */}
+        {/* Navigation Tabs — الوحدات السبع للميثاق */}
         <nav className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1.5 overflow-x-auto border-t border-slate-100 py-2">
           {navTabs.map((tab) => {
             const active = activeTab === tab.id;
@@ -291,21 +297,44 @@ export function App() {
           </div>
         )}
 
-        {/* Active Functional Workspace */}
-        {activeTab === 'ledgers' && (
-          <LedgerAndReconciliationSection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+        {/* الوحدة 1: الخزينة والحسابات (MVP-03) */}
+        {activeTab === 'treasury' && (
+          <LedgerAndReconciliationSection snapshot={snapshot} mode="treasury" onUpdated={handleUpdated} onError={handleError} />
         )}
-        {activeTab === 'subledger' && (
-          <SubledgerAndLoansSection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+
+        {/* الوحدة 2: الزبائن والملفات (MVP-02) */}
+        {activeTab === 'clients' && (
+          <>
+            <FilesRolesAndLegacySection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+            <div className="pt-2">
+              <SubledgerAndLoansSection mode="clients" snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+            </div>
+          </>
         )}
+
+        {/* الوحدة 3: مركز الشيكات الموحد (MVP-09) */}
+        {activeTab === 'cheques' && (
+          <ChequesSection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+        )}
+
+        {/* الوحدة 4: ودائع الخزينة (MVP-09) */}
         {activeTab === 'deposits' && (
           <DepositsAndPromoterSection snapshot={snapshot} mode="deposits" onUpdated={handleUpdated} onError={handleError} />
         )}
-        {activeTab === 'promoter' && (
+
+        {/* الوحدة 5: دفعات المرقّين (MVP-10) */}
+        {activeTab === 'promoters' && (
           <DepositsAndPromoterSection snapshot={snapshot} mode="promoter" onUpdated={handleUpdated} onError={handleError} />
         )}
-        {activeTab === 'files' && (
-          <FilesRolesAndLegacySection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+
+        {/* الوحدة 6: المطابقة والتقارير المطبوعة (MVP-11) */}
+        {activeTab === 'reports' && (
+          <ReportsSection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+        )}
+
+        {/* الوحدة 7: الإعدادات والحماية (MVP-01/04/07) */}
+        {activeTab === 'settings' && (
+          <SettingsSecuritySection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
         )}
       </main>
 
@@ -313,11 +342,11 @@ export function App() {
       <footer className="no-print bg-white border-t border-[#E2E8F0] py-2.5 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
           <div className="flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
             <span>{statusMessage}</span>
           </div>
           <div className="tabular-nums">
-            الأطراف المسجلة: {formatInteger(snapshot.parties.length)} | حركات تمهيدية: {formatInteger(snapshot.kpis.totalMovements)}
+            الأطراف المسجلة: {formatInteger(snapshot.parties.length)} | ملفات التوثيق: {formatInteger(snapshot.kpis.totalFiles)}
           </div>
         </div>
       </footer>

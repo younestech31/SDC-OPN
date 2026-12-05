@@ -31,7 +31,9 @@ public sealed record UnlockedWorkspaceRuntime(
     IDepositSettlementService DepositSettlements,
     IPromoterPaymentEligibilityService PromoterEligibility,
     IPromoterPaymentBatchService PromoterBatches,
-    IPromoterPaymentChequeService PromoterCheques);
+    IPromoterPaymentChequeService PromoterCheques,
+    IOfficeProfileRepository OfficeProfiles,
+    IAuditLogRepository AuditLog);
 
 public sealed class WorkspaceVaultManager : IDisposable
 {
@@ -370,6 +372,8 @@ public sealed class WorkspaceVaultManager : IDisposable
         var eligibilityRepo = new SqlitePromoterPaymentEligibilityRepository(database);
         var batchRepo = new SqlitePromoterPaymentBatchRepository(database);
         var promoterChequeRepo = new SqlitePromoterPaymentChequeRepository(database);
+        var officeProfileRepo = new SqliteOfficeProfileRepository(database);
+        var auditLogRepo = new SqliteAuditLogRepository(database);
 
         var workspace = new OfficeWorkspaceService(fileRepo, movementRepo, clock);
         var legacyParties = new OfficePartyService(fileRepo, legacyPartyRepo, clock);
@@ -407,7 +411,88 @@ public sealed class WorkspaceVaultManager : IDisposable
             depositSettlements,
             promoterEligibility,
             promoterBatches,
-            promoterCheques);
+            promoterCheques,
+            officeProfileRepo,
+            auditLogRepo);
+    }
+
+    /// <summary>
+    /// Changes the SQLCipher passphrase in place (PRAGMA rekey). When the vault
+    /// is unlocked the session token stays valid and the runtime is reopened
+    /// with the new passphrase; when locked, only the file key changes.
+    /// </summary>
+    public async Task RekeyAsync(
+        string? rawCurrentPassphrase,
+        string? rawNewPassphrase,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (string.IsNullOrWhiteSpace(rawCurrentPassphrase))
+            throw new ArgumentException("عبارة المرور الحالية مطلوبة لإعادة التعيين.");
+        var currentPassphrase = rawCurrentPassphrase.Trim();
+        var newPassphrase = ValidatePassphrase(rawNewPassphrase);
+
+        if (string.Equals(currentPassphrase, newPassphrase, StringComparison.Ordinal))
+            throw new ArgumentException("عبارة المرور الجديدة يجب أن تختلف عن الحالية.");
+
+        var exists = File.Exists(_databasePath) && new FileInfo(_databasePath).Length > 0;
+        if (!exists)
+            throw new InvalidOperationException("قاعدة البيانات غير موجودة؛ لا يمكن إعادة تعيين عبارة المرور.");
+
+        await _lifecycleGate.WaitAsync(cancellationToken);
+        try
+        {
+            var hadActiveSession = _sessionTokenSha256 is not null
+                && _activeRuntime is not null
+                && _clock.UtcNow < _sessionExpiresAtUtc;
+
+            // Dispose the live runtime without discarding the session token so
+            // an unlocked workspace can be reopened under the new key.
+            _activeRuntime?.Database.Dispose();
+            _activeRuntime = null;
+            SqliteConnection.ClearAllPools();
+
+            cancellationToken.ThrowIfCancellationRequested();
+            await Task.Run(() =>
+            {
+                using var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(
+                    _databasePath, currentPassphrase);
+                using var command = connection.CreateCommand();
+                var escaped = newPassphrase.Replace("'", "''", StringComparison.Ordinal);
+                command.CommandText = $"PRAGMA rekey = '{escaped}';";
+                command.ExecuteNonQuery();
+            }, cancellationToken).ConfigureAwait(false);
+
+            SqliteConnection.ClearAllPools();
+
+            var candidateDb = new SqliteOfficeDatabase(_databasePath, newPassphrase);
+            try
+            {
+                await candidateDb.InitializeAsync(cancellationToken);
+            }
+            catch
+            {
+                candidateDb.Dispose();
+                throw;
+            }
+
+            _activePassphrase = newPassphrase;
+            if (hadActiveSession)
+            {
+                _activeRuntime = BuildRuntime(candidateDb, _clock);
+            }
+            else
+            {
+                candidateDb.Dispose();
+                _activePassphrase = null;
+                if (_sessionTokenSha256 is not null)
+                    ClearActiveSessionUnsafe();
+            }
+        }
+        finally
+        {
+            _lifecycleGate.Release();
+        }
     }
 
     public void Dispose()

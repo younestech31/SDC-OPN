@@ -144,7 +144,8 @@ public class SqliteTreasuryLedgerRepository : ITreasuryLedgerRepository
         Reference = entry.Reference,
         EvidenceReference = entry.EvidenceReference,
         Notes = entry.Notes,
-        PostedAtUtcUnixMs = entry.PostedAtUtc?.ToUnixTimeMilliseconds()
+        PostedAtUtcUnixMs = entry.PostedAtUtc?.ToUnixTimeMilliseconds(),
+        PaymentMethod = entry.PaymentMethod
     };
 
     private static LedgerEntry FromRecord(LedgerEntryRecord record) =>
@@ -161,5 +162,6 @@ public class SqliteTreasuryLedgerRepository : ITreasuryLedgerRepository
             record.EvidenceReference,
             record.PostedAtUtcUnixMs is long postedAt
                 ? DateTimeOffset.FromUnixTimeMilliseconds(postedAt)
-                : null);
+                : null,
+            record.PaymentMethod);
 }

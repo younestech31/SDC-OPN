@@ -6,11 +6,12 @@ import { AmountInput, CodeValue, DateValue, DzdAmount } from '../BidiPrimitives.
 
 interface Props {
   snapshot: WorkspaceSnapshotDto;
+  mode?: 'clients' | 'loans';
   onUpdated: (snapshot: WorkspaceSnapshotDto, msg: string) => void;
   onError: (err: string) => void;
 }
 
-export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated, onError }) => {
+export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, mode = 'clients', onUpdated, onError }) => {
   // Party creation
   const [partyName, setPartyName] = useState('');
   const [partyType, setPartyType] = useState<PartyType>('Individual');
@@ -246,6 +247,7 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
   return (
     <div className="space-y-6">
       {/* Section 6: SDC Client Subledger & Holds */}
+      {mode !== 'loans' && (
       <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-5">
         <div className="pb-3 border-b border-[#E2E8F0]">
           <h3 className="text-base font-bold text-[#1F2937]">دفتر الزبائن التفصيلي (SDC) وحجوزات التخصيص</h3>
@@ -656,8 +658,10 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
           </form>
         </div>
       </div>
+      )}
 
       {/* Section 7: Incoming Bank Loan Cheques */}
+      {mode !== 'clients' && (
       <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-4">
         <div className="pb-3 border-b border-[#E2E8F0]">
           <h3 className="text-base font-bold text-[#1F2937]">شيكات القروض البنكية الواردة (Incoming Loan Cheques)</h3>
@@ -923,6 +927,7 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
           </div>
         )}
       </div>
+      )}
     </div>
   );
 };

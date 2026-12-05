@@ -6,9 +6,20 @@ import { AmountInput, CodeValue, DateValue, DzdAmount } from '../BidiPrimitives.
 
 interface Props {
   snapshot: WorkspaceSnapshotDto;
+  mode?: 'treasury' | 'reconciliation';
   onUpdated: (snapshot: WorkspaceSnapshotDto, msg: string) => void;
   onError: (err: string) => void;
 }
+
+const PAYMENT_METHOD_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: '', label: 'وسيلة الدفع (اختياري)...' },
+  { value: 'Cash', label: 'نقدي (Cash)' },
+  { value: 'BankTransfer', label: 'تحويل بنكي (BankTransfer)' },
+  { value: 'Cheque', label: 'شيك (Cheque)' },
+  { value: 'CertifiedCheque', label: 'شيك مضمون (CertifiedCheque)' },
+  { value: 'Card', label: 'بطاقة (Card)' },
+  { value: 'Other', label: 'أخرى (Other)' },
+];
 
 const AccountLedgerPanel: React.FC<{
   title: string;
@@ -23,11 +34,42 @@ const AccountLedgerPanel: React.FC<{
   const [occurredOn, setOccurredOn] = useState(todayIso());
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState('');
   const [selectedId, setSelectedId] = useState<string>('');
   const [evidenceRef, setEvidenceRef] = useState('');
   const [busy, setBusy] = useState(false);
 
+  // Search & filter: date range / amount / reference
+  const [filterFrom, setFilterFrom] = useState('');
+  const [filterTo, setFilterTo] = useState('');
+  const [filterAmount, setFilterAmount] = useState('');
+  const [filterReference, setFilterReference] = useState('');
+
   const selectedEntry = useMemo(() => entries.find((e) => e.id === selectedId) ?? null, [entries, selectedId]);
+
+  const filteredEntries = useMemo(() => {
+    const refNeedle = filterReference.trim().toLowerCase();
+    const amountNeedle = filterAmount.trim();
+    return entries.filter((entry) => {
+      if (filterFrom && entry.occurredOn < filterFrom) return false;
+      if (filterTo && entry.occurredOn > filterTo) return false;
+      if (amountNeedle) {
+        const normalized = amountNeedle.replace(/[\s\u00A0\u202F\u066C]/g, '').replace(',', '.');
+        const entryDinars = (entry.amountCentimes / 100).toFixed(2);
+        const needleDinars = Number(normalized);
+        if (Number.isFinite(needleDinars) && entryDinars !== needleDinars.toFixed(2)) return false;
+        if (!Number.isFinite(needleDinars) && !entryDinars.includes(normalized)) return false;
+      }
+      if (refNeedle) {
+        const haystack = [entry.reference, entry.evidenceReference, entry.notes]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(refNeedle)) return false;
+      }
+      return true;
+    });
+  }, [entries, filterFrom, filterTo, filterAmount, filterReference]);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,10 +82,12 @@ const AccountLedgerPanel: React.FC<{
         occurredOn,
         reference,
         notes,
+        paymentMethod: paymentMethod || undefined,
       });
       setAmount('');
       setReference('');
       setNotes('');
+      setPaymentMethod('');
       setSelectedId(res.id);
       onUpdated(res.snapshot, `تم تسجيل حركة معلقة الإثبات في حساب ${accountCode}.`);
     } catch (err) {
@@ -83,7 +127,7 @@ const AccountLedgerPanel: React.FC<{
         </div>
       </div>
 
-      <form onSubmit={handleRegister} className="grid grid-cols-1 md:grid-cols-6 gap-2.5 items-end">
+      <form onSubmit={handleRegister} className="grid grid-cols-1 md:grid-cols-7 gap-2.5 items-end">
         <div>
           <label className="block text-xs font-semibold text-[#475569] mb-1">الاتجاه</label>
           <select
@@ -93,6 +137,20 @@ const AccountLedgerPanel: React.FC<{
           >
             <option value="Receipt">قبض (Receipt)</option>
             <option value="Disbursement">صرف (Disbursement)</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-[#475569] mb-1">وسيلة الدفع</label>
+          <select
+            value={paymentMethod}
+            onChange={(e) => setPaymentMethod(e.target.value)}
+            className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs bg-white"
+          >
+            {PAYMENT_METHOD_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
           </select>
         </div>
         <div>
@@ -180,13 +238,62 @@ const AccountLedgerPanel: React.FC<{
         </button>
       </form>
 
-      <div className="overflow-x-auto border border-[#E2E8F0] rounded-lg max-h-64 overflow-y-auto">
+      {/* Search & filter by date / amount / reference */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-1">
+        <div>
+          <label className="block text-[11px] font-semibold text-[#475569] mb-1">من تاريخ</label>
+          <input
+            type="date"
+            dir="ltr"
+            value={filterFrom}
+            onChange={(e) => setFilterFrom(e.target.value)}
+            className="w-full h-8 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] font-semibold text-[#475569] mb-1">إلى تاريخ</label>
+          <input
+            type="date"
+            dir="ltr"
+            value={filterTo}
+            onChange={(e) => setFilterTo(e.target.value)}
+            className="w-full h-8 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] font-semibold text-[#475569] mb-1">المبلغ (دج)</label>
+          <input
+            type="text"
+            dir="ltr"
+            value={filterAmount}
+            onChange={(e) => setFilterAmount(e.target.value)}
+            placeholder="مثال: 1500.00"
+            className="w-full h-8 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input tabular-nums"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] font-semibold text-[#475569] mb-1">المرجع / الإثبات / بيان</label>
+          <input
+            type="text"
+            dir="auto"
+            value={filterReference}
+            onChange={(e) => setFilterReference(e.target.value)}
+            placeholder="بحث بالمرجع..."
+            className="w-full h-8 px-2 border border-[#CBD5E1] rounded-lg text-xs code-input"
+          />
+        </div>
+      </div>
+
+      <div className="overflow-x-auto border border-[#E2E8F0] rounded-lg max-h-72 overflow-y-auto">
         <table className="w-full text-xs text-right border-collapse">
           <thead className="bg-slate-50 text-[#475569] border-b border-[#E2E8F0] sticky top-0">
             <tr>
               <th className="p-2.5 font-semibold">التاريخ</th>
               <th className="p-2.5 font-semibold">النوع</th>
               <th className="p-2.5 font-semibold">المبلغ (دج)</th>
+              <th className="p-2.5 font-semibold">الرصيد السابق</th>
+              <th className="p-2.5 font-semibold">الرصيد الجديد</th>
+              <th className="p-2.5 font-semibold">وسيلة الدفع</th>
               <th className="p-2.5 font-semibold">الحالة</th>
               <th className="p-2.5 font-semibold">المرجع</th>
               <th className="p-2.5 font-semibold">مرجع الإثبات</th>
@@ -194,14 +301,16 @@ const AccountLedgerPanel: React.FC<{
             </tr>
           </thead>
           <tbody>
-            {entries.length === 0 ? (
+            {filteredEntries.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-4 text-center text-[#64748B]">
-                  لا توجد حركات مسجلة في حساب {accountCode} بعد.
+                <td colSpan={10} className="p-4 text-center text-[#64748B]">
+                  {entries.length === 0
+                    ? `لا توجد حركات مسجلة في حساب ${accountCode} بعد.`
+                    : 'لا توجد حركات مطابقة لمعايير البحث.'}
                 </td>
               </tr>
             ) : (
-              entries.map((entry) => (
+              filteredEntries.map((entry) => (
                 <tr
                   key={entry.id}
                   onClick={() => setSelectedId(entry.id)}
@@ -212,6 +321,13 @@ const AccountLedgerPanel: React.FC<{
                   <td className="p-2.5 tabular-nums whitespace-nowrap"><DateValue isoDate={entry.occurredOn} /></td>
                   <td className="p-2.5 font-medium">{LABELS.direction[entry.direction]}</td>
                   <td className="p-2.5 font-bold amount-cell"><DzdAmount centimes={entry.amountCentimes} /></td>
+                  <td className="p-2.5 tabular-nums text-[#475569] whitespace-nowrap">
+                    <DzdAmount centimes={entry.previousBalanceCentimes} />
+                  </td>
+                  <td className="p-2.5 tabular-nums font-semibold text-[#203A5C] whitespace-nowrap">
+                    <DzdAmount centimes={entry.newBalanceCentimes} />
+                  </td>
+                  <td className="p-2.5 whitespace-nowrap text-[#475569]">{entry.paymentMethod || '—'}</td>
                   <td
                     className={`p-2.5 font-semibold whitespace-nowrap ${
                       entry.status === 'Posted' ? 'text-emerald-700' : 'text-amber-700'
@@ -232,7 +348,7 @@ const AccountLedgerPanel: React.FC<{
   );
 };
 
-export const LedgerAndReconciliationSection: React.FC<Props> = ({ snapshot, onUpdated, onError }) => {
+export const LedgerAndReconciliationSection: React.FC<Props> = ({ snapshot, mode = 'treasury', onUpdated, onError }) => {
   const opnAcc = snapshot.accounts.find((a) => a.code === 'OPN');
   const sdcAcc = snapshot.accounts.find((a) => a.code === 'SDC');
 
@@ -346,26 +462,32 @@ export const LedgerAndReconciliationSection: React.FC<Props> = ({ snapshot, onUp
     }
   };
 
+  if (mode === 'treasury') {
+    return (
+      <div className="space-y-6">
+        <AccountLedgerPanel
+          title="دفتر حساب المكتب (OPN)"
+          accountCode="OPN"
+          balanceCentimes={opnAcc?.balanceCentimes ?? 0}
+          entries={snapshot.opnLedgerEntries}
+          onUpdated={onUpdated}
+          onError={onError}
+        />
+
+        <AccountLedgerPanel
+          title="دفتر حساب الزبائن (SDC)"
+          accountCode="SDC"
+          balanceCentimes={sdcAcc?.balanceCentimes ?? 0}
+          entries={snapshot.sdcLedgerEntries}
+          onUpdated={onUpdated}
+          onError={onError}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      <AccountLedgerPanel
-        title="دفتر حساب المكتب (OPN)"
-        accountCode="OPN"
-        balanceCentimes={opnAcc?.balanceCentimes ?? 0}
-        entries={snapshot.opnLedgerEntries}
-        onUpdated={onUpdated}
-        onError={onError}
-      />
-
-      <AccountLedgerPanel
-        title="دفتر حساب الزبائن (SDC)"
-        accountCode="SDC"
-        balanceCentimes={sdcAcc?.balanceCentimes ?? 0}
-        entries={snapshot.sdcLedgerEntries}
-        onUpdated={onUpdated}
-        onError={onError}
-      />
-
       {/* Section 5: Treasury Statement Reconciliation */}
       <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E2E8F0]">

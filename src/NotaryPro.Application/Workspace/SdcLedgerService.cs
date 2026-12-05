@@ -19,11 +19,12 @@ public sealed class SdcLedgerService(
         DateOnly occurredOn,
         string? reference,
         string? notes,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        PaymentMethod? paymentMethod = null)
     {
         var accountId = await _repository.GetAccountIdAsync(cancellationToken);
         var entry = LedgerEntry.CreatePending(
-            accountId, direction, amount, occurredOn, reference, notes, _clock.UtcNow);
+            accountId, direction, amount, occurredOn, reference, notes, _clock.UtcNow, paymentMethod);
         await _repository.AddAsync(entry, cancellationToken);
         return entry;
     }
