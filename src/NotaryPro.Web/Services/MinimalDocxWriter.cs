@@ -208,7 +208,8 @@ public static partial class MinimalDocxWriter
                 if (!closing && !state.InTable)
                 {
                     CloseParagraph(xml, state);
-                    xml.Append("""<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="94A3B8"/></w:pBdr><w:spacing w:after="120"/></w:pPr></w:p>
+                    xml.Append("""
+<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="94A3B8"/></w:pBdr><w:spacing w:after="120"/></w:pPr></w:p>
 """);
                 }
                 break;
