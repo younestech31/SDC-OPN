@@ -17,7 +17,8 @@ public sealed class LedgerEntry
         DateOnly occurredOn,
         DateTimeOffset recordedAtUtc,
         string? reference,
-        string? notes)
+        string? notes,
+        PaymentMethod? paymentMethod)
     {
         Id = id;
         TreasuryAccountId = treasuryAccountId;
@@ -27,6 +28,7 @@ public sealed class LedgerEntry
         RecordedAtUtc = recordedAtUtc;
         Reference = reference;
         Notes = notes;
+        PaymentMethod = paymentMethod;
         Status = LedgerEntryStatus.PendingEvidence;
     }
 
@@ -38,6 +40,8 @@ public sealed class LedgerEntry
     public DateTimeOffset RecordedAtUtc { get; }
     public string? Reference { get; }
     public string? Notes { get; }
+    /// <summary>Optional payment method metadata (cash / transfer / cheque ...).</summary>
+    public PaymentMethod? PaymentMethod { get; }
     public LedgerEntryStatus Status { get; private set; }
     public string? EvidenceReference { get; private set; }
     public DateTimeOffset? PostedAtUtc { get; private set; }
@@ -49,7 +53,8 @@ public sealed class LedgerEntry
         DateOnly occurredOn,
         string? reference,
         string? notes,
-        DateTimeOffset recordedAtUtc)
+        DateTimeOffset recordedAtUtc,
+        PaymentMethod? paymentMethod = null)
     {
         if (treasuryAccountId == Guid.Empty)
             throw new ArgumentException("A treasury account is required.", nameof(treasuryAccountId));
@@ -61,6 +66,8 @@ public sealed class LedgerEntry
             throw new ArgumentException("A valid movement date is required.", nameof(occurredOn));
         if (recordedAtUtc == DateTimeOffset.MinValue)
             throw new ArgumentException("A valid recording timestamp is required.", nameof(recordedAtUtc));
+        if (paymentMethod is PaymentMethod definedMethod && !Enum.IsDefined(definedMethod))
+            throw new ArgumentOutOfRangeException(nameof(paymentMethod));
 
         return new LedgerEntry(
             Guid.NewGuid(),
@@ -70,7 +77,8 @@ public sealed class LedgerEntry
             occurredOn,
             recordedAtUtc.ToUniversalTime(),
             NormalizeOptional(reference, nameof(reference), 120),
-            NormalizeOptional(notes, nameof(notes), 500));
+            NormalizeOptional(notes, nameof(notes), 500),
+            paymentMethod);
     }
 
     public static LedgerEntry Rehydrate(
@@ -84,7 +92,8 @@ public sealed class LedgerEntry
         string? notes,
         LedgerEntryStatus status,
         string? evidenceReference,
-        DateTimeOffset? postedAtUtc)
+        DateTimeOffset? postedAtUtc,
+        PaymentMethod? paymentMethod = null)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("A valid ledger entry identifier is required.", nameof(id));
@@ -92,7 +101,7 @@ public sealed class LedgerEntry
             throw new ArgumentOutOfRangeException(nameof(status));
 
         var entry = CreatePending(
-            treasuryAccountId, direction, amount, occurredOn, reference, notes, recordedAtUtc);
+            treasuryAccountId, direction, amount, occurredOn, reference, notes, recordedAtUtc, paymentMethod);
 
         var restored = new LedgerEntry(
             id,
@@ -102,7 +111,8 @@ public sealed class LedgerEntry
             entry.OccurredOn,
             entry.RecordedAtUtc,
             entry.Reference,
-            entry.Notes);
+            entry.Notes,
+            entry.PaymentMethod);
 
         if (status == LedgerEntryStatus.PendingEvidence)
         {

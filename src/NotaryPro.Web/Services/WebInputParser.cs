@@ -119,6 +119,15 @@ public static class WebInputParser
         return parsed;
     }
 
+    public static TEnum? ParseOptionalEnum<TEnum>(string? raw, string fieldLabel)
+        where TEnum : struct, Enum
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+
+        return ParseRequiredEnum<TEnum>(raw, fieldLabel);
+    }
+
     private static string? StripFormattingSpaces(string? raw)
     {
         if (string.IsNullOrWhiteSpace(raw))

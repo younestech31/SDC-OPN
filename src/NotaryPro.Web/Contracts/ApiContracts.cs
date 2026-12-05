@@ -54,7 +54,8 @@ public sealed record RegisterLedgerEntryWebRequest(
     string? Amount,
     string? OccurredOn,
     string? Reference,
-    string? Notes);
+    string? Notes,
+    string? PaymentMethod);
 
 public sealed record PostLedgerEntryWebRequest(string? EvidenceReference);
 
@@ -246,7 +247,41 @@ public sealed record LedgerEntryDto(
     string? Reference,
     string? EvidenceReference,
     string? Notes,
-    long? PostedAtUtcUnixMs);
+    long? PostedAtUtcUnixMs,
+    string? PaymentMethod,
+    long PreviousBalanceCentimes,
+    long NewBalanceCentimes);
+
+public sealed record OfficeProfileDto(
+    string OfficeName,
+    string NotaryName,
+    string Address,
+    string Wilaya,
+    string TaxId,
+    long UpdatedAtUtcUnixMs);
+
+public sealed record UpdateOfficeProfileWebRequest(
+    string? OfficeName,
+    string? NotaryName,
+    string? Address,
+    string? Wilaya,
+    string? TaxId);
+
+public sealed record AuditLogEntryDto(
+    string Id,
+    long OccurredAtUtcUnixMs,
+    string Action,
+    string? EntityType,
+    string? EntityId,
+    string? Detail,
+    string Outcome,
+    int? HttpStatus);
+
+public sealed record AuditLogListResponse(IReadOnlyList<AuditLogEntryDto> Entries);
+
+public sealed record AuthRekeyWebRequest(string? CurrentPassphrase, string? NewPassphrase);
+
+public sealed record AuthRekeyResponse(bool Rekeyed);
 
 public sealed record TreasuryStatementLineDto(
     string Id,
@@ -642,4 +677,5 @@ public sealed record WorkspaceSnapshotDto(
     IReadOnlyList<PromoterBatchDto> PromoterBatches,
     IReadOnlyList<OfficeFileDto> OfficeFiles,
     IReadOnlyList<CashMovementDto> CashMovements,
-    IReadOnlyList<OfficePartyDto> OfficeParties);
+    IReadOnlyList<OfficePartyDto> OfficeParties,
+    OfficeProfileDto OfficeProfile);

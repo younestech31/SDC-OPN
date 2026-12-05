@@ -10,7 +10,7 @@ namespace NotaryPro.Infrastructure.Persistence;
 /// </summary>
 public sealed class SqliteOfficeDatabase : IDisposable
 {
-    public const int CurrentSchemaVersion = 17;
+    public const int CurrentSchemaVersion = 18;
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _passphrase;
@@ -1927,6 +1927,76 @@ internal static class SqliteSchemaMigrator
                 BEFORE DELETE ON promoter_payment_batches
                 BEGIN
                     SELECT RAISE(ABORT, 'Promoter payment batches cannot be deleted.');
+                END;
+                """
+            ]),
+        new(
+            18,
+            "20261205_0017_treasury_payment_method_office_profile_audit_log",
+            [
+                """
+                ALTER TABLE ledger_entries ADD COLUMN payment_method TEXT NULL
+                    CHECK (payment_method IS NULL
+                        OR payment_method IN ('Cash', 'BankTransfer', 'Cheque', 'CertifiedCheque', 'Card', 'Other', 'Unknown'));
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS office_profile (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    office_name TEXT NOT NULL DEFAULT '',
+                    notary_name TEXT NOT NULL DEFAULT '',
+                    address TEXT NOT NULL DEFAULT '',
+                    wilaya TEXT NOT NULL DEFAULT '',
+                    tax_id TEXT NOT NULL DEFAULT '',
+                    updated_at_utc_unix_ms INTEGER NOT NULL CHECK (updated_at_utc_unix_ms > 0),
+                    CONSTRAINT CK_office_profile_single_row CHECK (id = 'office-profile')
+                );
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS audit_log (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    occurred_at_utc_unix_ms INTEGER NOT NULL CHECK (occurred_at_utc_unix_ms > 0),
+                    action TEXT NOT NULL CHECK (length(trim(action)) > 0),
+                    entity_type TEXT NULL,
+                    entity_id TEXT NULL,
+                    detail TEXT NULL,
+                    outcome TEXT NOT NULL CHECK (outcome IN ('Success', 'Failure')),
+                    http_status INTEGER NULL
+                );
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS IX_audit_log_occurred_at
+                    ON audit_log(occurred_at_utc_unix_ms);
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_audit_log_no_update
+                BEFORE UPDATE ON audit_log
+                BEGIN
+                    SELECT RAISE(ABORT, 'The operations audit log is append-only.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_audit_log_no_delete
+                BEFORE DELETE ON audit_log
+                BEGIN
+                    SELECT RAISE(ABORT, 'The operations audit log is append-only.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_ledger_entries_no_delete
+                BEFORE DELETE ON ledger_entries
+                BEGIN
+                    SELECT RAISE(ABORT, 'Treasury ledger entries are append-only and cannot be deleted.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_ledger_entries_immutable_core
+                BEFORE UPDATE OF treasury_account_id, direction, amount_centimes, occurred_on ON ledger_entries
+                WHEN NEW.treasury_account_id <> OLD.treasury_account_id
+                    OR NEW.direction <> OLD.direction
+                    OR NEW.amount_centimes <> OLD.amount_centimes
+                    OR NEW.occurred_on <> OLD.occurred_on
+                BEGIN
+                    SELECT RAISE(ABORT, 'Treasury ledger entry account, direction, amount and date are immutable.');
                 END;
                 """
             ]),

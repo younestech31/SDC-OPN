@@ -72,8 +72,14 @@ public static class WorkspaceSnapshotBuilder
                 sdcEntries.Count(e => e.Status == LedgerEntryStatus.Posted))
         };
 
-        var opnEntriesDto = opnEntries.Select(e => MapLedgerEntry(e, "OPN")).ToArray();
-        var sdcEntriesDto = sdcEntries.Select(e => MapLedgerEntry(e, "SDC")).ToArray();
+        // Running balance per entry: الرصيد السابق ← الحركة ← الرصيد الجديد
+        // (computed over the latest 500 entries per account; the account cards
+        // use the exact full-history posted balance from GetPostedBalanceAsync).
+        var opnRunning = ComputeRunningBalances(opnEntries);
+        var sdcRunning = ComputeRunningBalances(sdcEntries);
+
+        var opnEntriesDto = opnEntries.Select(e => MapLedgerEntry(e, "OPN", opnRunning)).ToArray();
+        var sdcEntriesDto = sdcEntries.Select(e => MapLedgerEntry(e, "SDC", sdcRunning)).ToArray();
 
         // Statements & Reconciliation summaries (computed in O(N) without N+1 queries)
         var opnLinesByStmt = opnStatementLines.GroupBy(l => l.StatementId).ToDictionary(g => g.Key, g => (IReadOnlyList<TreasuryStatementLine>)g.ToArray());
@@ -433,6 +439,18 @@ public static class WorkspaceSnapshotBuilder
             OpenFiles: baseDashboard.OpenFiles,
             TotalMovements: opnEntries.Count + sdcEntries.Count + baseDashboard.TotalMovements);
 
+        var officeProfile = await runtime.OfficeProfiles.GetAsync(cancellationToken);
+        var officeProfileDto = officeProfile is null
+            ? new OfficeProfileDto(
+                string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, 0L)
+            : new OfficeProfileDto(
+                officeProfile.OfficeName,
+                officeProfile.NotaryName,
+                officeProfile.Address,
+                officeProfile.Wilaya,
+                officeProfile.TaxId,
+                officeProfile.UpdatedAtUtcUnixMs);
+
         return new WorkspaceSnapshotDto(
             Kpis: kpisDto,
             Accounts: accountsDto,
@@ -450,7 +468,8 @@ public static class WorkspaceSnapshotBuilder
             PromoterBatches: promoterBatchesDto,
             OfficeFiles: filesDto,
             CashMovements: movementsDto,
-            OfficeParties: legacyPartiesDto);
+            OfficeParties: legacyPartiesDto,
+            OfficeProfile: officeProfileDto);
     }
 
     public static PromoterEligibilityResultDto MapEligibility(PromoterPaymentEligibilityResult result)
@@ -588,8 +607,13 @@ public static class WorkspaceSnapshotBuilder
                 ev.Notes,
                 ev.TreasuryLedgerEntryId?.ToString("D"))).ToArray());
 
-    private static LedgerEntryDto MapLedgerEntry(LedgerEntry entry, string accountCode) =>
-        new(
+    private static LedgerEntryDto MapLedgerEntry(
+        LedgerEntry entry,
+        string accountCode,
+        IReadOnlyDictionary<Guid, (long Previous, long New)> runningBalances)
+    {
+        runningBalances.TryGetValue(entry.Id, out var running);
+        return new LedgerEntryDto(
             entry.Id.ToString("D"),
             entry.TreasuryAccountId.ToString("D"),
             accountCode,
@@ -601,7 +625,38 @@ public static class WorkspaceSnapshotBuilder
             entry.Reference,
             entry.EvidenceReference,
             entry.Notes,
-            entry.PostedAtUtc?.ToUnixTimeMilliseconds());
+            entry.PostedAtUtc?.ToUnixTimeMilliseconds(),
+            entry.PaymentMethod?.ToString(),
+            running.Previous,
+            running.New);
+    }
+
+    private static Dictionary<Guid, (long Previous, long New)> ComputeRunningBalances(
+        IReadOnlyList<LedgerEntry> entries)
+    {
+        var ascending = entries
+            .OrderBy(entry => entry.OccurredOn)
+            .ThenBy(entry => entry.RecordedAtUtc)
+            .ThenBy(entry => entry.Id)
+            .ToArray();
+
+        var result = new Dictionary<Guid, (long Previous, long New)>(ascending.Length);
+        long running = 0L;
+        foreach (var entry in ascending)
+        {
+            var previous = running;
+            if (entry.Status == LedgerEntryStatus.Posted)
+            {
+                running = checked(running + (entry.Direction == LedgerDirection.Receipt
+                    ? entry.Amount.Centimes
+                    : -entry.Amount.Centimes));
+            }
+
+            result[entry.Id] = (previous, running);
+        }
+
+        return result;
+    }
 
     private static TreasuryStatementDto MapStatement(
         TreasuryStatement stmt,

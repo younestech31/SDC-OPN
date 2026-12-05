@@ -40,6 +40,8 @@ public sealed class OfficeDbContext(DbContextOptions<OfficeDbContext> options) :
     public DbSet<DepositSettlementChequeBatchEventRecord> DepositSettlementChequeBatchEvents => Set<DepositSettlementChequeBatchEventRecord>();
     public DbSet<PromoterPaymentChequeRecord> PromoterPaymentCheques => Set<PromoterPaymentChequeRecord>();
     public DbSet<PromoterPaymentChequeEventRecord> PromoterPaymentChequeEvents => Set<PromoterPaymentChequeEventRecord>();
+    public DbSet<OfficeProfileRecord> OfficeProfiles => Set<OfficeProfileRecord>();
+    public DbSet<AuditLogRecord> AuditLogEntries => Set<AuditLogRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -168,6 +170,8 @@ public sealed class OfficeDbContext(DbContextOptions<OfficeDbContext> options) :
             entity.Property(entry => entry.EvidenceReference).HasColumnName("evidence_reference").HasMaxLength(160);
             entity.Property(entry => entry.Notes).HasColumnName("notes").HasMaxLength(500);
             entity.Property(entry => entry.PostedAtUtcUnixMs).HasColumnName("posted_at_utc_unix_ms");
+            entity.Property(entry => entry.PaymentMethod).HasColumnName("payment_method")
+                .HasConversion<string>().HasMaxLength(24);
             entity.HasIndex(entry => new { entry.TreasuryAccountId, entry.OccurredOn })
                 .HasDatabaseName("IX_ledger_entries_account_date");
             entity.HasIndex(entry => new { entry.TreasuryAccountId, entry.Status })
@@ -671,6 +675,40 @@ public sealed class OfficeDbContext(DbContextOptions<OfficeDbContext> options) :
                 .HasDatabaseName("UX_promoter_payment_cheque_events_ledger_entry");
         });
 
+        modelBuilder.Entity<OfficeProfileRecord>(entity =>
+        {
+            entity.ToTable("office_profile", table =>
+                table.HasCheckConstraint("CK_office_profile_single_row", "id = 'office-profile'"));
+            entity.HasKey(profile => profile.Id);
+            entity.Property(profile => profile.Id).HasColumnName("id").HasMaxLength(40);
+            entity.Property(profile => profile.OfficeName).HasColumnName("office_name").HasMaxLength(160).IsRequired();
+            entity.Property(profile => profile.NotaryName).HasColumnName("notary_name").HasMaxLength(160).IsRequired();
+            entity.Property(profile => profile.Address).HasColumnName("address").HasMaxLength(300).IsRequired();
+            entity.Property(profile => profile.Wilaya).HasColumnName("wilaya").HasMaxLength(80).IsRequired();
+            entity.Property(profile => profile.TaxId).HasColumnName("tax_id").HasMaxLength(60).IsRequired();
+            entity.Property(profile => profile.UpdatedAtUtcUnixMs).HasColumnName("updated_at_utc_unix_ms").IsRequired();
+        });
+
+        modelBuilder.Entity<AuditLogRecord>(entity =>
+        {
+            entity.ToTable("audit_log", table =>
+            {
+                table.HasCheckConstraint("CK_audit_log_action", "length(trim(action)) > 0");
+                table.HasCheckConstraint("CK_audit_log_outcome", "outcome IN ('Success', 'Failure')");
+            });
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Id).HasColumnName("id");
+            entity.Property(item => item.OccurredAtUtcUnixMs).HasColumnName("occurred_at_utc_unix_ms").IsRequired();
+            entity.Property(item => item.Action).HasColumnName("action").HasMaxLength(240).IsRequired();
+            entity.Property(item => item.EntityType).HasColumnName("entity_type").HasMaxLength(80);
+            entity.Property(item => item.EntityId).HasColumnName("entity_id").HasMaxLength(80);
+            entity.Property(item => item.Detail).HasColumnName("detail").HasMaxLength(500);
+            entity.Property(item => item.Outcome).HasColumnName("outcome").HasMaxLength(16).IsRequired();
+            entity.Property(item => item.HttpStatus).HasColumnName("http_status");
+            entity.HasIndex(item => item.OccurredAtUtcUnixMs)
+                .HasDatabaseName("IX_audit_log_occurred_at");
+        });
+
         modelBuilder.Entity<DepositSettlementRecord>(entity =>
         {
             entity.ToTable("deposit_settlements", table =>
@@ -1106,6 +1144,7 @@ public sealed class LedgerEntryRecord
     public string? EvidenceReference { get; set; }
     public string? Notes { get; set; }
     public long? PostedAtUtcUnixMs { get; set; }
+    public PaymentMethod? PaymentMethod { get; set; }
     public ICollection<TreasuryStatementLineRecord> StatementLines { get; set; } = new List<TreasuryStatementLineRecord>();
     public ICollection<SdcClientLedgerEntryRecord> SdcClientLedgerEntries { get; set; } = new List<SdcClientLedgerEntryRecord>();
     public ICollection<SdcAllocationHoldRecord> AllocationHolds { get; set; } = new List<SdcAllocationHoldRecord>();
@@ -1510,4 +1549,31 @@ public sealed class DepositSettlementChequeEventRecord
     public string? Notes { get; set; }
     public Guid? TreasuryLedgerEntryId { get; set; }
     public LedgerEntryRecord? TreasuryLedgerEntry { get; set; }
+}
+
+/// <summary>Single-row printable office identity (settings module).</summary>
+public sealed class OfficeProfileRecord
+{
+    public const string SingletonId = "office-profile";
+
+    public string Id { get; set; } = SingletonId;
+    public string OfficeName { get; set; } = string.Empty;
+    public string NotaryName { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public string Wilaya { get; set; } = string.Empty;
+    public string TaxId { get; set; } = string.Empty;
+    public long UpdatedAtUtcUnixMs { get; set; }
+}
+
+/// <summary>Append-only chronological operations audit log.</summary>
+public sealed class AuditLogRecord
+{
+    public Guid Id { get; set; }
+    public long OccurredAtUtcUnixMs { get; set; }
+    public string Action { get; set; } = string.Empty;
+    public string? EntityType { get; set; }
+    public string? EntityId { get; set; }
+    public string? Detail { get; set; }
+    public string Outcome { get; set; } = "Success";
+    public int? HttpStatus { get; set; }
 }

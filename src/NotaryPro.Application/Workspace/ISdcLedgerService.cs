@@ -11,7 +11,8 @@ public interface ISdcLedgerService
         DateOnly occurredOn,
         string? reference,
         string? notes,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        PaymentMethod? paymentMethod = null);
 
     Task<LedgerEntry> PostAsync(
         Guid entryId,
