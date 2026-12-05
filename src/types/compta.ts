@@ -2,7 +2,14 @@ export type AccountCode = 'OPN' | 'SDC';
 export type LedgerDirection = 'Receipt' | 'Disbursement';
 export type LedgerEntryStatus = 'PendingEvidence' | 'Posted';
 export type OfficeFileStatus = 'Open' | 'Closed' | 'Archived';
-export type PaymentMethod = 'Cash' | 'BankTransfer' | 'Cheque' | 'Other';
+export type PaymentMethod =
+  | 'Cash'
+  | 'BankTransfer'
+  | 'Cheque'
+  | 'CertifiedCheque'
+  | 'Card'
+  | 'Other'
+  | 'Unknown';
 export type FundPool = 'OfficeOwn' | 'ClientHeld';
 export type SettlementStatus = 'Pending' | 'Confirmed' | 'Rejected';
 export type LegacyPartyRole = 'Buyer' | 'Seller' | 'Borrower' | 'Promoter' | 'Creditor' | 'Representative' | 'Other';
@@ -40,6 +47,30 @@ export interface LedgerEntryDto {
   evidenceReference: string | null;
   notes: string | null;
   postedAtUtcUnixMs: number | null;
+  paymentMethod: PaymentMethod | null;
+  /** الرصيد السابق ← الحركة ← الرصيد الجديد (posted running balance) */
+  previousBalanceCentimes: number;
+  newBalanceCentimes: number;
+}
+
+export interface OfficeProfileDto {
+  officeName: string;
+  notaryName: string;
+  address: string;
+  wilaya: string;
+  taxId: string;
+  updatedAtUtcUnixMs: number;
+}
+
+export interface AuditLogEntryDto {
+  id: string;
+  occurredAtUtcUnixMs: number;
+  action: string;
+  entityType: string | null;
+  entityId: string | null;
+  detail: string | null;
+  outcome: 'Success' | 'Failure';
+  httpStatus: number | null;
 }
 
 export interface TreasuryStatementLineDto {
@@ -465,4 +496,5 @@ export interface WorkspaceSnapshotDto {
   officeFiles: OfficeFileDto[];
   cashMovements: CashMovementDto[];
   officeParties: OfficePartyDto[];
+  officeProfile: OfficeProfileDto;
 }

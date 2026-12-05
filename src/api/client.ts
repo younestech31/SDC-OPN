@@ -1,4 +1,6 @@
 import type {
+  AuditLogEntryDto,
+  OfficeProfileDto,
   PromoterEligibilityResultDto,
   PromoterReportSnapshotDto,
   WorkspaceSnapshotDto,
@@ -84,6 +86,7 @@ export const comptaApi = {
     occurredOn: string;
     reference?: string;
     notes?: string;
+    paymentMethod?: string;
   }) => request<{ id: string; snapshot: WorkspaceSnapshotDto }>('/api/ledger/entries', { method: 'POST', body: JSON.stringify(body) }),
   postLedgerEntry: (entryId: string, evidenceReference: string) =>
     request<{ snapshot: WorkspaceSnapshotDto }>(`/api/ledger/entries/${entryId}/post`, {
@@ -229,4 +232,20 @@ export const comptaApi = {
     }),
   addLegacyParty: (body: { officeFileId?: string; fullName: string; role: string }) =>
     request<{ id: string; snapshot: WorkspaceSnapshotDto }>('/api/legacy-parties', { method: 'POST', body: JSON.stringify(body) }),
+
+  // Settings & Security (MVP Module 7)
+  rekeyPassphrase: (currentPassphrase: string, newPassphrase: string) =>
+    request<{ rekeyed: boolean }>('/api/auth/rekey', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassphrase, newPassphrase }),
+    }),
+  getOfficeProfile: () => request<OfficeProfileDto>('/api/settings/office-profile'),
+  updateOfficeProfile: (body: {
+    officeName: string;
+    notaryName: string;
+    address: string;
+    wilaya: string;
+    taxId: string;
+  }) => request<OfficeProfileDto>('/api/settings/office-profile', { method: 'POST', body: JSON.stringify(body) }),
+  getAuditLog: (take = 200) => request<{ entries: AuditLogEntryDto[] }>(`/api/audit-log?take=${take}`),
 };

@@ -348,7 +348,9 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
         </div>
       </div>
 
-      {/* Section 13c & 13d: Legacy Cash Movements & Legacy File Parties */}
+      {/* Section 13c & 13d: Legacy Cash Movements & Legacy File Parties —
+          RETIRED from the MVP UI by the Approved Charter (data stays stored for compatibility). */}
+      {false && (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white border border-[#E2E8F0] rounded-xl p-5 space-y-3">
           <h3 className="text-sm font-bold text-[#1F2937] pb-2 border-b border-[#E2E8F0]">
@@ -443,7 +445,7 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
             </table>
           </div>
 
-          {selectedMovement && selectedMovement.settlementStatus === 'Pending' && (
+          {selectedMovement?.settlementStatus === 'Pending' && (
             <div className="flex flex-wrap gap-2">
               <input
                 type="text"
@@ -527,6 +529,7 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 };
