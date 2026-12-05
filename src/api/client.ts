@@ -1,3 +1,4 @@
+import { toast } from '../toast/toastStore.js';
 import type {
   AuditLogEntryDto,
   DocumentRenderResultDto,
@@ -20,18 +21,56 @@ export function hasSessionToken(): boolean {
   return memoryBearerToken !== null;
 }
 
-async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const headers = new Headers(options.headers);
-  if (!headers.has('Content-Type') && options.body) {
+/**
+ * Requests whose UX already reports its own result inline (passphrase modals,
+ * the notification bell dropdown, live document preview) stay silent so the
+ * same event is never announced twice.
+ */
+function isSilentUrl(url: string): boolean {
+  return (
+    url.startsWith('/api/auth/init') ||
+    url.startsWith('/api/auth/unlock') ||
+    url.includes('/notifications') ||
+    url.endsWith('/render')
+  );
+}
+
+/** Arabic success label derived from the endpoint + HTTP verb. */
+function mutationSuccessTitle(url: string, method: string): string {
+  if (method === 'DELETE') return 'تم الحذف بنجاح';
+  if (url.includes('/auth/lock')) return 'تم قفل القاعدة';
+  if (url.includes('/backup/export')) return 'تم تصدير النسخة الاحتياطية';
+  if (url.includes('/backup/restore')) return 'تمت الاستعادة بنجاح';
+  if (url.includes('/seed-synthetic')) return 'تم توليد المعطى التجريبي';
+  if (url.includes('/approve')) return 'تم الاعتماد بنجاح';
+  if (url.includes('/cancel')) return 'تم الإلغاء بنجاح';
+  if (method === 'PUT') return 'تم التحديث بنجاح';
+  return 'تم الحفظ بنجاح';
+}
+
+async function request<T>(url: string, options: RequestInit & { silent?: boolean } = {}): Promise<T> {
+  const { silent = false, ...init } = options;
+  const method = (init.method ?? 'GET').toUpperCase();
+  const isMutation = method !== 'GET' && method !== 'HEAD';
+  const quiet = silent || isSilentUrl(url);
+  const headers = new Headers(init.headers);
+  if (!headers.has('Content-Type') && init.body) {
     headers.set('Content-Type', 'application/json');
   }
   if (memoryBearerToken) {
     headers.set('Authorization', `Bearer ${memoryBearerToken}`);
   }
-  const res = await fetch(url, { ...options, headers });
+  const res = await fetch(url, { ...init, headers });
   const payload = (await res.json().catch(() => ({}))) as { error?: string } & T;
   if (!res.ok) {
-    throw new Error(payload.error || `خطأ في الطلب (${res.status})`);
+    const message = payload.error || `خطأ في الطلب (${res.status})`;
+    if (isMutation && !quiet) {
+      toast.error('تعذّرت العملية', message);
+    }
+    throw new Error(message);
+  }
+  if (isMutation && !quiet) {
+    toast.success(mutationSuccessTitle(url, method));
   }
   return payload;
 }
