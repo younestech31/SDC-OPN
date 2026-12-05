@@ -14,7 +14,7 @@ env:
 
 jobs:
   linux-dotnet-web-and-sqlcipher:
-    name: Linux .NET 10 Web Server & SQLCipher v4 Tests (Schema v18)
+    name: Linux .NET 10 Web Server & SQLCipher v4 Tests (Schema v19)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
