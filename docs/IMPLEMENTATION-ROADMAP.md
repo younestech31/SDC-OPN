@@ -12,16 +12,16 @@
 
 | المهمة | المخرجات | الحالة |
 | --- | --- | --- |
-| مرجع الحالة | `docs/PROJECT-BASELINE.md` | ✅ (هذا PR) |
-| المعمارية | `docs/ARCHITECTURE.md` | ✅ (هذا PR) |
-| الأمن | `docs/SECURITY-REVIEW.md` | ✅ (هذا PR) |
-| الثوابت المالية | `docs/FINANCIAL-INVARIANTS.md` | ✅ (هذا PR) |
-| محرك الوثائق | `docs/DOCUMENT-ENGINE.md` | ✅ (هذا PR) |
-| الاستراتيجية | `docs/TEST-STRATEGY.md` | ✅ (هذا PR) |
-| الخريطة | `docs/IMPLEMENTATION-ROADMAP.md` | ✅ (هذا PR) |
-| سجل المتطلبات | `docs/REQUIREMENTS-TRACKER.md` | ✅ (هذا PR) |
-| مواءمة README | إزالة v17 والروابط المكسورة + الحالة الحقيقية | ✅ (هذا PR) |
-| مواءمة `implementation-status.md` | v19 + PRs #1–#5 + توسوم موروث ComptaOPN | ✅ (هذا PR) |
+| مرجع الحالة | `docs/PROJECT-BASELINE.md` | ✅ (PR #6) |
+| المعمارية | `docs/ARCHITECTURE.md` | ✅ (PR #6) |
+| الأمن | `docs/SECURITY-REVIEW.md` | ✅ (PR #6) |
+| الثوابت المالية | `docs/FINANCIAL-INVARIANTS.md` | ✅ (PR #6) |
+| محرك الوثائق | `docs/DOCUMENT-ENGINE.md` | ✅ (PR #6) |
+| الاستراتيجية | `docs/TEST-STRATEGY.md` | ✅ (PR #6) |
+| الخريطة | `docs/IMPLEMENTATION-ROADMAP.md` | ✅ (PR #6) |
+| سجل المتطلبات | `docs/REQUIREMENTS-TRACKER.md` | ✅ (PR #6) |
+| مواءمة README | إزالة v17 والروابط المكسورة + الحالة الحقيقية | ✅ (PR #6) |
+| مواءمة `implementation-status.md` | v19 + PRs #1–#5 + توسوم موروث ComptaOPN | ✅ (PR #6) |
 
 **بوابة الاجتياز:** تطابق الوثائق مع `main` ومخطط v19 + تحديد كل عمل متبقٍ بلا تكرار أو تناقض.
 

@@ -18,8 +18,8 @@
 | DOCST-01 | P1 | استوديو وثائق: قوالب v19 + mustache + 6 قوالب + سياقات | `DocumentTemplateRenderer`, `DocumentContextBuilder` | ضمن الـ7 | مكتمل | PR #4 / `ef3cff6` |
 | DOCST-02 | P2 | معاينة A4/A5 + طباعة + DOCX انتقالي (يُزال لاحقًا) | `MinimalDocxWriter` | صلاحية ZIP | مكتمل (انتقالي) | PR #4 / `ef3cff6` |
 | TOAST-01 | P1 | إشعارات تفاعلية: مخزن + مضيف + ربط API تلقائي | `toastStore.ts`, `ToastHost.tsx`, `client.ts` | 6 حقائق (13/13) | مكتمل | PR #5 / `2679d29` |
-| DOC-ENG-01 | P0 | توثيق مواصفة محرك الوثائق وسياسة الترحيل | `docs/DOCUMENT-ENGINE.md` | — (توثيقي) | مكتمل | هذا PR |
-| DOCS-01 | P0 | توحيد الوثائق: خط أساس + معمارية + أمن + ثوابت + استراتيجية + خريطة + متتبع | `docs/*.md` + README + implementation-status | مطابقة v19 مُتحقَّق | مكتمل | هذا PR |
+| DOC-ENG-01 | P0 | توثيق مواصفة محرك الوثائق وسياسة الترحيل | `docs/DOCUMENT-ENGINE.md` | — (توثيقي) | مكتمل | PR #6 |
+| DOCS-01 | P0 | توحيد الوثائق: خط أساس + معمارية + أمن + ثوابت + استراتيجية + خريطة + متتبع | `docs/*.md` + README + implementation-status | مطابقة v19 مُتحقَّق | مكتمل | PR #6 |
 
 ## ب. المتطلبات المفتوحة (مرتبة بالأولوية)
 
