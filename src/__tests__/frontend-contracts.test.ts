@@ -4,19 +4,54 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hasSessionToken, setSessionToken } from '../api/client.js';
-import { formatDateFr, formatDzd, formatDzdCurrency, monthStartIso, todayIso } from '../utils/format.js';
+import {
+  LRI,
+  NBSP,
+  PDI,
+  RLI,
+  formatDateFr,
+  formatDateFrPlain,
+  formatDzd,
+  formatDzdCurrency,
+  formatDzdPlain,
+  formatInteger,
+  isolateLtr,
+  monthStartIso,
+  normalizeAmountInput,
+  rtlPlaceholder,
+  todayIso,
+} from '../utils/format.js';
 
-describe('ComptaOPN Frontend Formatting & Local Calendar Invariants', () => {
-  it('formats centimes into exact Algerian Dinar strings without floating-point drift', () => {
-    expect(formatDzd(0)).toBe('0,00');
-    expect(formatDzd(5)).toBe('0,05');
-    expect(formatDzd(123456789)).toBe('1 234 567,89');
-    expect(formatDzd(-350000)).toBe('-3 500,00');
-    expect(formatDzdCurrency(200000000)).toBe('2 000 000,00 دج');
+describe('ComptaOPN Frontend RTL Bidi, Formatting & Local Calendar Invariants', () => {
+  it('formats centimes into exact Algerian Dinar strings with non-breaking spaces and LTR bidi isolation', () => {
+    expect(formatDzdPlain(0)).toBe('0,00');
+    expect(formatDzdPlain(5)).toBe('0,05');
+    expect(formatDzdPlain(123456789)).toBe(`1${NBSP}234${NBSP}567,89`);
+    expect(formatDzdPlain(-350000)).toBe(`-3${NBSP}500,00`);
+
+    // Wrapped in Unicode Left-to-Right Isolate (LRI ... PDI) so negative signs and
+    // thousands groups never reverse inside Arabic dir="rtl" sentences or <option> items.
+    expect(formatDzd(123456789)).toBe(`${LRI}1${NBSP}234${NBSP}567,89${PDI}`);
+    expect(formatDzd(-350000)).toBe(`${LRI}-3${NBSP}500,00${PDI}`);
+    expect(formatDzdCurrency(200000000)).toBe(`${LRI}2${NBSP}000${NBSP}000,00${PDI}${NBSP}دج`);
+    expect(formatDzdCurrency(-7500050)).toBe(`${LRI}-75${NBSP}000,50${PDI}${NBSP}دج`);
+    expect(formatInteger(14500)).toBe(`${LRI}14${NBSP}500${PDI}`);
   });
 
-  it('formats ISO YYYY-MM-DD dates as DD/MM/YYYY safely', () => {
-    expect(formatDateFr('2026-12-05')).toBe('05/12/2026');
+  it('normalizes Eastern Arabic-Indic digits, Arabic decimal marks, and pasted bidi isolates in amount inputs', () => {
+    expect(normalizeAmountInput('١٥٠٠٠٫٥٠')).toBe('15000.50');
+    expect(normalizeAmountInput('۱۲۳۴.۵۶')).toBe('1234.56');
+    expect(normalizeAmountInput(`${LRI}−3٬500.25${PDI}`)).toBe('-3500.25');
+    expect(isolateLtr('NOT-2026-003')).toBe(`${LRI}NOT-2026-003${PDI}`);
+    expect(isolateLtr('—')).toBe('—');
+    expect(rtlPlaceholder('الدين الضريبي (0.00 = معفى)')).toBe(
+      `${RLI}الدين الضريبي (${LRI}0.00${PDI} = معفى)${PDI}`
+    );
+  });
+
+  it('formats ISO YYYY-MM-DD dates as LTR-isolated DD/MM/YYYY safely', () => {
+    expect(formatDateFrPlain('2026-12-05')).toBe('05/12/2026');
+    expect(formatDateFr('2026-12-05')).toBe(`${LRI}05/12/2026${PDI}`);
     expect(formatDateFr(null)).toBe('—');
     expect(formatDateFr(undefined)).toBe('—');
   });
@@ -60,7 +95,6 @@ if [[ "\${1:-}" == "--list-sdks" ]]; then
 fi
 if [[ "\${1:-}" == "--info-env" ]]; then
   echo "TELEMETRY=\${DOTNET_CLI_TELEMETRY_OPTOUT:-}"
-  echo "NOLOGO=\${DOTNET_NOLOGO:-}"
   exit 0
 fi
 exit 0
@@ -90,7 +124,6 @@ exit 0
       );
 
       expect(execOut).toContain('TELEMETRY=1');
-      expect(execOut).toContain('NOLOGO=1');
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }

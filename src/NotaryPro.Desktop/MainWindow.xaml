@@ -110,7 +110,7 @@
                             <TextBlock Text="تاريخ الحركة" FontSize="12" FontWeight="SemiBold" />
                             <DatePicker SelectedDate="{Binding OpnDate, UpdateSourceTrigger=PropertyChanged}" />
                             <TextBlock Text="المبلغ بالدينار" FontSize="12" FontWeight="SemiBold" />
-                            <TextBox Text="{Binding OpnAmountText, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBox Style="{StaticResource AmountTextBoxStyle}" Text="{Binding OpnAmountText, UpdateSourceTrigger=PropertyChanged}" />
                             <TextBlock Text="مرجع المستند (اختياري)" FontSize="12" FontWeight="SemiBold" />
                             <TextBox Text="{Binding OpnReference, UpdateSourceTrigger=PropertyChanged}" />
                             <TextBlock Text="ملاحظات (اختياري)" FontSize="12" FontWeight="SemiBold" />
@@ -156,7 +156,7 @@
                             <TextBlock Text="تاريخ الحركة" FontSize="12" FontWeight="SemiBold" />
                             <DatePicker SelectedDate="{Binding SdcDate, UpdateSourceTrigger=PropertyChanged}" />
                             <TextBlock Text="المبلغ بالدينار" FontSize="12" FontWeight="SemiBold" />
-                            <TextBox Text="{Binding SdcAmountText, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBox Style="{StaticResource AmountTextBoxStyle}" Text="{Binding SdcAmountText, UpdateSourceTrigger=PropertyChanged}" />
                             <TextBlock Text="مرجع المستند (اختياري)" FontSize="12" FontWeight="SemiBold" />
                             <TextBox Text="{Binding SdcReference, UpdateSourceTrigger=PropertyChanged}" />
                             <TextBlock Text="ملاحظات (اختياري)" FontSize="12" FontWeight="SemiBold" />
@@ -188,9 +188,9 @@
                                 <TextBlock Text="نهاية الفترة" FontWeight="SemiBold" Margin="0,7,0,0" />
                                 <DatePicker SelectedDate="{Binding StatementPeriodEnd}" />
                                 <TextBlock Text="رصيد بداية الفترة (دج)" FontWeight="SemiBold" Margin="0,7,0,0" />
-                                <TextBox Text="{Binding StatementOpeningBalanceText, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBox Style="{StaticResource AmountTextBoxStyle}" Text="{Binding StatementOpeningBalanceText, UpdateSourceTrigger=PropertyChanged}" />
                                 <TextBlock Text="رصيد نهاية الفترة (دج)" FontWeight="SemiBold" Margin="0,7,0,0" />
-                                <TextBox Text="{Binding StatementClosingBalanceText, UpdateSourceTrigger=PropertyChanged}" />
+                                <TextBox Style="{StaticResource AmountTextBoxStyle}" Text="{Binding StatementClosingBalanceText, UpdateSourceTrigger=PropertyChanged}" />
                                 <Button Content="تسجيل كشف الخزينة" Command="{Binding CreateTreasuryStatementCommand}" Margin="0,8,0,0" />
                                 <Button Content="تحديث كشوف الحساب" Command="{Binding RefreshTreasuryReconciliationCommand}" Margin="0,4,0,0" />
                                 <TextBlock Text="الكشوف المسجلة" FontWeight="SemiBold" Margin="0,12,0,4" />
@@ -215,7 +215,7 @@
                                     </Grid.ColumnDefinitions>
                                     <ComboBox Grid.Column="0" ItemsSource="{Binding OpnDirectionOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedStatementLineDirection}" />
                                     <DatePicker Grid.Column="1" SelectedDate="{Binding StatementLineDate}" Margin="4,0" />
-                                    <TextBox Grid.Column="2" Text="{Binding StatementLineAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="المبلغ بالدينار" />
+                                    <TextBox Style="{StaticResource AmountTextBoxStyle}" Grid.Column="2" Text="{Binding StatementLineAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="المبلغ بالدينار" />
                                 </Grid>
                                 <Grid Margin="0,0,0,6">
                                     <Grid.ColumnDefinitions>
@@ -298,7 +298,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="2*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBox Grid.Column="0" Text="{Binding ClientAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="المبلغ بالدينار" Margin="0,0,4,0" />
+                                    <TextBox Style="{StaticResource AmountTextBoxStyle}" Grid.Column="0" Text="{Binding ClientAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="المبلغ بالدينار" Margin="0,0,4,0" />
                                     <DatePicker Grid.Column="1" SelectedDate="{Binding ClientEventDate}" Margin="4,0" />
                                     <TextBox Grid.Column="2" Text="{Binding ClientReference, UpdateSourceTrigger=PropertyChanged}" ToolTip="مرجع الملف أو المستند" Margin="4,0,0,0" />
                                 </Grid>
@@ -336,7 +336,7 @@
                                         <ColumnDefinition Width="2*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBox Grid.Column="0" Text="{Binding HoldAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="مبلغ الحجز" Margin="0,0,4,0" />
+                                    <TextBox Style="{StaticResource AmountTextBoxStyle}" Grid.Column="0" Text="{Binding HoldAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="مبلغ الحجز" Margin="0,0,4,0" />
                                     <TextBox Grid.Column="1" Text="{Binding HoldReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="سبب التعليق الإلزامي" Margin="4,0" />
                                     <Button Grid.Column="2" Content="حجز المبلغ" Command="{Binding HoldSelectedSdcReceiptCommand}" Margin="4,0,0,0" />
                                 </Grid>
@@ -356,7 +356,7 @@
                                         <ColumnDefinition Width="2*" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBox Grid.Column="0" Text="{Binding ReleaseAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="مبلغ الإفراج الجزئي" Margin="0,0,4,0" />
+                                    <TextBox Style="{StaticResource AmountTextBoxStyle}" Grid.Column="0" Text="{Binding ReleaseAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="مبلغ الإفراج الجزئي" Margin="0,0,4,0" />
                                     <TextBox Grid.Column="1" Text="{Binding ReleaseReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="سبب الإفراج الإلزامي" Margin="4,0" />
                                     <Button Grid.Column="2" Content="إفراج عن المبلغ" Command="{Binding ReleaseSelectedSdcHoldCommand}" Margin="4,0,0,0" />
                                 </Grid>
@@ -383,7 +383,7 @@
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="2*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBox Grid.Column="0" Text="{Binding ClientCorrectionAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="مبلغ التصحيح" Margin="0,0,4,0" />
+                                    <TextBox Style="{StaticResource AmountTextBoxStyle}" Grid.Column="0" Text="{Binding ClientCorrectionAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="مبلغ التصحيح" Margin="0,0,4,0" />
                                     <DatePicker Grid.Column="1" SelectedDate="{Binding ClientCorrectionDate}" Margin="4,0" />
                                     <TextBox Grid.Column="2" Text="{Binding ClientCorrectionReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="سبب التصحيح الإلزامي" Margin="4,0,0,0" />
                                 </Grid>
@@ -428,9 +428,9 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <TextBox Grid.Column="0" Text="{Binding ApprovedLoanAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="مبلغ القرض الموافق عليه" Margin="0,0,4,0" />
-                            <TextBox Grid.Column="1" Text="{Binding ReleasedLoanAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="المبلغ المحرر فعلياً" Margin="4,0" />
-                            <TextBox Grid.Column="2" Text="{Binding IncomingChequeAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="قيمة الشيك المستلم" Margin="4,0" />
+                            <TextBox Style="{StaticResource AmountTextBoxStyle}" Grid.Column="0" Text="{Binding ApprovedLoanAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="مبلغ القرض الموافق عليه" Margin="0,0,4,0" />
+                            <TextBox Style="{StaticResource AmountTextBoxStyle}" Grid.Column="1" Text="{Binding ReleasedLoanAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="المبلغ المحرر فعلياً" Margin="4,0" />
+                            <TextBox Style="{StaticResource AmountTextBoxStyle}" Grid.Column="2" Text="{Binding IncomingChequeAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="قيمة الشيك المستلم" Margin="4,0" />
                             <Button Grid.Column="3" Content="تسجيل الشيك المستلم" Command="{Binding RegisterIncomingLoanChequeCommand}" Margin="4,0,0,0" />
                         </Grid>
                         <Grid Margin="0,0,0,8">
@@ -532,7 +532,7 @@
                                 <ColumnDefinition Width="2*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBox Grid.Column="0" Text="{Binding DepositAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="المبلغ الأصلي للوديعة" Margin="0,0,4,0" />
+                            <TextBox Style="{StaticResource AmountTextBoxStyle}" Grid.Column="0" Text="{Binding DepositAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="المبلغ الأصلي للوديعة" Margin="0,0,4,0" />
                             <ComboBox Grid.Column="1" ItemsSource="{Binding DepositSourceReceiptOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedDepositSourceLedgerEntryId}" ToolTip="لقيد قبض SDC مرحّل بالمبلغ المطابق (إلزامي لوديعة SDC)" Margin="4,0" />
                             <TextBox Grid.Column="2" Text="{Binding DepositNotes, UpdateSourceTrigger=PropertyChanged}" ToolTip="ملاحظات" Margin="4,0" />
                             <Button Grid.Column="3" Content="تسجيل الوديعة" Command="{Binding RegisterOfficeDepositCommand}" Margin="4,0,0,0" />
@@ -575,7 +575,7 @@
                                 <ColumnDefinition Width="2*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBox Grid.Column="0" Text="{Binding DocumentedTaxDebtAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="مبلغ الدين كما ورد في الوثيقة (0 مسموح)" Margin="0,0,4,0" />
+                            <TextBox Style="{StaticResource AmountTextBoxStyle}" Grid.Column="0" Text="{Binding DocumentedTaxDebtAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="مبلغ الدين كما ورد في الوثيقة (0 مسموح)" Margin="0,0,4,0" />
                             <TextBox Grid.Column="1" Text="{Binding TaxVerificationNotes, UpdateSourceTrigger=PropertyChanged}" ToolTip="ملاحظات الوثيقة" Margin="4,0" />
                             <Button Grid.Column="2" Content="اعتماد وثيقة التحقق" Command="{Binding RegisterTaxVerificationCommand}" Margin="4,0,0,0" />
                         </Grid>
@@ -701,7 +701,7 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <ComboBox Grid.Column="0" ItemsSource="{Binding PromoterBatchLineDecisionOptions}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding SelectedBatchLineDecision}" Margin="0,0,4,0" />
-                            <TextBox Grid.Column="1" Text="{Binding BatchLineAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="المبلغ المراد إدراجه (دج)" Margin="4,0" />
+                            <TextBox Style="{StaticResource AmountTextBoxStyle}" Grid.Column="1" Text="{Binding BatchLineAmountText, UpdateSourceTrigger=PropertyChanged}" ToolTip="المبلغ المراد إدراجه (دج)" Margin="4,0" />
                             <TextBox Grid.Column="2" Text="{Binding BatchLineReviewReason, UpdateSourceTrigger=PropertyChanged}" ToolTip="السبب إلزامي للاستبعاد أو التأجيل أو التخفيض الجزئي" Margin="4,0" />
                             <Button Grid.Column="3" Content="حفظ قرار المراجعة" Command="{Binding ReviewSelectedPromoterPaymentBatchLineCommand}" Margin="4,0,0,0" />
                         </Grid>
@@ -966,7 +966,7 @@
                             <TextBlock Text="تاريخ الحركة" FontSize="12" FontWeight="SemiBold" />
                             <DatePicker SelectedDate="{Binding MovementDate, UpdateSourceTrigger=PropertyChanged}" />
                             <TextBlock Text="المبلغ بالدينار" FontSize="12" FontWeight="SemiBold" />
-                            <TextBox Text="{Binding MovementAmountText, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBox Style="{StaticResource AmountTextBoxStyle}" Text="{Binding MovementAmountText, UpdateSourceTrigger=PropertyChanged}" />
                             <TextBlock Text="استخدم فاصلة أو نقطة عشرية فقط، دون فواصل الآلاف؛ مثال: 1250,50"
                                        FontSize="11" Foreground="#6B7280" TextWrapping="Wrap" />
                             <TextBlock Text="مرجع المستند (اختياري)" FontSize="12" FontWeight="SemiBold" />

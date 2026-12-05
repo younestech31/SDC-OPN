@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Download, RotateCcw, ShieldAlert, X } from 'lucide-react';
 import { comptaApi, setSessionToken } from '../api/client.js';
 import type { WorkspaceSnapshotDto } from '../types/compta.js';
+import { formatInteger, isolateLtr, rtlPlaceholder } from '../utils/format.js';
+import { CodeValue } from './BidiPrimitives.js';
 
 interface BackupRestoreModalProps {
   onClose: () => void;
@@ -141,9 +143,11 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
 
             {exportResult && (
               <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-950 space-y-1">
-                <div className="font-semibold">تم إنشاء النسخة الاحتياطية المشفّرة بنجاح: {exportResult.fileName}</div>
-                <div className="mono-num">الحجم: {exportResult.sizeBytes.toLocaleString('fr-FR')} بايت</div>
-                <div className="mono-num break-all">SHA-256: {exportResult.sha256}</div>
+                <div className="font-semibold">
+                  تم إنشاء النسخة الاحتياطية المشفّرة بنجاح: <CodeValue value={exportResult.fileName} />
+                </div>
+                <div className="tabular-nums">الحجم: {formatInteger(exportResult.sizeBytes)} بايت</div>
+                <div dir="ltr" className="mono-num break-all text-left">SHA-256: {exportResult.sha256}</div>
               </div>
             )}
 
@@ -182,15 +186,15 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
                     setRestorePassphrase(e.target.value);
                     setConfirmRestore(false);
                   }}
-                  placeholder="أدخل عبارة المرور..."
-                  className="w-full h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs focus:outline-none focus:border-[#203A5C]"
+                  placeholder={rtlPlaceholder('أدخل عبارة المرور...')}
+                  className="w-full h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs focus:outline-none focus:border-[#203A5C] ltr-input"
                 />
               </div>
             </div>
 
             {confirmRestore && (
               <div className="rounded-lg bg-amber-50 border border-amber-300 p-2.5 text-xs text-amber-950 font-medium">
-                تأكيد نهائي: سيتم فحص النسخة ({restoreFile?.name}) واستبدال القاعدة الحالية مع حفظ نسخة رجوع. اضغط مجدداً للتنفيذ.
+                تأكيد نهائي: سيتم فحص النسخة ({isolateLtr(restoreFile?.name)}) واستبدال القاعدة الحالية مع حفظ نسخة رجوع. اضغط مجدداً للتنفيذ.
               </div>
             )}
 

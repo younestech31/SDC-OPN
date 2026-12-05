@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import { comptaApi, hasSessionToken, setSessionToken } from './api/client.js';
 import type { WorkspaceSnapshotDto } from './types/compta.js';
-import { formatDzd } from './utils/format.js';
+import { formatInteger } from './utils/format.js';
+import { DzdAmount } from './components/BidiPrimitives.js';
 import { PassphraseModal } from './components/PassphraseModal.js';
 import { BackupRestoreModal } from './components/BackupRestoreModal.js';
 import { LedgerAndReconciliationSection } from './components/sections/LedgerAndReconciliationSection.js';
@@ -232,42 +233,50 @@ export function App() {
           <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
             <div className="text-xs text-[#64748B]">رصيد حساب المكتب (OPN)</div>
             <div className="text-lg font-bold text-[#203A5C] tabular-nums mt-1">
-              {formatDzd(opnAccount?.balanceCentimes ?? 0)} دج
+              <DzdAmount centimes={opnAccount?.balanceCentimes ?? 0} withCurrency />
             </div>
-            <div className="text-[11px] text-[#64748B] mt-1">
-              مرحّل: {opnAccount?.postedCount ?? 0} | معلق: {opnAccount?.pendingCount ?? 0}
+            <div className="text-[11px] text-[#64748B] mt-1 tabular-nums">
+              مرحّل: {formatInteger(opnAccount?.postedCount ?? 0)} | معلق: {formatInteger(opnAccount?.pendingCount ?? 0)}
             </div>
           </div>
 
           <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
             <div className="text-xs text-[#64748B]">رصيد حساب الزبائن (SDC)</div>
             <div className="text-lg font-bold text-[#203A5C] tabular-nums mt-1">
-              {formatDzd(sdcAccount?.balanceCentimes ?? 0)} دج
+              <DzdAmount centimes={sdcAccount?.balanceCentimes ?? 0} withCurrency />
             </div>
-            <div className="text-[11px] text-[#64748B] mt-1">
-              مرحّل: {sdcAccount?.postedCount ?? 0} | معلق: {sdcAccount?.pendingCount ?? 0}
+            <div className="text-[11px] text-[#64748B] mt-1 tabular-nums">
+              مرحّل: {formatInteger(sdcAccount?.postedCount ?? 0)} | معلق: {formatInteger(sdcAccount?.pendingCount ?? 0)}
             </div>
           </div>
 
           <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
             <div className="text-xs text-[#64748B]">إجمالي الملفات</div>
-            <div className="text-lg font-bold text-[#1F2937] tabular-nums mt-1">{snapshot.kpis.totalFiles}</div>
-            <div className="text-[11px] text-[#64748B] mt-1">مفتوحة حالياً: {snapshot.kpis.openFiles}</div>
+            <div className="text-lg font-bold text-[#1F2937] tabular-nums mt-1">
+              <bdi dir="ltr" className="num-ltr">{snapshot.kpis.totalFiles}</bdi>
+            </div>
+            <div className="text-[11px] text-[#64748B] mt-1 tabular-nums">
+              مفتوحة حالياً: {formatInteger(snapshot.kpis.openFiles)}
+            </div>
           </div>
 
           <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
             <div className="text-xs text-[#64748B]">الودائع / القروض البنكية</div>
             <div className="text-lg font-bold text-[#1F2937] tabular-nums mt-1">
-              {snapshot.officeDeposits.length} / {snapshot.incomingLoanCheques.length}
+              <bdi dir="ltr" className="num-ltr">{snapshot.officeDeposits.length}</bdi>
+              {' / '}
+              <bdi dir="ltr" className="num-ltr">{snapshot.incomingLoanCheques.length}</bdi>
             </div>
             <div className="text-[11px] text-[#64748B] mt-1">ودائع مكتب / شيكات قروض</div>
           </div>
 
           <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
             <div className="text-xs text-[#64748B]">دفعات المرقّين</div>
-            <div className="text-lg font-bold text-[#B68A4B] tabular-nums mt-1">{snapshot.promoterBatches.length}</div>
-            <div className="text-[11px] text-[#64748B] mt-1">
-              معتمدة: {snapshot.promoterBatches.filter((b) => b.status === 'Approved').length}
+            <div className="text-lg font-bold text-[#B68A4B] tabular-nums mt-1">
+              <bdi dir="ltr" className="num-ltr">{snapshot.promoterBatches.length}</bdi>
+            </div>
+            <div className="text-[11px] text-[#64748B] mt-1 tabular-nums">
+              معتمدة: {formatInteger(snapshot.promoterBatches.filter((b) => b.status === 'Approved').length)}
             </div>
           </div>
         </div>
@@ -307,7 +316,9 @@ export function App() {
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
             <span>{statusMessage}</span>
           </div>
-          <div>الأطراف المسجلة: {snapshot.parties.length} | حركات تمهيدية: {snapshot.kpis.totalMovements}</div>
+          <div className="tabular-nums">
+            الأطراف المسجلة: {formatInteger(snapshot.parties.length)} | حركات تمهيدية: {formatInteger(snapshot.kpis.totalMovements)}
+          </div>
         </div>
       </footer>
     </div>

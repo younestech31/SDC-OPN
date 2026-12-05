@@ -55,19 +55,19 @@ public static class PromoterPaymentReportPrinter
         });
 
         document.Blocks.Add(new Paragraph(new Run(
-            $"المرقي: {report.PromoterName}    |    الحساب: {report.TreasuryAccountCode}    |    الفترة: {FormatDate(report.PeriodStart)} — {FormatDate(report.PeriodEnd)}"))
+            $"المرقي: {report.PromoterName}    |    الحساب: {BidiFormat.Ltr(report.TreasuryAccountCode.ToString())}    |    الفترة: {FormatDate(report.PeriodStart)} — {FormatDate(report.PeriodEnd)}"))
         {
             FontSize = 10,
             Margin = new Thickness(0, 2, 0, 2)
         });
         document.Blocks.Add(new Paragraph(new Run(
-            $"رقم الشيك: {report.Cheque.ChequeNumber}    |    تاريخه: {FormatDate(report.Cheque.ChequeDate)}    |    المستفيد: {report.Cheque.PayeeName}"))
+            $"رقم الشيك: {BidiFormat.Ltr(report.Cheque.ChequeNumber)}    |    تاريخه: {FormatDate(report.Cheque.ChequeDate)}    |    المستفيد: {report.Cheque.PayeeName}"))
         {
             FontSize = 10,
             Margin = new Thickness(0, 2, 0, 2)
         });
         document.Blocks.Add(new Paragraph(new Run(
-            $"مبلغ الشيك: {FormatMoney(report.Cheque.AmountCentimes)} دج    |    تاريخ الاعتماد: {report.ApprovedAtUtc.ToLocalTime():dd/MM/yyyy HH:mm}"))
+            $"مبلغ الشيك: {BidiFormat.CentimesCurrency(report.Cheque.AmountCentimes)}    |    تاريخ الاعتماد: {BidiFormat.Timestamp(report.ApprovedAtUtc.ToLocalTime())}"))
         {
             FontSize = 11,
             FontWeight = FontWeights.Bold,
@@ -137,7 +137,7 @@ public static class PromoterPaymentReportPrinter
         document.Blocks.Add(table);
 
         document.Blocks.Add(new Paragraph(new Run(
-            $"الإجمالي المعتمد: {FormatMoney(report.TotalAmountCentimes)} دج    =    مبلغ الشيك: {FormatMoney(report.Cheque.AmountCentimes)} دج"))
+            $"الإجمالي المعتمد: {BidiFormat.CentimesCurrency(report.TotalAmountCentimes)}    =    مبلغ الشيك: {BidiFormat.CentimesCurrency(report.Cheque.AmountCentimes)}"))
         {
             FontSize = 13,
             FontWeight = FontWeights.Bold,
@@ -145,7 +145,7 @@ public static class PromoterPaymentReportPrinter
             Margin = new Thickness(0, 12, 0, 4)
         });
         document.Blocks.Add(new Paragraph(new Run(
-            $"مرجع الدفعة: {report.BatchId:D}    |    أُعدّ هذا التقرير من اللقطة الثابتة للدفعة المعتمدة."))
+            $"مرجع الدفعة: {BidiFormat.Ltr(report.BatchId.ToString("D"))}    |    أُعدّ هذا التقرير من اللقطة الثابتة للدفعة المعتمدة."))
         {
             FontSize = 8,
             Foreground = Brushes.DimGray,
@@ -174,8 +174,8 @@ public static class PromoterPaymentReportPrinter
     }
 
     private static string FormatMoney(long centimes) =>
-        (centimes / 100m).ToString("N2", CultureInfo.GetCultureInfo("fr-FR"));
+        BidiFormat.Centimes(centimes);
 
     private static string FormatDate(DateOnly? date) =>
-        date?.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("fr-FR")) ?? "—";
+        BidiFormat.Date(date);
 }

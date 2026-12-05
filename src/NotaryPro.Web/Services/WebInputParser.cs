@@ -127,9 +127,15 @@ public static class WebInputParser
         var builder = new StringBuilder(raw.Length);
         foreach (var ch in raw.Trim())
         {
-            if (ch is ' ' or '\u00A0' or '\u202F')
+            if (ch is ' ' or '\u00A0' or '\u202F' or '\u066C'
+                or '\u200E' or '\u200F'
+                or (>= '\u202A' and <= '\u202E')
+                or (>= '\u2066' and <= '\u2069'))
+            {
                 continue;
-            builder.Append(ch);
+            }
+
+            builder.Append(ch == '\u2212' ? '-' : ch);
         }
 
         return builder.ToString();

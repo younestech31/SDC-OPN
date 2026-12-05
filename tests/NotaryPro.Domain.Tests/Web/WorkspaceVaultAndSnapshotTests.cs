@@ -76,7 +76,9 @@ public sealed class WorkspaceVaultAndSnapshotTests
     {
         Assert.Equal(125050L, WebInputParser.ParsePositiveMoney("1 250,50", "amount").Centimes);
         Assert.Equal(125050L, WebInputParser.ParsePositiveMoney("١٢٥٠٫٥٠", "amount").Centimes);
+        Assert.Equal(125050L, WebInputParser.ParsePositiveMoney("\u2066\u200E1\u00A0250,50\u200E\u2069", "amount").Centimes);
         Assert.Equal(-35000L, WebInputParser.ParseSignedMoney("-350.00", "opening").Centimes);
+        Assert.Equal(-350000L, WebInputParser.ParseSignedMoney("\u2066\u22123\u00A0500,00\u2069", "opening").Centimes);
         Assert.Equal(0L, WebInputParser.ParseNonNegativeMoney("0", "tax").Centimes);
         Assert.Throws<ArgumentException>(() => WebInputParser.ParsePositiveMoney("0", "amount"));
         Assert.Throws<ArgumentException>(() => WebInputParser.ParsePositiveMoney("1,250.50", "amount"));

@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { comptaApi } from '../../api/client.js';
 import type { LoanChequeEventType, PartyType, WorkspaceSnapshotDto } from '../../types/compta.js';
-import { LABELS, formatDateFr, formatDzd, formatTimestampFr, todayIso } from '../../utils/format.js';
+import { LABELS, formatDzd, formatDzdCurrency, formatTimestampFr, isolateLtr, todayIso } from '../../utils/format.js';
+import { AmountInput, CodeValue, DateValue, DzdAmount } from '../BidiPrimitives.js';
 
 interface Props {
   snapshot: WorkspaceSnapshotDto;
@@ -305,9 +306,9 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
                   <tr key={cb.partyId} className="border-b border-slate-100">
                     <td className="p-2 font-semibold">{cb.partyName}</td>
                     <td className="p-2 text-[#64748B]">{LABELS.partyType[cb.partyType]}</td>
-                    <td className="p-2 tabular-nums">{formatDzd(cb.allocationsCentimes)}</td>
-                    <td className="p-2 tabular-nums">{formatDzd(cb.paymentsCentimes)}</td>
-                    <td className="p-2 font-bold text-[#203A5C] tabular-nums">{formatDzd(cb.balanceCentimes)}</td>
+                    <td className="p-2 amount-cell"><DzdAmount centimes={cb.allocationsCentimes} /></td>
+                    <td className="p-2 amount-cell"><DzdAmount centimes={cb.paymentsCentimes} /></td>
+                    <td className="p-2 font-bold text-[#203A5C] amount-cell"><DzdAmount centimes={cb.balanceCentimes} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -334,18 +335,20 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
               <tbody>
                 {snapshot.sdcSourceReceipts.map((src) => (
                   <tr key={src.id} className="border-b border-slate-100">
-                    <td className="p-2 tabular-nums">{formatDateFr(src.occurredOn)}</td>
-                    <td className="p-2 mono-num">{src.reference || src.evidenceReference || src.id.slice(0, 8)}</td>
-                    <td className="p-2 font-semibold tabular-nums">{formatDzd(src.amountCentimes)}</td>
-                    <td className="p-2 tabular-nums">{formatDzd(src.allocatedCentimes)}</td>
-                    <td className="p-2 tabular-nums text-amber-700">{formatDzd(src.heldCentimes)}</td>
-                    <td className="p-2 font-bold tabular-nums text-emerald-700">{formatDzd(src.availableCentimes)}</td>
+                    <td className="p-2 tabular-nums whitespace-nowrap"><DateValue isoDate={src.occurredOn} /></td>
+                    <td className="p-2"><CodeValue value={src.reference || src.evidenceReference || src.id.slice(0, 8)} /></td>
+                    <td className="p-2 font-semibold amount-cell"><DzdAmount centimes={src.amountCentimes} /></td>
+                    <td className="p-2 amount-cell"><DzdAmount centimes={src.allocatedCentimes} /></td>
+                    <td className="p-2 amount-cell text-amber-700"><DzdAmount centimes={src.heldCentimes} /></td>
+                    <td className="p-2 font-bold amount-cell text-emerald-700"><DzdAmount centimes={src.availableCentimes} /></td>
                     <td className="p-2 text-[#475569]">
-                      {src.linkedDepositReference
-                        ? `وديعة: ${src.linkedDepositReference}`
-                        : src.linkedLoanChequeNumber
-                          ? `شيك قرض: ${src.linkedLoanChequeNumber}`
-                          : 'قبض حر'}
+                      {src.linkedDepositReference ? (
+                        <>وديعة: <CodeValue value={src.linkedDepositReference} /></>
+                      ) : src.linkedLoanChequeNumber ? (
+                        <>شيك قرض: <CodeValue value={src.linkedLoanChequeNumber} /></>
+                      ) : (
+                        'قبض حر'
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -396,23 +399,21 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
                     .filter((s) => s.availableCentimes > 0 && !s.linkedDepositReference)
                     .map((s) => (
                       <option key={s.id} value={s.id}>
-                        {s.reference || s.evidenceReference} — المتاح: {formatDzd(s.availableCentimes)} دج
+                        {isolateLtr(s.reference || s.evidenceReference)} — المتاح: {formatDzdCurrency(s.availableCentimes)}
                       </option>
                     ))
                 : postedSdcDisbursements.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.reference || d.evidenceReference} — {formatDzd(d.amountCentimes)} دج
+                      {isolateLtr(d.reference || d.evidenceReference)} — {formatDzdCurrency(d.amountCentimes)}
                     </option>
                   ))}
             </select>
 
-            <input
-              type="text"
-              dir="ltr"
+            <AmountInput
               value={entryAmount}
-              onChange={(e) => setEntryAmount(e.target.value)}
+              onValueChange={setEntryAmount}
               placeholder="المبلغ (دج)..."
-              className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+              className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
               required
             />
 
@@ -421,7 +422,7 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
               dir="ltr"
               value={entryDate}
               onChange={(e) => setEntryDate(e.target.value)}
-              className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+              className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
               required
             />
 
@@ -433,7 +434,7 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
               <option value="">ملف التوثيق (مطلوب لأهلية المرقي)...</option>
               {snapshot.officeFiles.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.reference} — {f.title}
+                  {isolateLtr(f.reference)} — {f.title}
                 </option>
               ))}
             </select>
@@ -466,17 +467,19 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
 
             <input
               type="text"
+              dir="auto"
               value={projectRef}
               onChange={(e) => setProjectRef(e.target.value)}
               placeholder="مرجع المشروع"
-              className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
+              className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs code-input"
             />
             <input
               type="text"
+              dir="auto"
               value={unitRef}
               onChange={(e) => setUnitRef(e.target.value)}
               placeholder="مرجع الوحدة العقارية"
-              className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
+              className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs code-input"
             />
             <input
               type="text"
@@ -511,17 +514,15 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
                   .filter((s) => s.availableCentimes > 0 && !s.linkedDepositReference)
                   .map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.reference || s.evidenceReference} ({formatDzd(s.availableCentimes)})
+                      {isolateLtr(s.reference || s.evidenceReference)} ({formatDzd(s.availableCentimes)})
                     </option>
                   ))}
               </select>
-              <input
-                type="text"
-                dir="ltr"
+              <AmountInput
                 value={holdAmount}
-                onChange={(e) => setHoldAmount(e.target.value)}
+                onValueChange={setHoldAmount}
                 placeholder="مبلغ الحجز"
-                className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+                className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs"
                 required
               />
               <input
@@ -556,17 +557,15 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
                   .filter((h) => h.remainingCentimes > 0)
                   .map((h) => (
                     <option key={h.id} value={h.id}>
-                      {h.sourceReference || h.id.slice(0, 6)} — متبقٍ: {formatDzd(h.remainingCentimes)} دج
+                      {isolateLtr(h.sourceReference || h.id.slice(0, 6))} — متبقٍ: {formatDzdCurrency(h.remainingCentimes)}
                     </option>
                   ))}
               </select>
-              <input
-                type="text"
-                dir="ltr"
+              <AmountInput
                 value={releaseAmount}
-                onChange={(e) => setReleaseAmount(e.target.value)}
+                onValueChange={setReleaseAmount}
                 placeholder="مبلغ الرفع"
-                className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+                className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs"
                 required
               />
               <input
@@ -613,13 +612,17 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
                       selectedClientEntryId === ce.id ? 'bg-blue-50/70' : ''
                     }`}
                   >
-                    <td className="p-2 tabular-nums">{formatDateFr(ce.occurredOn)}</td>
+                    <td className="p-2 tabular-nums whitespace-nowrap"><DateValue isoDate={ce.occurredOn} /></td>
                     <td className="p-2 font-semibold">{ce.partyName}</td>
                     <td className="p-2">{LABELS.sdcClientEntryType[ce.entryType]}</td>
-                    <td className="p-2 font-bold tabular-nums">{formatDzd(ce.amountCentimes)}</td>
-                    <td className="p-2 mono-num">{ce.officeFileReference || '—'}</td>
+                    <td className="p-2 font-bold amount-cell"><DzdAmount centimes={ce.amountCentimes} /></td>
+                    <td className="p-2"><CodeValue value={ce.officeFileReference} /></td>
                     <td className="p-2">{ce.promoterName || '—'}</td>
-                    <td className="p-2">{[ce.projectReference, ce.propertyUnitReference].filter(Boolean).join(' / ') || '—'}</td>
+                    <td className="p-2">
+                      {[ce.projectReference ? isolateLtr(ce.projectReference) : null, ce.propertyUnitReference ? isolateLtr(ce.propertyUnitReference) : null]
+                        .filter(Boolean)
+                        .join(' / ') || '—'}
+                    </td>
                     <td className="p-2 text-[#475569]">{ce.notes || '—'}</td>
                   </tr>
                 ))}
@@ -629,13 +632,11 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
 
           <form onSubmit={handleReverse} className="flex flex-wrap items-center gap-2 pt-1">
             <span className="text-xs font-semibold text-[#475569]">تصحيح/عكس الحركة المحددة:</span>
-            <input
-              type="text"
-              dir="ltr"
+            <AmountInput
               value={reverseAmount}
-              onChange={(e) => setReverseAmount(e.target.value)}
+              onValueChange={setReverseAmount}
               placeholder="مبلغ جزئي (اختياري)"
-              className="w-36 h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+              className="w-40 h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
             />
             <input
               type="text"
@@ -681,10 +682,11 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
           </select>
           <input
             type="text"
+            dir="auto"
             value={chequeNumber}
             onChange={(e) => setChequeNumber(e.target.value)}
             placeholder="رقم الشيك..."
-            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
+            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs code-input"
             required
           />
           <input
@@ -692,42 +694,37 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
             dir="ltr"
             value={chequeDate}
             onChange={(e) => setChequeDate(e.target.value)}
-            className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+            className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
             required
           />
           <input
             type="text"
+            dir="auto"
             value={loanRef}
             onChange={(e) => setLoanRef(e.target.value)}
             placeholder="مرجع القرض البنكي..."
+            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs code-input"
+            required
+          />
+          <AmountInput
+            value={approvedLoan}
+            onValueChange={setApprovedLoan}
+            placeholder="مبلغ القرض المعتمد"
             className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
             required
           />
-          <input
-            type="text"
-            dir="ltr"
-            value={approvedLoan}
-            onChange={(e) => setApprovedLoan(e.target.value)}
-            placeholder="مبلغ القرض المعتمد"
-            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
-            required
-          />
-          <input
-            type="text"
-            dir="ltr"
+          <AmountInput
             value={releasedLoan}
-            onChange={(e) => setReleasedLoan(e.target.value)}
+            onValueChange={setReleasedLoan}
             placeholder="المبلغ المفرج عنه"
-            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
             required
           />
-          <input
-            type="text"
-            dir="ltr"
+          <AmountInput
             value={chequeAmount}
-            onChange={(e) => setChequeAmount(e.target.value)}
+            onValueChange={setChequeAmount}
             placeholder="مبلغ الشيك"
-            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
             required
           />
           <select
@@ -752,7 +749,7 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
             <option value="">ملف التوثيق...</option>
             {snapshot.officeFiles.map((f) => (
               <option key={f.id} value={f.id}>
-                {f.reference} — {f.title}
+                {isolateLtr(f.reference)} — {f.title}
               </option>
             ))}
           </select>
@@ -770,10 +767,11 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
           </select>
           <input
             type="text"
+            dir="auto"
             value={loanProject}
             onChange={(e) => setLoanProject(e.target.value)}
             placeholder="المشروع / الوحدة"
-            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
+            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs code-input"
           />
           <button
             type="submit"
@@ -805,13 +803,16 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
                     selectedLoanCheque?.id === c.id ? 'bg-blue-50/70' : ''
                   }`}
                 >
-                  <td className="p-2 mono-num font-bold">{c.chequeNumber}</td>
+                  <td className="p-2 font-bold"><CodeValue value={c.chequeNumber} /></td>
                   <td className="p-2">{c.bankName}</td>
                   <td className="p-2">{c.borrowerName}</td>
-                  <td className="p-2 mono-num">{c.officeFileReference}</td>
+                  <td className="p-2"><CodeValue value={c.officeFileReference} /></td>
                   <td className="p-2 tabular-nums whitespace-nowrap">
-                    {formatDzd(c.approvedLoanAmountCentimes)} / {formatDzd(c.releasedLoanAmountCentimes)} /{' '}
-                    <span className="font-bold text-[#203A5C]">{formatDzd(c.chequeAmountCentimes)}</span>
+                    <DzdAmount centimes={c.approvedLoanAmountCentimes} />
+                    {' / '}
+                    <DzdAmount centimes={c.releasedLoanAmountCentimes} />
+                    {' / '}
+                    <DzdAmount centimes={c.chequeAmountCentimes} className="font-bold text-[#203A5C]" />
                   </td>
                   <td className="p-2 font-semibold">{LABELS.loanEvent[c.currentStatus]}</td>
                 </tr>
@@ -824,7 +825,7 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
           <div className="border border-[#E2E8F0] rounded-lg p-3.5 space-y-3 bg-slate-50/50">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-bold text-[#1F2937]">
-                دورة الشيك المحدد: <span className="mono-num">{selectedLoanCheque.chequeNumber}</span> (
+                دورة الشيك المحدد: <CodeValue value={selectedLoanCheque.chequeNumber} /> (
                 {LABELS.loanEvent[selectedLoanCheque.currentStatus]})
               </span>
               <span className="text-[#64748B]">
@@ -838,10 +839,11 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
               <input
                 type="text"
+                dir="auto"
                 value={loanEventRef}
                 onChange={(e) => setLoanEventRef(e.target.value)}
                 placeholder="مرجع الإيداع / الحوالة..."
-                className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs bg-white"
+                className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs bg-white code-input"
               />
               <input
                 type="text"
@@ -858,7 +860,7 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, onUpdated,
                 <option value="">قيد قبض SDC مطابق للتحصيل...</option>
                 {eligibleSdcReceiptsForCheque.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.evidenceReference || r.reference} — {formatDzd(r.amountCentimes)} دج
+                    {isolateLtr(r.evidenceReference || r.reference)} — {formatDzdCurrency(r.amountCentimes)}
                   </option>
                 ))}
               </select>

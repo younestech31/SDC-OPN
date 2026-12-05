@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { comptaApi } from '../../api/client.js';
 import type { AccountCode, LedgerDirection, LedgerEntryDto, WorkspaceSnapshotDto } from '../../types/compta.js';
-import { LABELS, formatDateFr, formatDzd, todayIso, monthStartIso } from '../../utils/format.js';
+import { LABELS, formatDateFr, formatDzdCurrency, formatInteger, isolateLtr, todayIso, monthStartIso } from '../../utils/format.js';
+import { AmountInput, CodeValue, DateValue, DzdAmount } from '../BidiPrimitives.js';
 
 interface Props {
   snapshot: WorkspaceSnapshotDto;
@@ -74,9 +75,11 @@ const AccountLedgerPanel: React.FC<{
           <h3 className="text-base font-bold text-[#1F2937]">{title}</h3>
           <p className="text-xs text-[#64748B]">حساب مستقل تماماً — يتطلب ترحيل الحركة برقم إثبات لتدخل في الرصيد.</p>
         </div>
-        <div className="text-left">
+        <div className="text-right sm:text-left">
           <div className="text-xs text-[#64748B]">الرصيد المرحّل المثبت</div>
-          <div className="text-lg font-bold text-[#203A5C] tabular-nums">{formatDzd(balanceCentimes)} دج</div>
+          <div className="text-lg font-bold text-[#203A5C] tabular-nums">
+            <DzdAmount centimes={balanceCentimes} withCurrency />
+          </div>
         </div>
       </div>
 
@@ -94,13 +97,11 @@ const AccountLedgerPanel: React.FC<{
         </div>
         <div>
           <label className="block text-xs font-semibold text-[#475569] mb-1">المبلغ (دج)</label>
-          <input
-            type="text"
-            dir="ltr"
+          <AmountInput
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onValueChange={setAmount}
             placeholder="1500.00"
-            className="w-full h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+            className="w-full h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
             required
           />
         </div>
@@ -111,7 +112,7 @@ const AccountLedgerPanel: React.FC<{
             dir="ltr"
             value={occurredOn}
             onChange={(e) => setOccurredOn(e.target.value)}
-            className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+            className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
             required
           />
         </div>
@@ -119,10 +120,11 @@ const AccountLedgerPanel: React.FC<{
           <label className="block text-xs font-semibold text-[#475569] mb-1">المرجع</label>
           <input
             type="text"
+            dir="auto"
             value={reference}
             onChange={(e) => setReference(e.target.value)}
             placeholder="اختياري"
-            className="w-full h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
+            className="w-full h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs code-input"
           />
         </div>
         <div>
@@ -148,19 +150,26 @@ const AccountLedgerPanel: React.FC<{
       <form onSubmit={handlePost} className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-slate-100">
         <span className="text-xs font-semibold text-[#475569]">
           الحركة المحددة للترحيل:
-          <span className="mr-1 mono-num text-[#203A5C]">
-            {selectedEntry
-              ? `${LABELS.direction[selectedEntry.direction]} ${formatDzd(selectedEntry.amountCentimes)} دج (${LABELS.entryStatus[selectedEntry.status]})`
-              : 'اختر حركة من الجدول أدناه'}
+          <span className="mr-1 text-[#203A5C]">
+            {selectedEntry ? (
+              <>
+                {LABELS.direction[selectedEntry.direction]}{' '}
+                <DzdAmount centimes={selectedEntry.amountCentimes} withCurrency className="font-bold" />{' '}
+                ({LABELS.entryStatus[selectedEntry.status]})
+              </>
+            ) : (
+              'اختر حركة من الجدول أدناه'
+            )}
           </span>
         </span>
         <input
           type="text"
+          dir="auto"
           value={evidenceRef}
           onChange={(e) => setEvidenceRef(e.target.value)}
           placeholder="مرجع الإثبات البنكي / الوصل (إجباري للترحيل)..."
           disabled={!selectedEntry || selectedEntry.status !== 'PendingEvidence'}
-          className="flex-1 min-w-[220px] h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs disabled:bg-slate-50"
+          className="flex-1 min-w-[220px] h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs disabled:bg-slate-50 code-input"
         />
         <button
           type="submit"
@@ -200,9 +209,9 @@ const AccountLedgerPanel: React.FC<{
                     selectedId === entry.id ? 'bg-blue-50/70' : ''
                   }`}
                 >
-                  <td className="p-2.5 tabular-nums whitespace-nowrap">{formatDateFr(entry.occurredOn)}</td>
+                  <td className="p-2.5 tabular-nums whitespace-nowrap"><DateValue isoDate={entry.occurredOn} /></td>
                   <td className="p-2.5 font-medium">{LABELS.direction[entry.direction]}</td>
-                  <td className="p-2.5 font-bold tabular-nums whitespace-nowrap">{formatDzd(entry.amountCentimes)}</td>
+                  <td className="p-2.5 font-bold amount-cell"><DzdAmount centimes={entry.amountCentimes} /></td>
                   <td
                     className={`p-2.5 font-semibold whitespace-nowrap ${
                       entry.status === 'Posted' ? 'text-emerald-700' : 'text-amber-700'
@@ -210,8 +219,8 @@ const AccountLedgerPanel: React.FC<{
                   >
                     {LABELS.entryStatus[entry.status]}
                   </td>
-                  <td className="p-2.5 mono-num">{entry.reference || '—'}</td>
-                  <td className="p-2.5 mono-num">{entry.evidenceReference || '—'}</td>
+                  <td className="p-2.5"><CodeValue value={entry.reference} /></td>
+                  <td className="p-2.5"><CodeValue value={entry.evidenceReference} /></td>
                   <td className="p-2.5 text-[#475569]">{entry.notes || '—'}</td>
                 </tr>
               ))
@@ -386,10 +395,11 @@ export const LedgerAndReconciliationSection: React.FC<Props> = ({ snapshot, onUp
             <label className="block text-xs font-semibold text-[#475569] mb-1">مرجع الكشف</label>
             <input
               type="text"
+              dir="auto"
               value={stmtRef}
               onChange={(e) => setStmtRef(e.target.value)}
               placeholder="REL-2026-12"
-              className="w-full h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
+              className="w-full h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs code-input"
               required
             />
           </div>
@@ -400,7 +410,7 @@ export const LedgerAndReconciliationSection: React.FC<Props> = ({ snapshot, onUp
               dir="ltr"
               value={periodStart}
               onChange={(e) => setPeriodStart(e.target.value)}
-              className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+              className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
               required
             />
           </div>
@@ -411,29 +421,25 @@ export const LedgerAndReconciliationSection: React.FC<Props> = ({ snapshot, onUp
               dir="ltr"
               value={periodEnd}
               onChange={(e) => setPeriodEnd(e.target.value)}
-              className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+              className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
               required
             />
           </div>
           <div>
             <label className="block text-xs font-semibold text-[#475569] mb-1">الرصيد الافتتاحي</label>
-            <input
-              type="text"
-              dir="ltr"
+            <AmountInput
               value={openingBal}
-              onChange={(e) => setOpeningBal(e.target.value)}
-              className="w-full h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+              onValueChange={setOpeningBal}
+              className="w-full h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
               required
             />
           </div>
           <div>
             <label className="block text-xs font-semibold text-[#475569] mb-1">الرصيد الختامي</label>
-            <input
-              type="text"
-              dir="ltr"
+            <AmountInput
               value={closingBal}
-              onChange={(e) => setClosingBal(e.target.value)}
-              className="w-full h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+              onValueChange={setClosingBal}
+              className="w-full h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
               required
             />
           </div>
@@ -467,12 +473,12 @@ export const LedgerAndReconciliationSection: React.FC<Props> = ({ snapshot, onUp
                     }`}
                   >
                     <div className="flex justify-between font-bold text-[#1F2937]">
-                      <span className="mono-num">{s.reference}</span>
-                      <span className="tabular-nums">{formatDzd(s.closingBalanceCentimes)} دج</span>
+                      <CodeValue value={s.reference} />
+                      <DzdAmount centimes={s.closingBalanceCentimes} withCurrency />
                     </div>
                     <div className="text-[#64748B] mt-1 tabular-nums">
-                      {formatDateFr(s.periodStart)} — {formatDateFr(s.periodEnd)} | مطابق: {s.matchedCount} | غير مطابق:{' '}
-                      {s.unmatchedLineCount}
+                      <DateValue isoDate={s.periodStart} /> — <DateValue isoDate={s.periodEnd} /> | مطابق: {formatInteger(s.matchedCount)} | غير مطابق:{' '}
+                      {formatInteger(s.unmatchedLineCount)}
                     </div>
                   </div>
                 ))
@@ -486,11 +492,11 @@ export const LedgerAndReconciliationSection: React.FC<Props> = ({ snapshot, onUp
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 border border-[#E2E8F0] rounded-lg p-3 text-xs">
                   <div>
                     <div className="text-[#64748B]">الختام المعلن</div>
-                    <div className="font-bold tabular-nums">{formatDzd(selectedStmt.closingBalanceCentimes)} دج</div>
+                    <div className="font-bold tabular-nums"><DzdAmount centimes={selectedStmt.closingBalanceCentimes} withCurrency /></div>
                   </div>
                   <div>
                     <div className="text-[#64748B]">الختام المحسوب من السطور</div>
-                    <div className="font-bold tabular-nums">{formatDzd(selectedStmt.expectedClosingCentimes)} دج</div>
+                    <div className="font-bold tabular-nums"><DzdAmount centimes={selectedStmt.expectedClosingCentimes} withCurrency /></div>
                   </div>
                   <div>
                     <div className="text-[#64748B]">الفارق</div>
@@ -499,12 +505,12 @@ export const LedgerAndReconciliationSection: React.FC<Props> = ({ snapshot, onUp
                         selectedStmt.differenceCentimes === 0 ? 'text-emerald-700' : 'text-red-700'
                       }`}
                     >
-                      {formatDzd(selectedStmt.differenceCentimes)} دج
+                      <DzdAmount centimes={selectedStmt.differenceCentimes} withCurrency />
                     </div>
                   </div>
                   <div>
                     <div className="text-[#64748B]">حركات مرحّلة غير مطابقة بالفترة</div>
-                    <div className="font-bold tabular-nums">{selectedStmt.unmatchedLedgerEntryCount}</div>
+                    <div className="font-bold tabular-nums">{formatInteger(selectedStmt.unmatchedLedgerEntryCount)}</div>
                   </div>
                 </div>
 
@@ -517,13 +523,11 @@ export const LedgerAndReconciliationSection: React.FC<Props> = ({ snapshot, onUp
                     <option value="Receipt">قبض</option>
                     <option value="Disbursement">صرف</option>
                   </select>
-                  <input
-                    type="text"
-                    dir="ltr"
+                  <AmountInput
                     value={lineAmount}
-                    onChange={(e) => setLineAmount(e.target.value)}
+                    onValueChange={setLineAmount}
                     placeholder="المبلغ..."
-                    className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+                    className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
                     required
                   />
                   <input
@@ -531,15 +535,16 @@ export const LedgerAndReconciliationSection: React.FC<Props> = ({ snapshot, onUp
                     dir="ltr"
                     value={lineDate}
                     onChange={(e) => setLineDate(e.target.value)}
-                    className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs tabular-nums"
+                    className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
                     required
                   />
                   <input
                     type="text"
+                    dir="auto"
                     value={lineRef}
                     onChange={(e) => setLineRef(e.target.value)}
                     placeholder="مرجع / وصف السطر"
-                    className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs"
+                    className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs code-input"
                   />
                   <button
                     type="submit"
@@ -570,12 +575,12 @@ export const LedgerAndReconciliationSection: React.FC<Props> = ({ snapshot, onUp
                             selectedLine?.id === l.id ? 'bg-blue-50/70' : ''
                           }`}
                         >
-                          <td className="p-2 tabular-nums">{formatDateFr(l.occurredOn)}</td>
+                          <td className="p-2 tabular-nums whitespace-nowrap"><DateValue isoDate={l.occurredOn} /></td>
                           <td className="p-2">{LABELS.direction[l.direction]}</td>
-                          <td className="p-2 font-bold tabular-nums">{formatDzd(l.amountCentimes)}</td>
-                          <td className="p-2">{[l.reference, l.description].filter(Boolean).join(' — ') || '—'}</td>
+                          <td className="p-2 font-bold amount-cell"><DzdAmount centimes={l.amountCentimes} /></td>
+                          <td className="p-2">{[l.reference ? isolateLtr(l.reference) : null, l.description].filter(Boolean).join(' — ') || '—'}</td>
                           <td className={`p-2 font-semibold ${l.matchedLedgerEntryId ? 'text-emerald-700' : 'text-amber-700'}`}>
-                            {l.matchedLedgerEntryId ? `مطابق (${l.matchedLedgerLabel})` : 'غير مطابق'}
+                            {l.matchedLedgerEntryId ? `مطابق (${isolateLtr(l.matchedLedgerLabel)})` : 'غير مطابق'}
                           </td>
                         </tr>
                       ))}
@@ -593,7 +598,7 @@ export const LedgerAndReconciliationSection: React.FC<Props> = ({ snapshot, onUp
                       <option value="">اختر حركة مرحّلة مطابقة (نفس الحساب والفترة والمبلغ والاتجاه)...</option>
                       {matchCandidates.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {formatDateFr(c.occurredOn)} — {formatDzd(c.amountCentimes)} دج — {c.evidenceReference || c.reference}
+                          {formatDateFr(c.occurredOn)} — {formatDzdCurrency(c.amountCentimes)} — {isolateLtr(c.evidenceReference || c.reference)}
                         </option>
                       ))}
                     </select>
