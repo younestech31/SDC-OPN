@@ -204,12 +204,22 @@ switch (subcommand) {
 
   case 'build': {
     ensureUiBuilt(true);
-    runSyncOrExit(dotnetBin, ['build', 'ComptaOPN.sln', '-c', 'Release'], { env });
+    if (isWindows) {
+      runSyncOrExit(dotnetBin, ['build', 'ComptaOPN.sln', '-c', 'Release'], { env });
+    } else {
+      runSyncOrExit(dotnetBin, ['build', webProject, '-c', 'Release'], { env });
+      runSyncOrExit(dotnetBin, ['build', testProject, '-c', 'Release'], { env });
+    }
     break;
   }
 
   case 'build:dotnet': {
-    runSyncOrExit(dotnetBin, ['build', 'ComptaOPN.sln', '-c', 'Release'], { env });
+    if (isWindows) {
+      runSyncOrExit(dotnetBin, ['build', 'ComptaOPN.sln', '-c', 'Release'], { env });
+    } else {
+      runSyncOrExit(dotnetBin, ['build', webProject, '-c', 'Release'], { env });
+      runSyncOrExit(dotnetBin, ['build', testProject, '-c', 'Release'], { env });
+    }
     break;
   }
 

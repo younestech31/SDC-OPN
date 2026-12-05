@@ -9,22 +9,77 @@ on:
 permissions:
   contents: read
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
-  dotnet-and-sqlcipher:
-    name: .NET 10 Build & SQLCipher v4 Tests (Schema v17)
+  linux-dotnet-web-and-sqlcipher:
+    name: Linux .NET 10 Web Server & SQLCipher v4 Tests (Schema v17)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Provision .NET 10 SDK in user-space (verifies Google AI Studio bootstrapper)
-        run: bash scripts/ensure-dotnet.sh
+      - name: Provision .NET 10 SDK in user-space (Google AI Studio mode)
+        run: |
+          DOTNET_INSTALL_DIR="$PWD/.dotnet" bash scripts/ensure-dotnet.sh
 
-      - name: Build ComptaOPN.sln (Domain, Application, Infrastructure, Web, Desktop, Tests)
-        run: node scripts/run-dotnet.mjs build:dotnet
+      - name: Build NotaryPro.Web & NotaryPro.Domain.Tests
+        run: |
+          set -o pipefail
+          DOTNET_INSTALL_DIR="$PWD/.dotnet" node scripts/run-dotnet.mjs build:dotnet 2>&1 | tee dotnet-build.log || {
+            echo "### .NET Build Failure Log" >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 120 dotnet-build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+          echo "### .NET Build Summary" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 30 dotnet-build.log >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run xunit.v3 Domain, SQLCipher, Cross-Workflow Invariant & Web Vault Tests
-        run: node scripts/run-dotnet.mjs test
+        run: |
+          set -o pipefail
+          DOTNET_INSTALL_DIR="$PWD/.dotnet" node scripts/run-dotnet.mjs test 2>&1 | tee dotnet-test.log || {
+            echo "### .NET Test Failure Log" >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 120 dotnet-test.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+          echo "### .NET Test Summary" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 30 dotnet-test.log >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+  windows-full-solution:
+    name: Windows Full Solution Build (WPF Desktop + Web + Tests)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build full ComptaOPN.sln & run xunit.v3 tests on Windows
+        shell: pwsh
+        run: |
+          node scripts/run-dotnet.mjs build:dotnet 2>&1 | Tee-Object -FilePath win-build.log
+          if ($LASTEXITCODE -ne 0) {
+            "### Windows Build Failure" | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
+            '```text' | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
+            Get-Content win-build.log -Tail 120 | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
+            '```' | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
+            exit $LASTEXITCODE
+          }
+          node scripts/run-dotnet.mjs test 2>&1 | Tee-Object -FilePath win-test.log
+          if ($LASTEXITCODE -ne 0) {
+            "### Windows Test Failure" | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
+            '```text' | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
+            Get-Content win-test.log -Tail 120 | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
+            '```' | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
+            exit $LASTEXITCODE
+          }
 
   frontend-spa:
     name: React 19 SPA Typecheck, Offline Fonts & Vitest
@@ -39,7 +94,7 @@ jobs:
           node-version: "22"
           cache: "npm"
 
-      - name: Install frontend dependencies (skip postinstall since dotnet job covers SDK)
+      - name: Install frontend dependencies
         run: npm ci --ignore-scripts
 
       - name: Audit npm dependencies

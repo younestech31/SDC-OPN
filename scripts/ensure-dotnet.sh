@@ -65,7 +65,17 @@ export DOTNET_NOLOGO=1
 export DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 export NUGET_PACKAGES="${NUGET_PACKAGES:-$REPO_ROOT/.nuget/packages}"
 
-# 1. Check existing system or PATH dotnet first.
+# 1. If DOTNET_INSTALL_DIR is explicitly specified, prefer its SDK over system PATH.
+if [[ -n "${DOTNET_INSTALL_DIR:-}" ]] && has_dotnet_10_sdk "${DOTNET_INSTALL_DIR}/dotnet"; then
+  if [[ "$PRINT_PATH_ONLY" -eq 1 ]]; then
+    echo "${DOTNET_INSTALL_DIR}/dotnet"
+  else
+    log_info "Using explicitly configured user-space .NET 10 SDK at: ${DOTNET_INSTALL_DIR}/dotnet"
+  fi
+  exit 0
+fi
+
+# 2. Check existing system or PATH dotnet.
 if command -v dotnet >/dev/null 2>&1; then
   SYSTEM_DOTNET="$(command -v dotnet)"
   if has_dotnet_10_sdk "$SYSTEM_DOTNET"; then
@@ -78,7 +88,7 @@ if command -v dotnet >/dev/null 2>&1; then
   fi
 fi
 
-# 2. Check cached user-space .NET 10 SDK installation.
+# 3. Check cached user-space .NET 10 SDK installation.
 INSTALL_DIR="$(resolve_install_dir)"
 LOCAL_DOTNET="$INSTALL_DIR/dotnet"
 
