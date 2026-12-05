@@ -78,7 +78,9 @@ public sealed class SqliteNotificationRepository(SqliteOfficeDatabase database) 
                     upsertSql,
                     new object[]
                     {
-                        item.Id.ToString("D"),
+                        // Pass the Guid itself so Microsoft.Data.Sqlite stores it
+                        // in the same canonical TEXT form EF queries compare against.
+                        item.Id,
                         item.Kind,
                         item.Severity,
                         item.Title,
