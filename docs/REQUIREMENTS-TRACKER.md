@@ -31,6 +31,7 @@
 | SEC-02 | اختبارات Origin/CSRF/الجلسات/مقاومة التخمين | `Hosting/OriginGuard.cs` + `OriginGuardTests` + `SessionSecurityTests` | اختبارات أصل وجلسات؛ قبول الوكيل والمتصفح الكامل مفتوح | جزئي | PR #9 و#16 |
 | SEC-02c | مصادقة قفل مساحة العمل وعدم الإيحاء بالقفل عند الفشل | `Program.cs`, `WorkspaceVaultManager`, `App.tsx` | HTTP فعلي ببيانات اصطناعية، رمز قديم/منتهي، اختبار الواجهة؛ مراجعة مستقلة مطلوبة | قيد التنفيذ | PR #19 / `39e52c6` |
 | SEC-02d | إعادة التحقق من الجلسة المحمية داخل بوابة دورة الحياة | `SessionBoundWorkspace` و`WorkspaceVaultManager` ومرشح `/api` | إعادة إنتاج حتمية وتحقق HTTP وCI؛ مراجعة بقية دورة الحياة ومراجعة مستقلة مفتوحتان | قيد المراجعة | PR #19 / [Issue #20](https://github.com/younestech31/SDC-OPN/issues/20) |
+| SEC-02e | حماية عمل استجابة دورة الحياة وتدقيق إعادة المفتاح من الاستبدال المتزامن | `WorkspaceVaultManager`, `Program.cs` | إعادة إنتاج اصطناعية، تسلسل وقفل وإلغاء وHTTP؛ مراجعة مستقلة وسباق HTTP والتسليم مفتوحة | قيد المراجعة | PR #19 / [Issue #22](https://github.com/younestech31/SDC-OPN/issues/22) |
 | SEC-05 | تحقق النسخ/الاستعادة: سلامة الوجهة، مخطط قديم، انقطاع وجهاز نظيف | `SqliteBackupRestoreService`, `WorkspaceVaultManager` | اختبارات PR #8 و#19؛ القبول والقيود والمحاكاة القسرية مفتوحة | قيد التنفيذ | PR #8؛ PR #19 قيد المراجعة |
 | SEC-06 | نظام المرفقات — الخلفية (تخزين مشفّر/تحقق/ربط/نسخ تلقائي) | `attachments` v20 + `AttachmentValidator` + endpoints | `AttachmentSystemTests` + اختبارات مخطط v20 | مكتمل (خلفية) | PR #10 |
 | SEC-06b | واجهة رفع/تنزيل المرفقات (وحدة الملفات — لوحات بقية الوحدات تالية) | `AttachmentPanel.tsx` + client | 5 حقائق vitest | مكتمل (واجهة الملفات) | PR #11 / `ec19fb9` |
@@ -43,6 +44,7 @@
 | FIN-R05 | تدقيق بقية استعمالات نافذة 500 في اللقطة والتقارير | `WorkspaceSnapshotBuilder`, مستودع الدفاتر، الواجهة والتقارير | إصلاح الأعداد وتسميات مصادر SDC واختبارات الحسابين؛ بقية الاستخدامات والأداء مفتوحة | قيد التنفيذ | PR #19 / `52d0329` |
 | SEC-05d | حدود أحجام تصدير واستعادة النسخ واتساقها مع HTTP | `WorkspaceVaultManager`, `Program.cs`, واجهات النسخ | إرشاد جزئي بالواجهة؛ اختبارات حدود فعلية وWindows والذاكرة وتصميم نقل متسق مطلوبة | قيد التنفيذ | PR #19؛ [Issue #21](https://github.com/younestech31/SDC-OPN/issues/21) للنقل |
 | SEC-05e | منع اختيار ملف استعادة سابق نتيجة اكتمال قراءة متأخرة | `BackupRestoreModal`, `PassphraseModal` | اختبارات jsdom لترتيب القراءات والإلغاء والفشل والبايتات المرسلة؛ اختبار متصفح/Windows الفعلي مفتوح | قيد التنفيذ | PR #19 / `ea59c55` |
+| SEC-05f | تحرير بوابة الاستعادة عند فشل حذف الرفع المؤقت | `WorkspaceVaultManager` | حقن فشل الحذف قبل الاستبدال وبعده على Linux وWindows؛ اختبار النظام الفعلي وسياسة تنظيف الملفات والمراجعة مفتوحة | قيد المراجعة | PR #19 / [Issue #23](https://github.com/younestech31/SDC-OPN/issues/23) |
 | WIN-01..05 | قبول ويندوز: جهاز نظيف، مثبّت، WebView2، ترقيات، سيناريو كامل | `NotaryPro.Desktop`, `scripts` | قائمة §TEST-STRATEGY-6 | مفتوح | `quality/windows-acceptance` |
 
 ### P1 — محرك الوثائق
