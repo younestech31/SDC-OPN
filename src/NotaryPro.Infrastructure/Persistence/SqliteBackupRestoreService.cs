@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 
 namespace NotaryPro.Infrastructure.Persistence;
 
@@ -14,7 +15,8 @@ public static class SqliteBackupRestoreService
         string backupPath,
         string destinationPath,
         string passphrase,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? destinationPassphrase = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
@@ -57,6 +59,16 @@ public static class SqliteBackupRestoreService
                 source.BackupDatabase(destination);
                 SetJournalMode(destination, "DELETE");
                 VerifyEncryptedDatabase(destination);
+
+                // Apply upgrades to the disposable staging copy, never to the
+                // live destination. A failed migration leaves the live file intact.
+                var version = Convert.ToInt32(
+                    ExecuteScalarString(destination, "PRAGMA user_version;"),
+                    System.Globalization.CultureInfo.InvariantCulture);
+                SqliteSchemaMigrator.ApplyPending(destination, version, cancellationToken);
+                VerifyMappedTablesAndColumns(destination);
+                VerifyCriticalTriggerDefinitions(destination);
+                VerifyEncryptedDatabase(destination);
             }, CancellationToken.None).ConfigureAwait(false);
 
             CleanupSidecars(temporaryPath);
@@ -75,13 +87,15 @@ public static class SqliteBackupRestoreService
                 EnsureNoSidecars(fullDestinationPath, "existing destination database");
 
                 using (SqlCipherRuntimeGuard.OpenExistingEncryptedDatabaseReadOnly(
-                           fullDestinationPath, passphrase))
+                           fullDestinationPath, destinationPassphrase ?? passphrase))
                 {
                     // Authenticate and validate the previous database before replacing it.
                 }
 
                 EnsureDatabaseFileIsUnlocked(fullDestinationPath);
                 previousDatabasePath = GetUniquePreviousPath(fullDestinationPath);
+
+                cancellationToken.ThrowIfCancellationRequested();
 
                 // Source and destination are deliberately in the same directory/volume.
                 // File.Replace swaps the staged database and preserves the old file in one filesystem operation.
@@ -94,6 +108,7 @@ public static class SqliteBackupRestoreService
             }
             else
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 File.Move(temporaryPath, fullDestinationPath);
                 temporaryFileExists = false;
             }
@@ -175,6 +190,89 @@ public static class SqliteBackupRestoreService
         if (rows != 1)
             throw new InvalidDataException("The database returned an unexpected integrity-check result.");
     }
+
+    /// <summary>
+    /// Check the current EF model's mapped tables and columns on the upgraded
+    /// staging file. This is not a full constraint, trigger or data audit.
+    /// </summary>
+    private static void VerifyMappedTablesAndColumns(SqliteConnection connection)
+    {
+        var options = new DbContextOptionsBuilder<OfficeDbContext>().UseSqlite(connection).Options;
+        using var context = new OfficeDbContext(options);
+        foreach (var table in context.Model.GetRelationalModel().Tables)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT name FROM pragma_table_info($name);";
+            command.Parameters.AddWithValue("$name", table.Name);
+            using var reader = command.ExecuteReader();
+            var actual = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            while (reader.Read())
+                actual.Add(reader.GetString(0));
+
+            var missingColumns = table.Columns.Where(column => !actual.Contains(column.Name)).Select(column => column.Name).ToArray();
+            if (actual.Count == 0 || missingColumns.Length > 0)
+                throw new InvalidDataException($"The restored database is missing required application table or columns: {table.Name} ({string.Join(", ", missingColumns)}).");
+        }
+    }
+
+    /// <summary>
+    /// Compare selected triggers to their migration definitions as stored by the
+    /// same SQLite runtime in memory. This is deliberately fail-closed, so even
+    /// an equivalent reformat of these definitions can be rejected. It does not
+    /// validate other triggers, constraints, other schema objects or all data.
+    /// </summary>
+    private static void VerifyCriticalTriggerDefinitions(SqliteConnection connection)
+    {
+        (string Name, string Table)[] required =
+        [
+            ("TR_audit_log_no_update", "audit_log"),
+            ("TR_audit_log_no_delete", "audit_log"),
+            ("TR_ledger_entries_no_delete", "ledger_entries"),
+            ("TR_ledger_entries_immutable_core", "ledger_entries"),
+            ("TR_attachments_immutable", "attachments"),
+        ];
+
+        // Ask SQLite itself to serialize the canonical migration definitions;
+        // this avoids inventing a SQL parser and avoids touching the staged data.
+        using var reference = new SqliteConnection("Data Source=:memory:;Pooling=False");
+        reference.Open();
+        using (var create = reference.CreateCommand())
+        {
+            create.CommandText = """
+                CREATE TABLE audit_log (id TEXT, detail TEXT);
+                CREATE TABLE ledger_entries (id TEXT, treasury_account_id TEXT, direction TEXT, amount_centimes INTEGER, occurred_on TEXT);
+                CREATE TABLE attachments (id TEXT, linked_type TEXT, linked_id TEXT, sha256 TEXT, content BLOB);
+                """;
+            create.ExecuteNonQuery();
+            foreach (var item in required)
+            {
+                create.CommandText = SqliteSchemaMigrator.GetRequiredTriggerSql(item.Name);
+                create.ExecuteNonQuery();
+            }
+        }
+
+        using var expected = reference.CreateCommand();
+        using var actual = connection.CreateCommand();
+        expected.CommandText = actual.CommandText =
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = $name AND tbl_name = $table;";
+        expected.Parameters.Add("$name", SqliteType.Text);
+        expected.Parameters.Add("$table", SqliteType.Text);
+        actual.Parameters.Add("$name", SqliteType.Text);
+        actual.Parameters.Add("$table", SqliteType.Text);
+        foreach (var item in required)
+        {
+            expected.Parameters["$name"].Value = actual.Parameters["$name"].Value = item.Name;
+            expected.Parameters["$table"].Value = actual.Parameters["$table"].Value = item.Table;
+            var expectedSql = expected.ExecuteScalar() as string;
+            var actualSql = actual.ExecuteScalar() as string;
+            if (expectedSql is null || actualSql is null ||
+                !string.Equals(NormalizeSqlLineEndings(expectedSql), NormalizeSqlLineEndings(actualSql), StringComparison.Ordinal))
+                throw new InvalidDataException("The restored database has a missing or unexpected protection trigger definition.");
+        }
+    }
+
+    private static string NormalizeSqlLineEndings(string sql) =>
+        sql.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
 
     private static void SetJournalMode(SqliteConnection connection, string expectedMode)
     {

@@ -20,6 +20,8 @@ public static class WorkspaceSnapshotBuilder
 
         var opnBalance = await runtime.OpnLedger.GetPostedBalanceAsync(cancellationToken);
         var sdcBalance = await runtime.SdcLedger.GetPostedBalanceAsync(cancellationToken);
+        var opnCounts = await runtime.OpnLedgerRepository.GetStatusCountsAsync(cancellationToken);
+        var sdcCounts = await runtime.SdcLedgerRepository.GetStatusCountsAsync(cancellationToken);
         var opnEntries = await runtime.OpnLedger.ListRecentAsync(500, cancellationToken);
         var sdcEntries = await runtime.SdcLedger.ListRecentAsync(500, cancellationToken);
 
@@ -27,6 +29,10 @@ public static class WorkspaceSnapshotBuilder
         var sdcStatements = await runtime.Reconciliation.ListStatementsAsync(TreasuryAccountCode.SDC, cancellationToken);
         var opnStatementLines = await runtime.ReconciliationRepository.ListStatementLinesByAccountAsync(opnAccountId, cancellationToken);
         var sdcStatementLines = await runtime.ReconciliationRepository.ListStatementLinesByAccountAsync(sdcAccountId, cancellationToken);
+        // Statement totals must cover their full periods, not the ledger's
+        // 500-entry display window. One range query per account avoids N+1.
+        var opnStatementEntries = await LoadStatementEntriesAsync(runtime, opnAccountId, opnStatements, cancellationToken);
+        var sdcStatementEntries = await LoadStatementEntriesAsync(runtime, sdcAccountId, sdcStatements, cancellationToken);
 
         var files = await runtime.Workspace.GetFilesAsync(cancellationToken);
         var movements = await runtime.Workspace.GetRecentMovementsAsync(500, cancellationToken);
@@ -49,8 +55,14 @@ public static class WorkspaceSnapshotBuilder
         var partyNames = parties.ToDictionary(p => p.Id, p => p.DisplayName);
         var fileRefs = files.ToDictionary(f => f.Id, f => f.Reference);
         var fileIdByRef = files.ToDictionary(f => f.Reference, f => f.Id.ToString("D"), StringComparer.OrdinalIgnoreCase);
+        // Availability already contains the full posted SDC history, including
+        // sources older than the display window. Preserve recent entries as a
+        // fallback for any legacy reference to a non-posted source.
         var sdcEntryById = sdcEntries.ToDictionary(e => e.Id);
-        var opnEntryById = opnEntries.ToDictionary(e => e.Id);
+        foreach (var available in sdcAvailability)
+            sdcEntryById.TryAdd(available.Source.Id, available.Source);
+        var opnStatementEntryById = opnStatementEntries.ToDictionary(e => e.Id);
+        var sdcStatementEntryById = sdcStatementEntries.ToDictionary(e => e.Id);
 
         var accountsDto = new TreasuryAccountDto[]
         {
@@ -60,23 +72,22 @@ public static class WorkspaceSnapshotBuilder
                 "حساب المكتب الخاص (OPN)",
                 IsActive: true,
                 opnBalance.Centimes,
-                opnEntries.Count(e => e.Status == LedgerEntryStatus.PendingEvidence),
-                opnEntries.Count(e => e.Status == LedgerEntryStatus.Posted)),
+                opnCounts.Pending,
+                opnCounts.Posted),
             new(
                 sdcAccountId.ToString("D"),
                 "SDC",
                 "حساب ودائع وأموال الزبائن (SDC)",
                 IsActive: true,
                 sdcBalance.Centimes,
-                sdcEntries.Count(e => e.Status == LedgerEntryStatus.PendingEvidence),
-                sdcEntries.Count(e => e.Status == LedgerEntryStatus.Posted))
+                sdcCounts.Pending,
+                sdcCounts.Posted)
         };
 
-        // Running balance per entry: الرصيد السابق ← الحركة ← الرصيد الجديد
-        // (computed over the latest 500 entries per account; the account cards
-        // use the exact full-history posted balance from GetPostedBalanceAsync).
-        var opnRunning = ComputeRunningBalances(opnEntries);
-        var sdcRunning = ComputeRunningBalances(sdcEntries);
+        // The display window is the latest 500 entries, but its opening balance
+        // must include the posted entries outside the window for each account.
+        var opnRunning = ComputeRunningBalances(opnEntries, opnBalance.Centimes);
+        var sdcRunning = ComputeRunningBalances(sdcEntries, sdcBalance.Centimes);
 
         var opnEntriesDto = opnEntries.Select(e => MapLedgerEntry(e, "OPN", opnRunning)).ToArray();
         var sdcEntriesDto = sdcEntries.Select(e => MapLedgerEntry(e, "SDC", sdcRunning)).ToArray();
@@ -86,8 +97,8 @@ public static class WorkspaceSnapshotBuilder
         var sdcLinesByStmt = sdcStatementLines.GroupBy(l => l.StatementId).ToDictionary(g => g.Key, g => (IReadOnlyList<TreasuryStatementLine>)g.ToArray());
 
         var statementsDto = opnStatements
-            .Select(stmt => MapStatement(stmt, "OPN", opnLinesByStmt.GetValueOrDefault(stmt.Id, []), opnEntries, opnEntryById))
-            .Concat(sdcStatements.Select(stmt => MapStatement(stmt, "SDC", sdcLinesByStmt.GetValueOrDefault(stmt.Id, []), sdcEntries, sdcEntryById)))
+            .Select(stmt => MapStatement(stmt, "OPN", opnLinesByStmt.GetValueOrDefault(stmt.Id, []), opnStatementEntries, opnStatementEntryById))
+            .Concat(sdcStatements.Select(stmt => MapStatement(stmt, "SDC", sdcLinesByStmt.GetValueOrDefault(stmt.Id, []), sdcStatementEntries, sdcStatementEntryById)))
             .OrderByDescending(s => s.PeriodEnd, StringComparer.Ordinal)
             .ThenByDescending(s => s.RecordedAtUtcUnixMs)
             .ToArray();
@@ -631,28 +642,41 @@ public static class WorkspaceSnapshotBuilder
             running.New);
     }
 
-    private static Dictionary<Guid, (long Previous, long New)> ComputeRunningBalances(
-        IReadOnlyList<LedgerEntry> entries)
+    private static Task<IReadOnlyList<LedgerEntry>> LoadStatementEntriesAsync(
+        UnlockedWorkspaceRuntime runtime,
+        Guid accountId,
+        IReadOnlyList<TreasuryStatement> statements,
+        CancellationToken cancellationToken)
     {
-        var ascending = entries
-            .OrderBy(entry => entry.OccurredOn)
-            .ThenBy(entry => entry.RecordedAtUtc)
-            .ThenBy(entry => entry.Id)
-            .ToArray();
+        if (statements.Count == 0)
+            return Task.FromResult<IReadOnlyList<LedgerEntry>>(Array.Empty<LedgerEntry>());
 
-        var result = new Dictionary<Guid, (long Previous, long New)>(ascending.Length);
-        long running = 0L;
-        foreach (var entry in ascending)
+        return runtime.ReconciliationRepository.ListLedgerEntriesAsync(
+            accountId,
+            statements.Min(statement => statement.PeriodStart),
+            statements.Max(statement => statement.PeriodEnd),
+            cancellationToken);
+    }
+
+    private static Dictionary<Guid, (long Previous, long New)> ComputeRunningBalances(
+        IReadOnlyList<LedgerEntry> entries, long totalPostedBalance)
+    {
+        // entries are in the repository's deterministic descending order. Work
+        // backwards from the full posted balance so a truncated window still
+        // has the correct opening balance. Pending entries do not change it.
+        var result = new Dictionary<Guid, (long Previous, long New)>(entries.Count);
+        var running = totalPostedBalance;
+        foreach (var entry in entries)
         {
-            var previous = running;
+            var next = running;
             if (entry.Status == LedgerEntryStatus.Posted)
             {
-                running = checked(running + (entry.Direction == LedgerDirection.Receipt
+                running = checked(running - (entry.Direction == LedgerDirection.Receipt
                     ? entry.Amount.Centimes
                     : -entry.Amount.Centimes));
             }
 
-            result[entry.Id] = (previous, running);
+            result[entry.Id] = (running, next);
         }
 
         return result;

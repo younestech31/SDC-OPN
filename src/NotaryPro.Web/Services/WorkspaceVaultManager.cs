@@ -236,7 +236,6 @@ public sealed class WorkspaceVaultManager : IDisposable
         var tempUploadPath = Path.Combine(
             Path.GetTempPath(),
             $"comptaopn-upload-{Guid.NewGuid():N}.db.enc");
-        string? manualArchivedPreviousPath = null;
         try
         {
             await File.WriteAllBytesAsync(tempUploadPath, backupBytes, cancellationToken);
@@ -257,44 +256,25 @@ public sealed class WorkspaceVaultManager : IDisposable
             _activeRuntime = null;
             SqliteConnection.ClearAllPools();
 
+            // Authenticate and checkpoint the existing database with its own key.
+            // Never move it on failure: the lower-level restore stages and validates
+            // the backup first, then atomically replaces and archives the destination.
+            var currentDbPassphrase = previousPassphrase ?? passphrase;
             if (File.Exists(_databasePath))
             {
-                var currentDbPassphrase = previousPassphrase ?? passphrase;
-                try
-                {
-                    using var existingConn = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(_databasePath, currentDbPassphrase);
-                    using var ckpt = existingConn.CreateCommand();
-                    ckpt.CommandText = "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;";
-                    ckpt.ExecuteNonQuery();
-                }
-                catch
-                {
-                    SqliteConnection.ClearAllPools();
-                    manualArchivedPreviousPath = $"{_databasePath}.pre-restore-{DateTimeOffset.UtcNow:yyyyMMddHHmmssfff}.db";
-                    File.Move(_databasePath, manualArchivedPreviousPath);
-                    foreach (var suffix in new[] { "-wal", "-shm" })
-                    {
-                        if (File.Exists(_databasePath + suffix))
-                            File.Move(_databasePath + suffix, manualArchivedPreviousPath + suffix);
-                    }
-                }
-
-                SqliteConnection.ClearAllPools();
-
-                if (File.Exists(_databasePath)
-                    && previousPassphrase is not null
-                    && !string.Equals(previousPassphrase, passphrase, StringComparison.Ordinal))
-                {
-                    manualArchivedPreviousPath = $"{_databasePath}.pre-restore-{DateTimeOffset.UtcNow:yyyyMMddHHmmssfff}.db";
-                    File.Move(_databasePath, manualArchivedPreviousPath);
-                }
+                using var existingConn = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(_databasePath, currentDbPassphrase);
+                using var ckpt = existingConn.CreateCommand();
+                ckpt.CommandText = "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;";
+                ckpt.ExecuteNonQuery();
             }
+            SqliteConnection.ClearAllPools();
 
             var restoreResult = await SqliteBackupRestoreService.RestoreEncryptedBackupAsync(
                 tempUploadPath,
                 _databasePath,
                 passphrase,
-                cancellationToken);
+                cancellationToken,
+                destinationPassphrase: currentDbPassphrase);
 
             var restoredDb = new SqliteOfficeDatabase(_databasePath, passphrase);
             await restoredDb.InitializeAsync(cancellationToken);
@@ -303,7 +283,7 @@ public sealed class WorkspaceVaultManager : IDisposable
             _activePassphrase = passphrase;
             var newToken = IssueNewSessionToken();
 
-            var preservedPath = restoreResult.PreservedPreviousDatabasePath ?? manualArchivedPreviousPath;
+            var preservedPath = restoreResult.PreservedPreviousDatabasePath;
             var restoreInfoDto = new BackupRestoreInfoDto(
                 PreservedPreviousPath: preservedPath is null ? null : Path.GetFileName(preservedPath),
                 SizeBytes: restoreResult.SizeBytes,

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { BackupSizeWarning } from './BackupSizeWarning.js';
+import React, { useEffect, useRef, useState } from 'react';
 import { Download, RotateCcw, ShieldAlert, X } from 'lucide-react';
 import { comptaApi, setSessionToken } from '../api/client.js';
 import type { WorkspaceSnapshotDto } from '../types/compta.js';
@@ -23,6 +24,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fileSelection = useRef(0);
+
+  useEffect(() => () => { fileSelection.current++; }, []);
 
   const handleExport = async () => {
     setError(null);
@@ -54,20 +58,32 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || restoring) return;
+    e.currentTarget.value = ''; // allow selecting the same file again after a failed read
+    const selection = ++fileSelection.current;
+    setRestoreFile(null);
+    setConfirmRestore(false);
+    setError(null);
     const reader = new FileReader();
-    reader.onload = () => {
-      const raw = typeof reader.result === 'string' ? reader.result : '';
-      const base64 = raw.includes(',') ? raw.split(',')[1] : raw;
-      setRestoreFile({ name: file.name, base64 });
-      setConfirmRestore(false);
-      setError(null);
+    const fail = () => {
+      if (selection !== fileSelection.current) return;
+      setRestoreFile(null);
+      setError('تعذرت قراءة ملف النسخة الاحتياطية؛ اختر الملف مجدداً.');
     };
-    reader.readAsDataURL(file);
+    reader.onload = () => {
+      if (selection !== fileSelection.current) return;
+      if (typeof reader.result !== 'string' || !reader.result.includes(',')) return fail();
+      const base64 = reader.result.slice(reader.result.indexOf(',') + 1);
+      setRestoreFile({ name: file.name, base64 });
+    };
+    reader.onerror = fail;
+    reader.onabort = fail;
+    try { reader.readAsDataURL(file); } catch { fail(); }
   };
 
   const handleRestore = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (restoring) return;
     if (!restoreFile) {
       setError('اختر ملف النسخة الاحتياطية المشفرة أولاً.');
       return;
@@ -109,6 +125,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
           <button
             type="button"
             onClick={onClose}
+            disabled={restoring}
             className="p-1 rounded-md text-[#64748B] hover:text-[#1F2937] hover:bg-slate-200/60"
             aria-label="إغلاق"
           >
@@ -154,7 +171,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
             <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-900">
               <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
               <span>
-                تنبيه: احفظ النسخة على قرص خارجي أو وحدة USB منفصلة. عبارة المرور لا تُضمَّن داخل ملف النسخة.
+                تنبيه: احفظ النسخة على وسيط مشفر معتمد داخل مقر المكتب، وافصله عن الحاسوب بعد التحقق. لا تنقل النسخة خارج المقر دون اعتماد. عبارة المرور لا تُضمَّن داخل ملف النسخة.
               </span>
             </div>
           </div>
@@ -163,15 +180,17 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
           <form onSubmit={handleRestore} className="border border-[#E2E8F0] rounded-lg p-4 space-y-3">
             <h3 className="text-sm font-bold text-[#1F2937]">2. استعادة قاعدة البيانات من نسخة احتياطية</h3>
             <p className="text-xs text-[#64748B]">
-              يتم فحص التشفير والمخطط وبنية المفاتيح وسلامة SQLite قبل الاستبدال مع الاحتفاظ بنسخة رجوع من القاعدة الحالية.
+              يتم فحص التشفير ووجود جداول وأعمدة التطبيق ومخالفات المفاتيح الأجنبية وسلامة SQLite قبل الاستبدال مع الاحتفاظ بنسخة رجوع من القاعدة الحالية. لا يثبت ذلك سلامة جميع القيود والبيانات. أدخل عبارة النسخة وقت إنشائها؛ إذا اختلفت عن عبارة القاعدة، افتح القاعدة أولاً بعبارتها الحالية.
             </p>
 
+            <BackupSizeWarning />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-[#1F2937] mb-1">ملف النسخة (.db.enc)</label>
                 <input
                   type="file"
                   accept=".enc,.db,.db.enc"
+                  disabled={restoring}
                   onChange={handleFileSelect}
                   className="block w-full text-xs text-[#475569] file:ml-2 file:py-1.5 file:px-3 file:rounded-md file:border file:border-[#CBD5E1] file:bg-slate-50 file:text-xs file:font-semibold file:text-[#1F2937] hover:file:bg-slate-100"
                 />
