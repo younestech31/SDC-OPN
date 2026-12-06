@@ -32,7 +32,7 @@
 | ~~ربط loopback افتراضي + وضع شبكي صريح~~ ✅ SEC-01 (PR #7) | SEC-01 ✅ / SEC-02 مفتوح | `security/local-runtime-hardening` |
 | ~~سيناريوهات نسخ/استعادة + أمانة المفاتيح~~ ✅ SEC-05 (PR #8) — SEC-08 وجهاز نظيف مفتوحان | SEC-05 ✅ / SEC-08 مفتوح | `security/backup-restore-validation` |
 | ~~اختبارات Origin/الجلسات~~ ✅ (PR #9) — رسائل الخطأ (SEC-07) مفتوحة | SEC-02 ✅ / SEC-07 مفتوح | `security/local-runtime-hardening` |
-| ~~نظام المرفقات (خلفية)~~ ✅ (PR #10) — الواجهة SEC-06b مفتوحة | SEC-06 ✅ / SEC-06b مفتوح | `security/attachments-backend` |
+| ~~نظام المرفقات~~ ✅ (PR #10 خلفية + PR #11 واجهة الملفات) | SEC-06 ✅ / SEC-06b ✅ (بقية الوحدات تالية) | `security/attachments-*` |
 
 ## 3. المرحلة 3 — سلامة العمليات المالية (P0)
 
