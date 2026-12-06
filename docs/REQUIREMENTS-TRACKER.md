@@ -31,7 +31,7 @@
 | SEC-02 | اختبارات Origin/CSRF/الجلسات/مقاومة التخمين | `Hosting/OriginGuard.cs` + `OriginGuardTests` + `SessionSecurityTests` | 8 قواعد أصلية + حقائق جلسات | مكتمل | PR #9 / `a5cb0af` |
 | SEC-05 | تحقق النسخ/الاستعادة: تلف، نقص، مخطط قديم، جهاز نظيف | `SqliteBackupRestoreService` | `BackupRestoreValidationTests` (10 سيناريوهات) — جهاز نظيف في WIN-* | مكتمل (جزئي) | PR #8 / `704dee8` |
 | SEC-06 | نظام المرفقات — الخلفية (تخزين مشفّر/تحقق/ربط/نسخ تلقائي) | `attachments` v20 + `AttachmentValidator` + endpoints | `AttachmentSystemTests` + ك objs v20 | مكتمل (خلفية) | PR #10 |
-| SEC-06b | واجهة رفع/تنزيل المرفقات في الوحدات المعنية | واجهة React | اختبارات واجهة | مفتوح | فرع منفصل |
+| SEC-06b | واجهة رفع/تنزيل المرفقات (وحدة الملفات — لوحات بقية الوحدات تالية) | `AttachmentPanel.tsx` + client | 5 حقائق vitest | مكتمل (جدا) | PR #11 / `ec19fb9` |
 | SEC-08 | إثبات خلو النسخة من مفاتيح/عبارات قابلة للاستخراج | `SqliteBackupRestoreService` | فحص بايتات النسخة | مكتمل | PR #9 / `a5cb0af` |
 | FIN-R01 | حزمة تراجع مالية تكاملية عابرة للمسارات | `tests/Acceptance` | تغطية FIN-01..17 | مفتوح | `quality/financial-regression-suite` |
 | WIN-01..05 | قبول ويندوز: جهاز نظيف، مثبّت، WebView2، ترقيات، سيناريو كامل | `NotaryPro.Desktop`, `scripts` | قائمة §TEST-STRATEGY-6 | مفتوح | `quality/windows-acceptance` |

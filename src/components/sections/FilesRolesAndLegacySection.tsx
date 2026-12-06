@@ -10,6 +10,7 @@ import type {
 } from '../../types/compta.js';
 import { LABELS, isolateLtr, todayIso } from '../../utils/format.js';
 import { AmountInput, CodeValue, DateValue, DzdAmount } from '../BidiPrimitives.js';
+import { AttachmentPanel } from '../AttachmentPanel.js';
 
 interface Props {
   snapshot: WorkspaceSnapshotDto;
@@ -252,27 +253,30 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
         </div>
 
         {selectedFile && (
-          <div className="flex items-center gap-2 text-xs">
-            <span className="font-semibold text-[#475569]">
-              الملف المحدد: <CodeValue value={selectedFile.reference} className="font-bold text-[#203A5C]" />
-            </span>
-            <button
-              type="button"
-              disabled={busy || selectedFile.status !== 'Open'}
-              onClick={() => handleFileStatus('Closed')}
-              className="h-8 px-3 rounded-lg border border-[#203A5C] text-[#203A5C] font-semibold disabled:opacity-40"
-            >
-              إغلاق الملف
-            </button>
-            <button
-              type="button"
-              disabled={busy || selectedFile.status === 'Archived'}
-              onClick={() => handleFileStatus('Archived')}
-              className="h-8 px-3 rounded-lg border border-slate-400 text-slate-700 font-semibold disabled:opacity-40"
-            >
-              أرشفة الملف
-            </button>
-          </div>
+          <>
+            <div className="flex items-center gap-2 text-xs">
+              <span className="font-semibold text-[#475569]">
+                الملف المحدد: <CodeValue value={selectedFile.reference} className="font-bold text-[#203A5C]" />
+              </span>
+              <button
+                type="button"
+                disabled={busy || selectedFile.status !== 'Open'}
+                onClick={() => handleFileStatus('Closed')}
+                className="h-8 px-3 rounded-lg border border-[#203A5C] text-[#203A5C] font-semibold disabled:opacity-40"
+              >
+                إغلاق الملف
+              </button>
+              <button
+                type="button"
+                disabled={busy || selectedFile.status === 'Archived'}
+                onClick={() => handleFileStatus('Archived')}
+                className="h-8 px-3 rounded-lg border border-slate-400 text-slate-700 font-semibold disabled:opacity-40"
+              >
+                أرشفة الملف
+              </button>
+            </div>
+            <AttachmentPanel linkedType="file" linkedId={selectedFile.id} onError={onError} />
+          </>
         )}
       </div>
 
