@@ -67,7 +67,7 @@ public static class SqliteBackupRestoreService
                     System.Globalization.CultureInfo.InvariantCulture);
                 SqliteSchemaMigrator.ApplyPending(destination, version, cancellationToken);
                 VerifyMappedTablesAndColumns(destination);
-                VerifyCriticalTriggerPresence(destination);
+                VerifyCriticalTriggerDefinitions(destination);
                 VerifyEncryptedDatabase(destination);
             }, CancellationToken.None).ConfigureAwait(false);
 
@@ -216,11 +216,12 @@ public static class SqliteBackupRestoreService
     }
 
     /// <summary>
-    /// Reject an upgraded staging database missing selected protection triggers
-    /// or having one attached to a different table. Name and table checks do not
-    /// establish trigger semantics, other constraints, or data correctness.
+    /// Compare selected triggers to their migration definitions as stored by the
+    /// same SQLite runtime in memory. This is deliberately fail-closed, so even
+    /// an equivalent reformat of these definitions can be rejected. It does not
+    /// validate other triggers, constraints, other schema objects or all data.
     /// </summary>
-    private static void VerifyCriticalTriggerPresence(SqliteConnection connection)
+    private static void VerifyCriticalTriggerDefinitions(SqliteConnection connection)
     {
         (string Name, string Table)[] required =
         [
@@ -230,18 +231,48 @@ public static class SqliteBackupRestoreService
             ("TR_ledger_entries_immutable_core", "ledger_entries"),
             ("TR_attachments_immutable", "attachments"),
         ];
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = $name AND tbl_name = $table;";
-        var name = command.Parameters.Add("$name", SqliteType.Text);
-        var table = command.Parameters.Add("$table", SqliteType.Text);
-        foreach (var requiredTrigger in required)
+
+        // Ask SQLite itself to serialize the canonical migration definitions;
+        // this avoids inventing a SQL parser and avoids touching the staged data.
+        using var reference = new SqliteConnection("Data Source=:memory:;Pooling=False");
+        reference.Open();
+        using (var create = reference.CreateCommand())
         {
-            name.Value = requiredTrigger.Name;
-            table.Value = requiredTrigger.Table;
-            if (Convert.ToInt64(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) != 1)
-                throw new InvalidDataException("The restored database is missing a required protection trigger.");
+            create.CommandText = """
+                CREATE TABLE audit_log (id TEXT, detail TEXT);
+                CREATE TABLE ledger_entries (id TEXT, treasury_account_id TEXT, direction TEXT, amount_centimes INTEGER, occurred_on TEXT);
+                CREATE TABLE attachments (id TEXT, linked_type TEXT, linked_id TEXT, sha256 TEXT, content BLOB);
+                """;
+            create.ExecuteNonQuery();
+            foreach (var item in required)
+            {
+                create.CommandText = SqliteSchemaMigrator.GetRequiredTriggerSql(item.Name);
+                create.ExecuteNonQuery();
+            }
+        }
+
+        using var expected = reference.CreateCommand();
+        using var actual = connection.CreateCommand();
+        expected.CommandText = actual.CommandText =
+            "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = $name AND tbl_name = $table;";
+        expected.Parameters.Add("$name", SqliteType.Text);
+        expected.Parameters.Add("$table", SqliteType.Text);
+        actual.Parameters.Add("$name", SqliteType.Text);
+        actual.Parameters.Add("$table", SqliteType.Text);
+        foreach (var item in required)
+        {
+            expected.Parameters["$name"].Value = actual.Parameters["$name"].Value = item.Name;
+            expected.Parameters["$table"].Value = actual.Parameters["$table"].Value = item.Table;
+            var expectedSql = expected.ExecuteScalar() as string;
+            var actualSql = actual.ExecuteScalar() as string;
+            if (expectedSql is null || actualSql is null ||
+                !string.Equals(NormalizeSqlLineEndings(expectedSql), NormalizeSqlLineEndings(actualSql), StringComparison.Ordinal))
+                throw new InvalidDataException("The restored database has a missing or unexpected protection trigger definition.");
         }
     }
+
+    private static string NormalizeSqlLineEndings(string sql) =>
+        sql.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Trim();
 
     private static void SetJournalMode(SqliteConnection connection, string expectedMode)
     {

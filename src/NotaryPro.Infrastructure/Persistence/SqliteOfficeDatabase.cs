@@ -2269,6 +2269,21 @@ internal static class SqliteSchemaMigrator
             ]),
     ];
 
+    // Use the very same migration definitions when validating critical
+    // triggers on a restored staging database; never duplicate their SQL.
+    internal static string GetRequiredTriggerSql(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        var prefix = $"CREATE TRIGGER IF NOT EXISTS {name}";
+        var matches = Migrations.SelectMany(migration => migration.Commands)
+            .Where(sql => sql.StartsWith(prefix, StringComparison.Ordinal)
+                && sql.Length > prefix.Length && char.IsWhiteSpace(sql[prefix.Length]))
+            .ToArray();
+        if (matches.Length != 1)
+            throw new InvalidOperationException("A required trigger does not have exactly one migration definition.");
+        return matches[0];
+    }
+
     public static void ApplyPending(
         SqliteConnection connection,
         int currentVersion,
