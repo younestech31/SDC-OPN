@@ -273,12 +273,14 @@ api.AddEndpointFilter(async (invocationContext, next) =>
     try
     {
         var result = await next(invocationContext);
-        await TryAuditAsync(vault, label, "Success", 200, httpContext.RequestAborted);
+        var outcome = AuditOutcome.FromResult(result, httpContext.Response.StatusCode);
+        await TryAuditAsync(vault, label, outcome.Outcome, outcome.HttpStatus, httpContext.RequestAborted);
         return result;
     }
     catch (Exception ex) when (ex is not OperationCanceledException || !httpContext.RequestAborted.IsCancellationRequested)
     {
-        await TryAuditAsync(vault, label, "Failure", 400, CancellationToken.None, ex.GetType().Name);
+        var outcome = AuditOutcome.FromException(ex);
+        await TryAuditAsync(vault, label, outcome.Outcome, outcome.HttpStatus, CancellationToken.None, ex.GetType().Name);
         throw;
     }
 });
