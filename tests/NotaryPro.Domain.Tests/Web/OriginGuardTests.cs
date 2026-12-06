@@ -88,6 +88,41 @@ public sealed class OriginGuardMiddlewareTests
         Assert.Equal(2, called);
     }
 
+    [Fact]
+    public async Task LoopbackProxyHeaders_AllowMatchingOrigin_AndStillRejectCrossOrigin()
+    {
+        var options = Microsoft.Extensions.Options.Options.Create(
+            ProxyTrustConfiguration.BuildForwardedHeadersOptions(_ => null));
+        var forwarded = new Microsoft.AspNetCore.HttpOverrides.ForwardedHeadersMiddleware(
+            ctx => new OriginGuardMiddleware(_ => Task.CompletedTask).InvokeAsync(ctx),
+            new Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory(),
+            options);
+
+        var matching = NewContext("POST", "/api/auth/init");
+        matching.Connection.RemoteIpAddress = System.Net.IPAddress.Loopback;
+        matching.Request.Headers.Origin = "https://preview.example.run.app";
+        matching.Request.Headers["X-Forwarded-Proto"] = "https";
+        matching.Request.Headers["X-Forwarded-Host"] = "preview.example.run.app";
+        await forwarded.Invoke(matching);
+        Assert.Equal(200, matching.Response.StatusCode);
+
+        var crossOrigin = NewContext("POST", "/api/auth/init");
+        crossOrigin.Connection.RemoteIpAddress = System.Net.IPAddress.Loopback;
+        crossOrigin.Request.Headers.Origin = "https://evil.example";
+        crossOrigin.Request.Headers["X-Forwarded-Proto"] = "https";
+        crossOrigin.Request.Headers["X-Forwarded-Host"] = "preview.example.run.app";
+        await forwarded.Invoke(crossOrigin);
+        Assert.Equal(403, crossOrigin.Response.StatusCode);
+
+        var untrustedRemote = NewContext("POST", "/api/auth/init");
+        untrustedRemote.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("198.51.100.25");
+        untrustedRemote.Request.Headers.Origin = "https://evil.example";
+        untrustedRemote.Request.Headers["X-Forwarded-Proto"] = "https";
+        untrustedRemote.Request.Headers["X-Forwarded-Host"] = "evil.example";
+        await forwarded.Invoke(untrustedRemote);
+        Assert.Equal(403, untrustedRemote.Response.StatusCode);
+    }
+
     private static Microsoft.AspNetCore.Http.DefaultHttpContext NewContext(string method, string path)
     {
         var context = new DefaultHttpContext();
@@ -98,5 +133,40 @@ public sealed class OriginGuardMiddlewareTests
         context.Response.Body = new MemoryStream();
         context.RequestServices = new ServiceCollection().AddOptions().BuildServiceProvider();
         return context;
+    }
+}
+
+public sealed class ProxyTrustConfigurationTests
+{
+    [Fact]
+    public void StandaloneEnvironment_DoesNotTrustProxyHeadersByDefault()
+    {
+        Assert.False(ProxyTrustConfiguration.ShouldTrustLoopbackProxy(_ => null));
+    }
+
+    [Fact]
+    public void ExplicitOptIn_EnablesLoopbackProxyTrust()
+    {
+        Assert.True(ProxyTrustConfiguration.ShouldTrustLoopbackProxy(name =>
+            name == ProxyTrustConfiguration.TrustLoopbackProxyVariable ? "1" : null));
+    }
+
+    [Fact]
+    public void HostedPreviewEnvironment_EnablesLoopbackProxyTrustUnlessExplicitlyDisabled()
+    {
+        Assert.True(ProxyTrustConfiguration.ShouldTrustLoopbackProxy(name => name switch
+        {
+            "APPLET_ID" => "demo-applet",
+            "NGINX_PORT" => "8080",
+            _ => null,
+        }));
+
+        Assert.False(ProxyTrustConfiguration.ShouldTrustLoopbackProxy(name => name switch
+        {
+            "APPLET_ID" => "demo-applet",
+            "NGINX_PORT" => "8080",
+            ProxyTrustConfiguration.TrustLoopbackProxyVariable => "0",
+            _ => null,
+        }));
     }
 }

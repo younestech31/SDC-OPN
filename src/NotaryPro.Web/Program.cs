@@ -105,7 +105,14 @@ app.Use(async (context, next) =>
     await next();
 });
 
-// Reject browser mutations from other origins; proxy headers are not trusted.
+// Trust X-Forwarded-Proto/Host strictly from loopback proxies when running behind
+// Google AI Studio / Cloud Run nginx or when explicitly opted in via SDC_OPN_TRUST_LOOPBACK_PROXY=1.
+if (ProxyTrustConfiguration.ShouldTrustLoopbackProxy())
+{
+    app.UseForwardedHeaders(ProxyTrustConfiguration.BuildForwardedHeadersOptions());
+}
+
+// Reject browser mutations from other origins.
 app.UseMiddleware<OriginGuardMiddleware>();
 
 // API failures use fixed public messages; raw exceptions are never returned.

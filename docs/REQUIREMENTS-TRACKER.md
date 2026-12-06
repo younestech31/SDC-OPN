@@ -28,7 +28,7 @@
 | ID | الوصف | الملفات/الطبقات | اختبارات القبول | الحالة | الفرع المقترح |
 | --- | --- | --- | --- | --- | --- |
 | SEC-01 | ربط loopback افتراضي + وضع شبكي صريح موثّق | `Hosting/ListenConfiguration.cs`, `Program.cs`, `run-dotnet.mjs`, `vite.config.ts` | `ListenConfigurationTests` (18 حالة) | مكتمل | PR #7 / `d85a03c` |
-| SEC-02 | اختبارات Origin/CSRF/الجلسات/مقاومة التخمين | `Hosting/OriginGuard.cs` + `OriginGuardTests` + `SessionSecurityTests` | اختبارات أصل وجلسات؛ قبول الوكيل والمتصفح الكامل مفتوح | جزئي | PR #9 و#16 |
+| SEC-02 | اختبارات Origin/CSRF/الجلسات/مقاومة التخمين | `Hosting/OriginGuard.cs` + `Hosting/ProxyTrustConfiguration.cs` + `OriginGuardTests` + `SessionSecurityTests` | اختبارات أصل ووكيل حلقة محلية وجلسات؛ القبول الكامل للنظام والمراجعة المستقلة مفتوحان | جزئي | PR #9 و#16 + متابعة الوكيل |
 | SEC-02c | مصادقة قفل مساحة العمل وعدم الإيحاء بالقفل عند الفشل | `Program.cs`, `WorkspaceVaultManager`, `App.tsx` | HTTP فعلي ببيانات اصطناعية، رمز قديم/منتهي، اختبار الواجهة؛ مراجعة مستقلة مطلوبة | قيد التنفيذ | PR #19 / `39e52c6` |
 | SEC-02d | إعادة التحقق من الجلسة المحمية داخل بوابة دورة الحياة | `SessionBoundWorkspace` و`WorkspaceVaultManager` ومرشح `/api` | إعادة إنتاج حتمية وتحقق HTTP وCI؛ مراجعة بقية دورة الحياة ومراجعة مستقلة مفتوحتان | قيد المراجعة | PR #19 / [Issue #20](https://github.com/younestech31/SDC-OPN/issues/20) |
 | SEC-02e | حماية عمل استجابة دورة الحياة وتدقيق إعادة المفتاح من الاستبدال المتزامن | `WorkspaceVaultManager`, `Program.cs` | إعادة إنتاج اصطناعية، تسلسل وقفل وإلغاء وHTTP؛ مراجعة مستقلة وسباق HTTP والتسليم مفتوحة | قيد المراجعة | PR #19 / [Issue #22](https://github.com/younestech31/SDC-OPN/issues/22) |
@@ -53,7 +53,7 @@
 
 | ID | الوصف | اختبارات القبول | الحالة | الفرع المقترح |
 | --- | --- | --- | --- | --- |
-| DOC-01 | Spike QuestPDF (عربي/RTL/جداول/خطوط/ترقيم/رخصة) | ملف PDF نموذجي مُتحقَّق منه بصريًا | مفتوح | `feature/questpdf-foundation` |
+| DOC-01 | Spike QuestPDF (عربي/RTL/جداول/خطوط/ترقيم/رخصة) | تجربة معزولة ومراجعة بصرية (`QuestPdfSpikeTests`, `DOC-01-QUESTPDF-SPIKE.md`) — بانتظار اعتماد بوابة الترخيص | قيد المراجعة | `feature/questpdf-foundation` |
 | DOC-02 | تأسيس `IDocumentGenerationService` + `QuestPdfRenderer` | بناء + اختبار توليد | مفتوح | `feature/questpdf-foundation` |
 | DOC-03 | محرّر قوالب مكوّنات مقنّن + إصدارات (لا HTML مفتوح) | إصدار بلا تنفيذ برمجي | مفتوح | `feature/document-template-designer` |
 | DOC-04 | أرشفة الصادرين: PDF + SHA-256 + لقطة + تدقيق + تصحيحات مرتبطة | بصمة + سلسلة تصحيح | مفتوح | `feature/issued-document-archive` |

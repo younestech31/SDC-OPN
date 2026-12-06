@@ -14,7 +14,7 @@ public sealed class OriginGuardMiddleware(RequestDelegate next)
             && context.Request.Headers.TryGetValue("Origin", out var originValues))
         {
             var verdict = OriginGuard.Evaluate(
-                originValues.ToString(), context.Request.Scheme, context.Request.Host.Value);
+                originValues.ToString(), context.Request.Scheme, context.Request.Host.Value ?? string.Empty);
             if (verdict != OriginVerdict.Allowed)
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
