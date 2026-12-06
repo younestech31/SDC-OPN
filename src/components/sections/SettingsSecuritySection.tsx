@@ -95,7 +95,7 @@ export const SettingsSecuritySection: React.FC<Props> = ({ snapshot, onUpdated, 
       if (!result.rekeyed) {
         throw new Error('لم يُنفَّذت إعادة التشفير — تأكد من الباسورد الحالي.');
       }
-      onUpdated({ ...snapshot }, 'تم إعادة تشفير قاعدة البيانات بنجاح — النسخ القديمة لم تعد صالحة.');
+      onUpdated({ ...snapshot }, 'تم تغيير عبارة مرور القاعدة. النسخ السابقة تبقى بعبارة المرور المستخدمة عند إنشائها.');
       setCurrentPass('');
       setNewPass('');
       setConfirmPass('');
@@ -224,8 +224,8 @@ export const SettingsSecuritySection: React.FC<Props> = ({ snapshot, onUpdated, 
             <h3 className="text-sm font-bold text-[#1F2937]">2. النسخ الاحتياطي المشفّر (MVP-04)</h3>
           </div>
           <p className="text-xs text-[#64748B] leading-relaxed">
-            نسخة واحدة مشفّرة بـ AES-256-GCM تتضمن قاعدة البيانات + ملفات الأدلة. لا يمكن فتح نسخة قديمة بعد
-            تغيير الباسورد.
+            النسخة الاحتياطية قاعدة بيانات مشفّرة تتضمن المرفقات المخزّنة داخلها. كل نسخة تحتاج عبارة المرور
+            التي استُخدمت عند إنشائها، حتى بعد تغيير عبارة مرور القاعدة الحالية.
           </p>
           <button
             type="button"
@@ -249,8 +249,8 @@ export const SettingsSecuritySection: React.FC<Props> = ({ snapshot, onUpdated, 
           {!rekeyOpen ? (
             <>
               <p className="text-xs text-[#64748B] leading-relaxed">
-                تغيير باسورد النسخ الاحتياطي يُعيد تشفير القاعدة الحالية فوراً (SQLite rekey). النسخ القديمة تصبح
-                غير صالحة تلقائياً. الجلسة الحالية تبقى مفتوحة، والنسخ الاحتياطي يُصدَّر بالباسورد الجديد.
+                تغيير عبارة المرور يعيد تشفير القاعدة الحالية. النسخ التي أُنشئت سابقاً لا تتغير وتبقى بحاجة
+                لعبارة المرور القديمة عند استعادتها؛ احتفظ بها بأمان. النسخ الجديدة تستخدم العبارة الجديدة.
               </p>
               <button
                 type="button"
