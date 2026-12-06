@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using NotaryPro.Domain.Files;
+using NotaryPro.Domain.Treasury;
 using NotaryPro.Infrastructure.Persistence;
 
 namespace NotaryPro.Domain.Tests.Infrastructure;
@@ -287,6 +288,22 @@ public sealed class SqliteSchemaMigrationTests
             if (Directory.Exists(directory))
                 Directory.Delete(directory, recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task UpgradedVersionOneDatabase_CanReadReconciliationLines()
+    {
+        var path = NewDatabasePath();
+        try
+        {
+            await CreateVersionOneDatabaseAsync(path, Guid.NewGuid());
+            using var database = new SqliteOfficeDatabase(path, Key);
+            await database.InitializeAsync(CancellationToken);
+            var repository = new SqliteTreasuryReconciliationRepository(database);
+            var account = await repository.GetAccountIdAsync(TreasuryAccountCode.OPN, CancellationToken);
+            Assert.Empty(await repository.ListStatementLinesByAccountAsync(account, CancellationToken));
+        }
+        finally { DeleteDatabaseFiles(path); }
     }
 
     private static async Task CreateVersionOneDatabaseAsync(string path, Guid fileId)
