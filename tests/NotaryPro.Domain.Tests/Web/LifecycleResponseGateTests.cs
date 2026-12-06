@@ -122,6 +122,62 @@ public sealed class LifecycleResponseGateTests
     }
 
     [Fact]
+    public async Task CancelledRestoreResponse_DoesNotRollBackRestore_AndGateIsReusable()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"SYN-lifecycle-restore-cancel-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            using var vault = new WorkspaceVaultManager(Path.Combine(root, "office.db"), Path.Combine(root, "backups"));
+            var (first, _) = await vault.InitOrUnlockAsync(Key, true, Ct);
+            var backup = await vault.ExportBackupAsync(Ct);
+            using var cancel = new CancellationTokenSource();
+            var entered = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var restore = vault.RestoreWithResponseAsync(Key, backup.Base64Content, async (token, _, _, ct) =>
+            {
+                entered.SetResult(token);
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                return true;
+            }, cancel.Token);
+            var restoredToken = await entered.Task.WaitAsync(Ct);
+            cancel.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => restore);
+            Assert.False(await vault.ValidateSessionTokenAsync(first, Ct));
+            Assert.True(await vault.ValidateSessionTokenAsync(restoredToken, Ct));
+            Assert.NotEmpty(Directory.GetFiles(root, "office.db.pre-restore-*.db"));
+            Assert.True(await vault.ExecuteWithSessionAsync(restoredToken, (_, _) => Task.FromResult(true), Ct));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public async Task CancelledRekeyAudit_DoesNotUndoRekey_AndGateIsReusable()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"SYN-lifecycle-rekey-cancel-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            using var vault = new WorkspaceVaultManager(Path.Combine(root, "office.db"), Path.Combine(root, "backups"));
+            var (token, _) = await vault.InitOrUnlockAsync(Key, true, Ct);
+            using var cancel = new CancellationTokenSource();
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var rekey = vault.RekeyWithActiveSessionAsync(Key, NewKey, async (_, ct) =>
+            {
+                entered.SetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+            }, cancel.Token);
+            await entered.Task.WaitAsync(Ct);
+            cancel.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => rekey);
+            Assert.True(await vault.ValidateSessionTokenAsync(token, Ct));
+            await vault.LockAsync(Ct);
+            var (next, _) = await vault.InitOrUnlockAsync(NewKey, false, Ct);
+            Assert.True(await vault.ValidateSessionTokenAsync(next, Ct));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
     public async Task CancelledResponseCallback_ReleasesGateWithoutUndoingInitialization()
     {
         var root = Path.Combine(Path.GetTempPath(), $"SYN-lifecycle-cancel-{Guid.NewGuid():N}");
