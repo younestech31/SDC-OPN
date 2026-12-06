@@ -55,4 +55,36 @@ describe('old-session response handling', () => {
     await expect(result).rejects.toThrow('جلسة سابقة');
     expect(getToastSnapshot()).toHaveLength(0);
   });
+  it('treats even reinstallation of the same token as a new generation', async () => {
+    setSessionToken('SYN-OLD');
+    const response = deferred<Response>();
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(response.promise));
+    const result = comptaApi.getWorkspace();
+    setSessionToken(null);
+    setSessionToken('SYN-OLD');
+    response.resolve(new Response(JSON.stringify({ snapshot: {} }), { status: 200 }));
+    await expect(result).rejects.toThrow('جلسة سابقة');
+  });
+
+  it('does not expose a network error from an obsolete session', async () => {
+    setSessionToken('SYN-OLD');
+    const response = deferred<Response>();
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(response.promise));
+    const result = comptaApi.seedSynthetic();
+    setSessionToken('SYN-NEW');
+    response.reject(new Error('SYN old network detail'));
+    await expect(result).rejects.toThrow('جلسة سابقة');
+    expect(getToastSnapshot()).toHaveLength(0);
+  });
+
+  it('leaves lifecycle requests able to issue their own sessions', async () => {
+    setSessionToken('SYN-OLD');
+    const response = deferred<Response>();
+    vi.stubGlobal('fetch', vi.fn().mockReturnValue(response.promise));
+    const result = comptaApi.unlockDatabase('SYN-key');
+    setSessionToken(null);
+    response.resolve(new Response(JSON.stringify({ token: 'SYN-NEW', snapshot: {} }), { status: 200 }));
+    await expect(result).resolves.toMatchObject({ token: 'SYN-NEW' });
+  });
+
 });
