@@ -193,7 +193,9 @@ public sealed class AttachmentSystemTests
             using var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(path, Key);
             using var command = connection.CreateCommand();
             command.CommandText = "UPDATE attachments SET linked_id = 'SYN-TAMPERED' WHERE id = $id;";
-            command.Parameters.AddWithValue("$id", id.ToString("D"));
+            // Bind the Guid itself so the parameter uses the same canonical TEXT
+            // form EF stored (string formatting may differ in case).
+            command.Parameters.AddWithValue("$id", id);
             var ex = Assert.Throws<Microsoft.Data.Sqlite.SqliteException>(() => command.ExecuteNonQuery());
             Assert.Contains("immutable", ex.Message, StringComparison.OrdinalIgnoreCase);
         }

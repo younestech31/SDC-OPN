@@ -113,10 +113,11 @@ public static class AttachmentValidator
             builder.Append(ch);
         }
 
-        var sanitized = builder.ToString().Trim().Trim('.');
+        // Trim only trailing dots — a leading dot is kept and prefixed so a
+        // hidden-file style name is never presented as such.
+        var sanitized = builder.ToString().Trim().TrimEnd('.');
         if (sanitized.Length == 0)
             return "attachment";
-        // Never let a hidden-file style name through.
         return sanitized.StartsWith('.') ? $"file{sanitized}" : sanitized;
     }
 
