@@ -1,0 +1,124 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using NotaryPro.Web.Services;
+
+namespace NotaryPro.Domain.Tests.Web;
+
+/// <summary>Actual Kestrel process, loopback only, isolated synthetic database.</summary>
+public sealed class SessionLockHttpTests
+{
+    private const string Passphrase = "SYN-http-lock-passphrase-2026";
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Lock_RequiresCurrentSession_AndCannotRevokeANewerSession()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"SYN-lock-http-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        Process? server = null;
+        try
+        {
+            var repo = FindRepositoryRoot();
+            var configuration = Directory.GetParent(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar))!.Name;
+            var appDll = Path.Combine(repo, "src", "NotaryPro.Web", "bin", configuration, "net10.0", "NotaryPro.Web.dll");
+            Assert.True(File.Exists(appDll), "The Web project must be built before its HTTP integration test.");
+            var start = new ProcessStartInfo("dotnet")
+            {
+                UseShellExecute = false,
+                WorkingDirectory = repo,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            };
+            start.ArgumentList.Add(appDll);
+            start.Environment["ASPNETCORE_URLS"] = "http://127.0.0.1:0";
+            start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
+            start.Environment["Logging__LogLevel__Default"] = "Information";
+            start.Environment["COMPTA_DB_PATH"] = Path.Combine(root, "office.db");
+            start.Environment["COMPTA_BACKUP_DIR"] = Path.Combine(root, "backups");
+            server = Process.Start(start) ?? throw new InvalidOperationException("Synthetic HTTP server did not start.");
+            var listening = new TaskCompletionSource<Uri>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var stdout = Task.Run(async () =>
+            {
+                while (await server.StandardOutput.ReadLineAsync() is { } line)
+                {
+                    const string marker = "Now listening on: ";
+                    var index = line.IndexOf(marker, StringComparison.Ordinal);
+                    if (index >= 0 && Uri.TryCreate(line[(index + marker.Length)..].Trim(), UriKind.Absolute, out var address))
+                        listening.TrySetResult(address);
+                }
+            });
+            var stderr = server.StandardError.ReadToEndAsync(); // drain; never log input or process output
+            var address = await listening.Task.WaitAsync(TimeSpan.FromSeconds(60), Ct);
+            Assert.True(IPAddress.TryParse(address.Host, out var ip) && IPAddress.IsLoopback(ip));
+            using var handler = new HttpClientHandler { UseProxy = false };
+            using var client = new HttpClient(handler) { BaseAddress = address, Timeout = TimeSpan.FromSeconds(60) };
+
+            using var init = await client.PostAsJsonAsync("/api/auth/init", new { passphrase = Passphrase }, Ct);
+            Assert.Equal(HttpStatusCode.OK, init.StatusCode);
+            using var initialized = JsonDocument.Parse(await init.Content.ReadAsStringAsync(Ct));
+            var first = initialized.RootElement.GetProperty("token").GetString()!;
+
+            using var missing = await client.PostAsync("/api/auth/lock", null, Ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, missing.StatusCode);
+            using var forged = await SendLockAsync(client, new string('a', 64));
+            Assert.Equal(HttpStatusCode.Unauthorized, forged.StatusCode);
+            using var workspace = await SendWorkspaceAsync(client, first);
+            Assert.Equal(HttpStatusCode.OK, workspace.StatusCode);
+
+            using var locked = await SendLockAsync(client, first);
+            Assert.Equal(HttpStatusCode.OK, locked.StatusCode);
+            using var repeated = await SendLockAsync(client, first);
+            Assert.Equal(HttpStatusCode.Unauthorized, repeated.StatusCode);
+            using var unlock = await client.PostAsJsonAsync("/api/auth/unlock", new { passphrase = Passphrase }, Ct);
+            Assert.Equal(HttpStatusCode.OK, unlock.StatusCode);
+            using var unlocked = JsonDocument.Parse(await unlock.Content.ReadAsStringAsync(Ct));
+            var second = unlocked.RootElement.GetProperty("token").GetString()!;
+            Assert.NotEqual(first, second);
+            using var stale = await SendLockAsync(client, first);
+            Assert.Equal(HttpStatusCode.Unauthorized, stale.StatusCode);
+            using var currentWorkspace = await SendWorkspaceAsync(client, second);
+            Assert.Equal(HttpStatusCode.OK, currentWorkspace.StatusCode);
+            using var currentLock = await SendLockAsync(client, second);
+            Assert.Equal(HttpStatusCode.OK, currentLock.StatusCode);
+
+            // The reader tasks are drained after the process is stopped in finally.
+            _ = stdout;
+            _ = stderr;
+        }
+        finally
+        {
+            if (server is not null)
+            {
+                if (!server.HasExited) server.Kill(entireProcessTree: true);
+                await server.WaitForExitAsync(CancellationToken.None);
+                server.Dispose();
+            }
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static async Task<HttpResponseMessage> SendLockAsync(HttpClient client, string token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/lock");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return await client.SendAsync(request, Ct);
+    }
+
+    private static async Task<HttpResponseMessage> SendWorkspaceAsync(HttpClient client, string token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/workspace");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return await client.SendAsync(request, Ct);
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+            if (File.Exists(Path.Combine(directory.FullName, "ComptaOPN.sln"))) return directory.FullName;
+        throw new DirectoryNotFoundException("Synthetic test could not find the repository root.");
+    }
+}
