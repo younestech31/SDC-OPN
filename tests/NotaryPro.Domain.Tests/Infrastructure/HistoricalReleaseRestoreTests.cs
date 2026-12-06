@@ -19,7 +19,10 @@ public sealed class HistoricalReleaseRestoreTests
     {
         var fixtures = Environment.GetEnvironmentVariable("SDC_OPN_HISTORIC_FIXTURES");
         if (string.IsNullOrWhiteSpace(fixtures))
+        {
+            Assert.NotEqual("1", Environment.GetEnvironmentVariable("SDC_OPN_REQUIRE_HISTORIC_FIXTURES"));
             Assert.Skip("Historical fixture directory not configured; run scripts/build-historical-fixtures.mjs first.");
+        }
         var backup = Path.Combine(fixtures!, $"synthetic-v{version}.db");
         Assert.True(File.Exists(backup), $"Historical v{version} fixture is missing.");
         Assert.False(File.Exists(backup + "-wal"));

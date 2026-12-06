@@ -16,6 +16,8 @@ jobs:
   linux-dotnet-web-and-sqlcipher:
     name: Linux .NET 10 Web Server & SQLCipher v4 Tests (Schema v20)
     runs-on: ubuntu-latest
+    env:
+      SDC_OPN_REQUIRE_HISTORIC_FIXTURES: '1'
     steps:
       - name: Checkout repository with historical commits
         uses: actions/checkout@v4
@@ -56,6 +58,8 @@ jobs:
   windows-full-solution:
     name: Windows Full Solution Build (WPF Desktop + Web + Tests)
     runs-on: windows-latest
+    env:
+      SDC_OPN_REQUIRE_HISTORIC_FIXTURES: '1'
     steps:
       - name: Checkout repository with historical commits
         uses: actions/checkout@v4
