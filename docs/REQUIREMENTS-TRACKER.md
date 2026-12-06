@@ -19,7 +19,7 @@
 | DOCST-02 | P2 | معاينة A4/A5 + طباعة + DOCX انتقالي (يُزال لاحقًا) | `MinimalDocxWriter` | صلاحية ZIP | مكتمل (انتقالي) | PR #4 / `ef3cff6` |
 | TOAST-01 | P1 | إشعارات تفاعلية: مخزن + مضيف + ربط API تلقائي | `toastStore.ts`, `ToastHost.tsx`, `client.ts` | 6 حقائق (13/13) | مكتمل | PR #5 / `2679d29` |
 | DOC-ENG-01 | P0 | توثيق مواصفة محرك الوثائق وسياسة الترحيل | `docs/DOCUMENT-ENGINE.md` | — (توثيقي) | مكتمل | PR #6 |
-| DOCS-01 | P0 | توحيد الوثائق: خط أساس + معمارية + أمن + ثوابت + استراتيجية + خريطة + متتبع | `docs/*.md` + README + implementation-status | مطابقة v19 مُتحقَّق | مكتمل | PR #6 |
+| DOCS-01 | P0 | توحيد الوثائق: خط أساس + معمارية + أمن + ثوابت + استراتيجية + خريطة + متتبع | `docs/*.md` + README + implementation-status | مطابقة v19 وقت PR #6؛ المخطط الحالي v20 | مكتمل | PR #6 |
 
 ## ب. المتطلبات المفتوحة (مرتبة بالأولوية)
 
@@ -28,15 +28,16 @@
 | ID | الوصف | الملفات/الطبقات | اختبارات القبول | الحالة | الفرع المقترح |
 | --- | --- | --- | --- | --- | --- |
 | SEC-01 | ربط loopback افتراضي + وضع شبكي صريح موثّق | `Hosting/ListenConfiguration.cs`, `Program.cs`, `run-dotnet.mjs`, `vite.config.ts` | `ListenConfigurationTests` (18 حالة) | مكتمل | PR #7 / `d85a03c` |
-| SEC-02 | اختبارات Origin/CSRF/الجلسات/مقاومة التخمين | `Hosting/OriginGuard.cs` + `OriginGuardTests` + `SessionSecurityTests` | 8 قواعد أصلية + حقائق جلسات | مكتمل | PR #9 / `a5cb0af` |
-| SEC-05 | تحقق النسخ/الاستعادة: تلف، نقص، مخطط قديم، جهاز نظيف | `SqliteBackupRestoreService` | `BackupRestoreValidationTests` (10 سيناريوهات) — جهاز نظيف في WIN-* | مكتمل (جزئي) | PR #8 / `704dee8` |
-| SEC-06 | نظام المرفقات — الخلفية (تخزين مشفّر/تحقق/ربط/نسخ تلقائي) | `attachments` v20 + `AttachmentValidator` + endpoints | `AttachmentSystemTests` + ك objs v20 | مكتمل (خلفية) | PR #10 |
-| SEC-06b | واجهة رفع/تنزيل المرفقات (وحدة الملفات — لوحات بقية الوحدات تالية) | `AttachmentPanel.tsx` + client | 5 حقائق vitest | مكتمل (جدا) | PR #11 / `ec19fb9` |
-| SEC-08 | إثبات خلو النسخة من مفاتيح/عبارات قابلة للاستخراج | `SqliteBackupRestoreService` | فحص بايتات النسخة | مكتمل | PR #9 / `a5cb0af` |
+| SEC-02 | اختبارات Origin/CSRF/الجلسات/مقاومة التخمين | `Hosting/OriginGuard.cs` + `OriginGuardTests` + `SessionSecurityTests` | اختبارات أصل وجلسات؛ قبول الوكيل والمتصفح الكامل مفتوح | جزئي | PR #9 و#16 |
+| SEC-05 | تحقق النسخ/الاستعادة: سلامة الوجهة، مخطط قديم، انقطاع وجهاز نظيف | `SqliteBackupRestoreService`, `WorkspaceVaultManager` | اختبارات PR #8 و#19؛ القبول والقيود والمحاكاة القسرية مفتوحة | قيد التنفيذ | PR #8؛ PR #19 قيد المراجعة |
+| SEC-06 | نظام المرفقات — الخلفية (تخزين مشفّر/تحقق/ربط/نسخ تلقائي) | `attachments` v20 + `AttachmentValidator` + endpoints | `AttachmentSystemTests` + اختبارات مخطط v20 | مكتمل (خلفية) | PR #10 |
+| SEC-06b | واجهة رفع/تنزيل المرفقات (وحدة الملفات — لوحات بقية الوحدات تالية) | `AttachmentPanel.tsx` + client | 5 حقائق vitest | مكتمل (واجهة الملفات) | PR #11 / `ec19fb9` |
+| SEC-08 | فحص تسرّب عبارات ومحتوى في عينة نسخة مشفرة | `SqliteBackupRestoreService` | فحص بايتات اصطناعية محدودة، ليس برهاناً شاملاً | جزئي | PR #9 / `a5cb0af` |
+| SEC-03 / SEC-04 / SEC-07 / SEC-09 | إعادة المفتاح والانقطاع وثبات التدقيق وعدم تسريب الأخطاء | `VaultRekeySecurityTests`, `AuditOutcomeTests`, `ApiExceptionMiddlewareTests` | عينات محدودة؛ إلغاء/تعطل وSHM والتدقيق الذري والسجلات الكاملة مفتوحة | جزئي | PR #12، #15، #17، #18 |
 | FIN-R01 | حزمة تراجع مالية تكاملية عابرة للمسارات | `tests/Acceptance` | تغطية FIN-01..17 | مفتوح | `quality/financial-regression-suite` |
 | WIN-01..05 | قبول ويندوز: جهاز نظيف، مثبّت، WebView2، ترقيات، سيناريو كامل | `NotaryPro.Desktop`, `scripts` | قائمة §TEST-STRATEGY-6 | مفتوح | `quality/windows-acceptance` |
 
-### P1 — محرك الوثائق والقبول
+### P1 — محرك الوثائق
 
 | ID | الوصف | اختبارات القبول | الحالة | الفرع المقترح |
 | --- | --- | --- | --- | --- |
