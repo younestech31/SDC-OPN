@@ -103,6 +103,23 @@ public class SqliteTreasuryLedgerRepository : ITreasuryLedgerRepository
         }, cancellationToken);
     }
 
+    public Task<IReadOnlyList<LedgerEntry>> ListByDirectionAmountAndDateAsync(
+        LedgerDirection direction,
+        Money amount,
+        DateOnly occurredOn,
+        CancellationToken cancellationToken = default) =>
+        _database.WithContextAsync<IReadOnlyList<LedgerEntry>>(async (context, token) =>
+        {
+            var accountId = await GetAccountIdAsync(context, token);
+            var records = await context.LedgerEntries.AsNoTracking()
+                .Where(item => item.TreasuryAccountId == accountId
+                    && item.Direction == direction
+                    && item.AmountCentimes == amount.Centimes
+                    && item.OccurredOn == occurredOn)
+                .ToListAsync(token);
+            return records.Select(FromRecord).ToArray();
+        }, cancellationToken);
+
     public Task<Money> GetPostedBalanceAsync(CancellationToken cancellationToken = default) =>
         _database.WithContextAsync(async (context, token) =>
         {

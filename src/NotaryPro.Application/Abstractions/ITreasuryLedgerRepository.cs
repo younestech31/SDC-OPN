@@ -10,5 +10,8 @@ public interface ITreasuryLedgerRepository
     Task UpdateAsync(LedgerEntry entry, CancellationToken cancellationToken = default);
     Task<LedgerEntry?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<LedgerEntry>> ListRecentAsync(int take, CancellationToken cancellationToken = default);
+    // Read-only query; workflow policies such as duplicate rejection stay above the repository.
+    Task<IReadOnlyList<LedgerEntry>> ListByDirectionAmountAndDateAsync(
+        LedgerDirection direction, Money amount, DateOnly occurredOn, CancellationToken cancellationToken = default);
     Task<Money> GetPostedBalanceAsync(CancellationToken cancellationToken = default);
 }
