@@ -208,12 +208,13 @@ public sealed class SqliteSchemaMigrationTests
     }
 
     [Fact]
-    public async Task FailedMigration_RollsBackSchemaAndLeavesVersionOneUntouched()
+    public async Task FailedMigration_RollsBackSchema_AndRetryPreservesVersionOneData()
     {
         var path = NewDatabasePath();
+        var fileId = Guid.NewGuid();
         try
         {
-            await CreateVersionOneDatabaseAsync(path, Guid.NewGuid());
+            await CreateVersionOneDatabaseAsync(path, fileId);
             using (var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(path, Key))
             {
                 using var blocker = connection.CreateCommand();
@@ -230,12 +231,29 @@ public sealed class SqliteSchemaMigrationTests
                 await Assert.ThrowsAsync<SqliteException>(() => database.InitializeAsync(CancellationToken));
             }
 
-            using var verification = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(path, Key);
-            Assert.Equal(1, ReadUserVersion(verification));
-            Assert.Equal(0L, ExecuteScalarLong(
-                verification,
-                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations';"));
-            Assert.Equal(1L, ExecuteScalarLong(verification, "SELECT COUNT(*) FROM office_files;"));
+            using (var verification = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(path, Key))
+            {
+                Assert.Equal(1, ReadUserVersion(verification));
+                Assert.Equal(0L, ExecuteScalarLong(
+                    verification,
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations';"));
+                Assert.Equal(1L, ExecuteScalarLong(verification, "SELECT COUNT(*) FROM office_files;"));
+                using var unblock = verification.CreateCommand();
+                unblock.CommandText = "DROP INDEX IX_schema_migrations_applied_at_utc; DROP TABLE migration_test_blocker;";
+                unblock.ExecuteNonQuery();
+            }
+
+            using (var retry = new SqliteOfficeDatabase(path, Key))
+            {
+                await retry.InitializeAsync(CancellationToken);
+                await retry.InitializeAsync(CancellationToken);
+                var existing = await new SqliteOfficeFileRepository(retry).GetByIdAsync(fileId, CancellationToken);
+                Assert.NotNull(existing);
+                Assert.Equal("SYN-V1-PRESERVE", existing.Reference);
+            }
+            using var upgraded = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabaseReadOnly(path, Key);
+            Assert.Equal(20, ReadUserVersion(upgraded));
+            Assert.Equal(19L, ExecuteScalarLong(upgraded, "SELECT COUNT(*) FROM schema_migrations;"));
         }
         finally
         {
