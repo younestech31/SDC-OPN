@@ -109,6 +109,44 @@ public sealed class SessionSecurityTests
         finally { Directory.Delete(rootDir, recursive: true); }
     }
 
+    [Fact]
+    public async Task QueuedOldLock_CannotCloseReplacementSession()
+    {
+        var rootDir = Path.Combine(Path.GetTempPath(), "ComptaOPN-SessionTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(rootDir);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            using var vault = new WorkspaceVaultManager(
+                Path.Combine(rootDir, "office.db"), Path.Combine(rootDir, "backups"));
+            var (firstToken, _) = await vault.InitOrUnlockAsync(Passphrase, true, CancellationToken);
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var blocker = vault.ExecuteWithRuntimeAsync(async (_, token) =>
+            {
+                entered.SetResult();
+                await release.Task.WaitAsync(token);
+                return true;
+            }, CancellationToken);
+            await entered.Task.WaitAsync(CancellationToken);
+            // Both calls wait behind the existing operation. If the old lock
+            // wins first it may close the old session; if the replacement wins,
+            // the old lock must fail. In either case the new session must survive.
+            var replacement = vault.InitOrUnlockAsync(Passphrase, false, CancellationToken);
+            var staleLock = vault.LockWithSessionAsync(firstToken, CancellationToken);
+            release.SetResult();
+            await blocker;
+            var (secondToken, _) = await replacement;
+            try { await staleLock; } catch (UnauthorizedAccessException) { }
+            Assert.NotEqual(firstToken, secondToken);
+            Assert.True(vault.ValidateSessionToken(secondToken));
+        }
+        finally
+        {
+            release.TrySetResult();
+            if (Directory.Exists(rootDir)) Directory.Delete(rootDir, recursive: true);
+        }
+    }
+
     private sealed class AdjustableClock : IClock
     {
         public DateTimeOffset UtcNow { get; set; }
