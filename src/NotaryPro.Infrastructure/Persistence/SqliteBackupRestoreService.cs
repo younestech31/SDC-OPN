@@ -205,8 +205,9 @@ public static class SqliteBackupRestoreService
             while (reader.Read())
                 actual.Add(reader.GetString(0));
 
-            if (actual.Count == 0 || table.Columns.Any(column => !actual.Contains(column.Name)))
-                throw new InvalidDataException("The restored database is missing required application tables or columns.");
+            var missingColumns = table.Columns.Where(column => !actual.Contains(column.Name)).Select(column => column.Name).ToArray();
+            if (actual.Count == 0 || missingColumns.Length > 0)
+                throw new InvalidDataException($"The restored database is missing required application table or columns: {table.Name} ({string.Join(", ", missingColumns)}).");
         }
     }
 
