@@ -116,6 +116,8 @@ public class SqliteTreasuryLedgerRepository : ITreasuryLedgerRepository
                     && item.Direction == direction
                     && item.AmountCentimes == amount.Centimes
                     && item.OccurredOn == occurredOn)
+                .OrderByDescending(item => item.OccurredOn)
+                .ThenByDescending(item => item.RecordedAtUtcUnixMs)
                 .ToListAsync(token);
             return records.Select(FromRecord).ToArray();
         }, cancellationToken);
