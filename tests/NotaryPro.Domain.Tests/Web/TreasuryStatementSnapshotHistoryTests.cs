@@ -82,7 +82,32 @@ public sealed class TreasuryStatementSnapshotHistoryTests
                         Assert.Equal(1, command.ExecuteNonQuery());
                     }
                 }
+                // An extra posted movement outside January checks that each
+                // statement still filters to its own period after the range query.
+                command.CommandText = """
+                    INSERT INTO ledger_entries
+                    (id, treasury_account_id, direction, amount_centimes, occurred_on,
+                     recorded_at_utc_unix_ms, status, reference, evidence_reference, posted_at_utc_unix_ms)
+                    SELECT $id, id, 'Receipt', 7, '2026-02-01', $recorded, 'Posted', 'SYN-FEB', 'SYN-PROOF', 900
+                    FROM treasury_accounts WHERE code = $account;
+                    """;
+                foreach (var account in new[] { "OPN", "SDC" })
+                {
+                    command.Parameters["$account"].Value = account;
+                    command.Parameters["$id"].Value = Guid.NewGuid();
+                    command.Parameters["$recorded"].Value = 800L;
+                    Assert.Equal(1, command.ExecuteNonQuery());
+                }
                 transaction.Commit();
+            }
+
+            var februaryIds = new Dictionary<TreasuryAccountCode, Guid>();
+            foreach (var account in new[] { TreasuryAccountCode.OPN, TreasuryAccountCode.SDC })
+            {
+                var statement = await runtime.Reconciliation.CreateStatementAsync(account, $"SYN-FEB-{account}",
+                    new DateOnly(2026, 2, 1), new DateOnly(2026, 2, 28),
+                    Money.FromCentimes(1_234), Money.FromCentimes(1_241), Ct);
+                februaryIds.Add(account, statement.Id);
             }
 
             var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, Ct);
@@ -97,6 +122,12 @@ public sealed class TreasuryStatementSnapshotHistoryTests
                 Assert.Equal(summary.Difference.Centimes, dto.DifferenceCentimes);
                 Assert.Equal(0, dto.DifferenceCentimes);
                 Assert.Equal("SYN-MATCHED", Assert.Single(dto.Lines).MatchedLedgerLabel);
+
+                var february = Assert.Single(snapshot.Statements, item => item.Id == februaryIds[account].ToString("D"));
+                Assert.Equal(1, february.PostedInPeriodCount);
+                Assert.Equal(1, february.UnmatchedLedgerEntryCount);
+                Assert.Equal(1_241, february.ExpectedClosingCentimes);
+                Assert.Equal(0, february.DifferenceCentimes);
             }
         }
         finally { Directory.Delete(root, recursive: true); }
