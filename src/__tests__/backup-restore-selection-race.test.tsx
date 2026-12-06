@@ -150,6 +150,34 @@ describe('restore file selection races', () => {
     expect((container.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it.each(['open', 'locked'] as const)('prevents file changes and cancellation during %s restore submission', async mode => {
+    type RestoreResult = Awaited<ReturnType<typeof comptaApi.restoreBackup>>;
+    let resolve!: (result: RestoreResult) => void;
+    const restore = vi.spyOn(comptaApi, 'restoreBackup').mockReturnValue(new Promise<RestoreResult>(done => { resolve = done; }));
+    const close = vi.fn();
+    await act(async () => root.render(mode === 'open'
+      ? <BackupRestoreModal onClose={close} onRestored={vi.fn()} />
+      : <PassphraseModal databaseExists onUnlocked={vi.fn()} />));
+    const reader = await selectFile(container, 'SYN-B.db');
+    await act(async () => reader.succeed('Qg=='));
+    await enterPassphrase(container);
+    if (mode === 'open') await submit(container); // explicit confirmation
+    await submit(container);
+    await submit(container); // no duplicate request while pending
+    expect(restore).toHaveBeenCalledTimes(1);
+    expect((container.querySelector('input[type="file"]') as HTMLInputElement).disabled).toBe(true);
+    const cancel = mode === 'open'
+      ? container.querySelector('button[aria-label="إغلاق"]') as HTMLButtonElement
+      : Array.from(container.querySelectorAll('button')).find(button => button.textContent === 'رجوع')!;
+    expect(cancel.disabled).toBe(true);
+    await act(async () => cancel.click());
+    expect(close).not.toHaveBeenCalled();
+    await act(async () => resolve({
+      token: 'SYN-TOKEN', restoreInfo: { preservedPreviousPath: null, sizeBytes: 1, sha256: 'SYN', restoredAtUtc: 'SYN' },
+      snapshot: {} as WorkspaceSnapshotDto,
+    }));
+  });
+
   it('does not revive restore mode when a cancelled file read finishes', async () => {
     await act(async () => root.render(<PassphraseModal databaseExists onUnlocked={vi.fn()} />));
     const first = await selectFile(container, 'SYN-A.db');
