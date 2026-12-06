@@ -1,3 +1,4 @@
+import { BackupSizeWarning } from './BackupSizeWarning.js';
 import React, { useState } from 'react';
 import { Download, RotateCcw, ShieldAlert, X } from 'lucide-react';
 import { comptaApi, setSessionToken } from '../api/client.js';
@@ -166,6 +167,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
               يتم فحص التشفير ووجود جداول وأعمدة التطبيق ومخالفات المفاتيح الأجنبية وسلامة SQLite قبل الاستبدال مع الاحتفاظ بنسخة رجوع من القاعدة الحالية. لا يثبت ذلك سلامة جميع القيود والبيانات. أدخل عبارة النسخة وقت إنشائها؛ إذا اختلفت عن عبارة القاعدة، افتح القاعدة أولاً بعبارتها الحالية.
             </p>
 
+            <BackupSizeWarning />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-[#1F2937] mb-1">ملف النسخة (.db.enc)</label>

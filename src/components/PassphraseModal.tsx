@@ -1,3 +1,4 @@
+import { BackupSizeWarning } from './BackupSizeWarning.js';
 import React, { useState } from 'react';
 import { Lock, RotateCcw, ShieldCheck, Upload } from 'lucide-react';
 import { comptaApi, setSessionToken } from '../api/client.js';
@@ -96,6 +97,8 @@ export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists
               ? 'هذه أول مرة. أنشئ عبارة مرور قوية لا تقل عن 12 محرفاً، واحتفظ بها في مكان آمن. لا يمكن استعادة البيانات إذا فُقدت.'
               : 'أدخل عبارة المرور لفتح قاعدة البيانات المشفّرة الموجودة على هذا الجهاز.'}
         </p>
+
+        {restoreMode && <BackupSizeWarning />}
 
         {error && (
           <div className="mb-4 rounded-lg border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-800">
