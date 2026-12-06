@@ -13,5 +13,7 @@ public interface ITreasuryLedgerRepository
     // Read-only query; workflow policies such as duplicate rejection stay above the repository.
     Task<IReadOnlyList<LedgerEntry>> ListByDirectionAmountAndDateAsync(
         LedgerDirection direction, Money amount, DateOnly occurredOn, CancellationToken cancellationToken = default);
+    // Full account history, not the bounded recent-entry display window.
+    Task<(int Pending, int Posted)> GetStatusCountsAsync(CancellationToken cancellationToken = default);
     Task<Money> GetPostedBalanceAsync(CancellationToken cancellationToken = default);
 }

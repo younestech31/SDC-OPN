@@ -123,6 +123,20 @@ public class SqliteTreasuryLedgerRepository : ITreasuryLedgerRepository
             return records.Select(FromRecord).ToArray();
         }, cancellationToken);
 
+    public Task<(int Pending, int Posted)> GetStatusCountsAsync(CancellationToken cancellationToken = default) =>
+        _database.WithContextAsync(async (context, token) =>
+        {
+            var accountId = await GetAccountIdAsync(context, token);
+            var counts = await context.LedgerEntries.AsNoTracking()
+                .Where(item => item.TreasuryAccountId == accountId)
+                .GroupBy(item => item.Status)
+                .Select(group => new { Status = group.Key, Count = group.Count() })
+                .ToListAsync(token);
+            return (
+                counts.FirstOrDefault(item => item.Status == LedgerEntryStatus.PendingEvidence)?.Count ?? 0,
+                counts.FirstOrDefault(item => item.Status == LedgerEntryStatus.Posted)?.Count ?? 0);
+        }, cancellationToken);
+
     public Task<Money> GetPostedBalanceAsync(CancellationToken cancellationToken = default) =>
         _database.WithContextAsync(async (context, token) =>
         {

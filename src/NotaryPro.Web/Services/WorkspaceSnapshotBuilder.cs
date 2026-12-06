@@ -20,6 +20,8 @@ public static class WorkspaceSnapshotBuilder
 
         var opnBalance = await runtime.OpnLedger.GetPostedBalanceAsync(cancellationToken);
         var sdcBalance = await runtime.SdcLedger.GetPostedBalanceAsync(cancellationToken);
+        var opnCounts = await runtime.OpnLedgerRepository.GetStatusCountsAsync(cancellationToken);
+        var sdcCounts = await runtime.SdcLedgerRepository.GetStatusCountsAsync(cancellationToken);
         var opnEntries = await runtime.OpnLedger.ListRecentAsync(500, cancellationToken);
         var sdcEntries = await runtime.SdcLedger.ListRecentAsync(500, cancellationToken);
 
@@ -53,7 +55,12 @@ public static class WorkspaceSnapshotBuilder
         var partyNames = parties.ToDictionary(p => p.Id, p => p.DisplayName);
         var fileRefs = files.ToDictionary(f => f.Id, f => f.Reference);
         var fileIdByRef = files.ToDictionary(f => f.Reference, f => f.Id.ToString("D"), StringComparer.OrdinalIgnoreCase);
+        // Availability already contains the full posted SDC history, including
+        // sources older than the display window. Preserve recent entries as a
+        // fallback for any legacy reference to a non-posted source.
         var sdcEntryById = sdcEntries.ToDictionary(e => e.Id);
+        foreach (var available in sdcAvailability)
+            sdcEntryById.TryAdd(available.Source.Id, available.Source);
         var opnStatementEntryById = opnStatementEntries.ToDictionary(e => e.Id);
         var sdcStatementEntryById = sdcStatementEntries.ToDictionary(e => e.Id);
 
@@ -65,16 +72,16 @@ public static class WorkspaceSnapshotBuilder
                 "حساب المكتب الخاص (OPN)",
                 IsActive: true,
                 opnBalance.Centimes,
-                opnEntries.Count(e => e.Status == LedgerEntryStatus.PendingEvidence),
-                opnEntries.Count(e => e.Status == LedgerEntryStatus.Posted)),
+                opnCounts.Pending,
+                opnCounts.Posted),
             new(
                 sdcAccountId.ToString("D"),
                 "SDC",
                 "حساب ودائع وأموال الزبائن (SDC)",
                 IsActive: true,
                 sdcBalance.Centimes,
-                sdcEntries.Count(e => e.Status == LedgerEntryStatus.PendingEvidence),
-                sdcEntries.Count(e => e.Status == LedgerEntryStatus.Posted))
+                sdcCounts.Pending,
+                sdcCounts.Posted)
         };
 
         // The display window is the latest 500 entries, but its opening balance
