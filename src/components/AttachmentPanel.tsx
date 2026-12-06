@@ -38,23 +38,38 @@ async function toBase64(file: File): Promise<string> {
  * Client-side checks mirror the API-layer validator; the server remains the
  * authority (type whitelist + magic bytes + size + sanitized names).
  */
-export function AttachmentPanel({ linkedType, linkedId, onError }: Props) {
+export function AttachmentPanel(props: Props) {
+  // A different linked entity must never reuse the previous entity's state,
+  // even for the render before effects run or while requests are in flight.
+  return <AttachmentPanelForEntity key={JSON.stringify([props.linkedType, props.linkedId])} {...props} />;
+}
+
+function AttachmentPanelForEntity({ linkedType, linkedId, onError }: Props) {
   const [items, setItems] = useState<AttachmentDto[]>([]);
   const [busy, setBusy] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const mountedRef = useRef(false);
+  const refreshSequence = useRef(0);
 
   const refresh = useCallback(async () => {
+    if (!mountedRef.current) return;
+    const sequence = ++refreshSequence.current;
     try {
       const res = await comptaApi.listAttachments(linkedType, linkedId);
-      setItems(res.attachments);
+      if (mountedRef.current && refreshSequence.current === sequence) setItems(res.attachments);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر تحميل المرفقات.');
+      if (mountedRef.current && refreshSequence.current === sequence)
+        onError(err instanceof Error ? err.message : 'تعذر تحميل المرفقات.');
     }
   }, [linkedType, linkedId, onError]);
 
   useEffect(() => {
-    setItems([]);
+    mountedRef.current = true;
     void refresh();
+    return () => {
+      mountedRef.current = false;
+      refreshSequence.current++;
+    };
   }, [refresh]);
 
   const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
