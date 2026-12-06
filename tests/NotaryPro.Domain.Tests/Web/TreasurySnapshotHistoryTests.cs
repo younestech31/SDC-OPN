@@ -87,9 +87,62 @@ public sealed class TreasurySnapshotHistoryTests
                 Assert.Equal(baseline + 100, receipt.NewBalanceCentimes);
                 Assert.Equal(baseline + 100, disbursement.PreviousBalanceCentimes);
                 Assert.Equal(baseline + 75, disbursement.NewBalanceCentimes);
+                var pending = Assert.Single(entries, entry => entry.RecordedAtUtcUnixMs == 101);
+                Assert.Equal("PendingEvidence", pending.Status);
+                Assert.Equal(baseline, pending.PreviousBalanceCentimes);
+                Assert.Equal(baseline, pending.NewBalanceCentimes);
                 Assert.Equal(baseline + 75, Assert.Single(snapshot.Accounts, a => a.Code == account).BalanceCentimes);
             }
         }
         finally { Directory.Delete(root, recursive: true); }
     }
+    [Fact]
+    public async Task RunningBalances_SameTimestampAtWindowBoundary_UseStableRepositoryOrder()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"SYN-snapshot-ties-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            var path = Path.Combine(root, "office.db");
+            using var vault = new WorkspaceVaultManager(path, Path.Combine(root, "backups"));
+            var (_, runtime) = await vault.InitOrUnlockAsync(Key, true, Ct);
+            var ids = new List<string>();
+            using (var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(path, Key))
+            using (var transaction = connection.BeginTransaction())
+            using (var command = connection.CreateCommand())
+            {
+                command.Transaction = transaction;
+                command.CommandText = """
+                    INSERT INTO ledger_entries
+                    (id, treasury_account_id, direction, amount_centimes, occurred_on,
+                     recorded_at_utc_unix_ms, status, reference, evidence_reference, posted_at_utc_unix_ms)
+                    SELECT $id, id, 'Receipt', 1, '2026-02-01', 100, 'Posted', 'SYN', 'SYN-EVIDENCE', 200
+                    FROM treasury_accounts WHERE code = 'OPN';
+                    """;
+                command.Parameters.AddWithValue("$id", Guid.NewGuid());
+                for (var i = 0; i < 501; i++)
+                {
+                    var id = Guid.NewGuid();
+                    ids.Add(id.ToString("D"));
+                    command.Parameters["$id"].Value = id;
+                    Assert.Equal(1, command.ExecuteNonQuery());
+                }
+                transaction.Commit();
+            }
+
+            var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, Ct);
+            var entries = snapshot.OpnLedgerEntries;
+            Assert.Equal(ids.OrderByDescending(id => id, StringComparer.Ordinal).Take(500), entries.Select(e => e.Id));
+            Assert.Equal(501, Assert.Single(snapshot.Accounts, a => a.Code == "OPN").BalanceCentimes);
+            Assert.Equal(501, entries[0].NewBalanceCentimes);
+            Assert.Equal(1, entries[^1].PreviousBalanceCentimes);
+            for (var i = 0; i < entries.Count; i++)
+            {
+                Assert.Equal(501L - i, entries[i].NewBalanceCentimes);
+                Assert.Equal(500L - i, entries[i].PreviousBalanceCentimes);
+            }
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
 }
