@@ -92,6 +92,45 @@ public sealed class VaultRestoreSafetyTests
         finally { Directory.Delete(root, recursive: true); }
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(20)]
+    public async Task IncompleteApplicationSchema_IsRejectedBeforeReplacingDestination(int schemaVersion)
+    {
+        var root = CreateRoot();
+        try
+        {
+            var dbPath = Path.Combine(root, "office.db");
+            using var vault = NewVault(root, dbPath);
+            var (_, runtime) = await vault.InitOrUnlockAsync(CurrentKey, true, Ct);
+            await SaveMarker(runtime, "SYN-ORIGINAL-IS-SAFE");
+
+            // These three names satisfy the old shallow check, but have no
+            // application columns or remaining tables. SQLite itself is healthy.
+            var foreignPath = Path.Combine(root, "SYN-incomplete.db");
+            using (var foreign = SqlCipherRuntimeGuard.CreateNewEncryptedDatabase(foreignPath, BackupKey))
+            using (var command = foreign.CreateCommand())
+            {
+                command.CommandText = $"""
+                    CREATE TABLE office_files (id INTEGER PRIMARY KEY);
+                    CREATE TABLE cash_movements (id INTEGER PRIMARY KEY);
+                    CREATE TABLE office_parties (id INTEGER PRIMARY KEY);
+                    PRAGMA user_version = {schemaVersion};
+                    """;
+                command.ExecuteNonQuery();
+            }
+            var payload = Convert.ToBase64String(await File.ReadAllBytesAsync(foreignPath, Ct));
+
+            await Assert.ThrowsAnyAsync<Exception>(() => vault.RestoreFromBase64Async(BackupKey, payload, Ct));
+            Assert.True(File.Exists(dbPath));
+            Assert.Empty(Directory.GetFiles(root, "office.db.pre-restore-*"));
+            Assert.Empty(Directory.GetFiles(root, ".*.restore-partial"));
+            var (_, reopened) = await vault.InitOrUnlockAsync(CurrentKey, false, Ct);
+            Assert.Equal("SYN-ORIGINAL-IS-SAFE", (await reopened.OfficeProfiles.GetAsync(Ct))?.OfficeName);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
     private static async Task SaveMarker(UnlockedWorkspaceRuntime runtime, string marker) =>
         await runtime.OfficeProfiles.UpsertAsync(new OfficeProfileData(marker, "SYN-NAME", "SYN-ADDRESS", "SYN-REGION", "SYN-ID"),
             runtime.Clock.UtcNow.ToUnixTimeMilliseconds(), Ct);
