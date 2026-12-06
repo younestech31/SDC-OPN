@@ -45,6 +45,7 @@
 | SEC-05d | حدود أحجام تصدير واستعادة النسخ واتساقها مع HTTP | `WorkspaceVaultManager`, `Program.cs`, واجهات النسخ | إرشاد جزئي بالواجهة؛ اختبارات حدود فعلية وWindows والذاكرة وتصميم نقل متسق مطلوبة | قيد التنفيذ | PR #19؛ [Issue #21](https://github.com/younestech31/SDC-OPN/issues/21) للنقل |
 | SEC-05e | منع اختيار ملف استعادة سابق نتيجة اكتمال قراءة متأخرة | `BackupRestoreModal`, `PassphraseModal` | اختبارات jsdom لترتيب القراءات والإلغاء والفشل والبايتات المرسلة؛ اختبار متصفح/Windows الفعلي مفتوح | قيد التنفيذ | PR #19 / `ea59c55` |
 | SEC-05f | تحرير بوابة الاستعادة عند فشل حذف الرفع المؤقت | `WorkspaceVaultManager` | حقن فشل الحذف قبل الاستبدال وبعده على Linux وWindows؛ اختبار النظام الفعلي وسياسة تنظيف الملفات والمراجعة مفتوحة | قيد المراجعة | PR #19 / [Issue #23](https://github.com/younestech31/SDC-OPN/issues/23) |
+| SEC-05g | التعامل المتحفظ مع نتيجة استعادة غير مؤكدة في الواجهة | `App.tsx`, `PassphraseModal`, `BackupRestoreModal`, `client.ts` | اختبار رفض اصطناعي واستجابة 2xx ناقصة؛ متصفح فعلي وشبكة ومراجعة مستقلة مفتوحة | قيد المراجعة | PR #19 / [Issue #24](https://github.com/younestech31/SDC-OPN/issues/24) |
 | WIN-01..05 | قبول ويندوز: جهاز نظيف، مثبّت، WebView2، ترقيات، سيناريو كامل | `NotaryPro.Desktop`, `scripts` | قائمة §TEST-STRATEGY-6 | مفتوح | `quality/windows-acceptance` |
 
 ### P1 — محرك الوثائق
