@@ -27,6 +27,10 @@ public static class WorkspaceSnapshotBuilder
         var sdcStatements = await runtime.Reconciliation.ListStatementsAsync(TreasuryAccountCode.SDC, cancellationToken);
         var opnStatementLines = await runtime.ReconciliationRepository.ListStatementLinesByAccountAsync(opnAccountId, cancellationToken);
         var sdcStatementLines = await runtime.ReconciliationRepository.ListStatementLinesByAccountAsync(sdcAccountId, cancellationToken);
+        // Statement totals must cover their full periods, not the ledger's
+        // 500-entry display window. One range query per account avoids N+1.
+        var opnStatementEntries = await LoadStatementEntriesAsync(runtime, opnAccountId, opnStatements, cancellationToken);
+        var sdcStatementEntries = await LoadStatementEntriesAsync(runtime, sdcAccountId, sdcStatements, cancellationToken);
 
         var files = await runtime.Workspace.GetFilesAsync(cancellationToken);
         var movements = await runtime.Workspace.GetRecentMovementsAsync(500, cancellationToken);
@@ -50,7 +54,8 @@ public static class WorkspaceSnapshotBuilder
         var fileRefs = files.ToDictionary(f => f.Id, f => f.Reference);
         var fileIdByRef = files.ToDictionary(f => f.Reference, f => f.Id.ToString("D"), StringComparer.OrdinalIgnoreCase);
         var sdcEntryById = sdcEntries.ToDictionary(e => e.Id);
-        var opnEntryById = opnEntries.ToDictionary(e => e.Id);
+        var opnStatementEntryById = opnStatementEntries.ToDictionary(e => e.Id);
+        var sdcStatementEntryById = sdcStatementEntries.ToDictionary(e => e.Id);
 
         var accountsDto = new TreasuryAccountDto[]
         {
@@ -85,8 +90,8 @@ public static class WorkspaceSnapshotBuilder
         var sdcLinesByStmt = sdcStatementLines.GroupBy(l => l.StatementId).ToDictionary(g => g.Key, g => (IReadOnlyList<TreasuryStatementLine>)g.ToArray());
 
         var statementsDto = opnStatements
-            .Select(stmt => MapStatement(stmt, "OPN", opnLinesByStmt.GetValueOrDefault(stmt.Id, []), opnEntries, opnEntryById))
-            .Concat(sdcStatements.Select(stmt => MapStatement(stmt, "SDC", sdcLinesByStmt.GetValueOrDefault(stmt.Id, []), sdcEntries, sdcEntryById)))
+            .Select(stmt => MapStatement(stmt, "OPN", opnLinesByStmt.GetValueOrDefault(stmt.Id, []), opnStatementEntries, opnStatementEntryById))
+            .Concat(sdcStatements.Select(stmt => MapStatement(stmt, "SDC", sdcLinesByStmt.GetValueOrDefault(stmt.Id, []), sdcStatementEntries, sdcStatementEntryById)))
             .OrderByDescending(s => s.PeriodEnd, StringComparer.Ordinal)
             .ThenByDescending(s => s.RecordedAtUtcUnixMs)
             .ToArray();
@@ -628,6 +633,22 @@ public static class WorkspaceSnapshotBuilder
             entry.PaymentMethod?.ToString(),
             running.Previous,
             running.New);
+    }
+
+    private static Task<IReadOnlyList<LedgerEntry>> LoadStatementEntriesAsync(
+        UnlockedWorkspaceRuntime runtime,
+        Guid accountId,
+        IReadOnlyList<TreasuryStatement> statements,
+        CancellationToken cancellationToken)
+    {
+        if (statements.Count == 0)
+            return Task.FromResult<IReadOnlyList<LedgerEntry>>(Array.Empty<LedgerEntry>());
+
+        return runtime.ReconciliationRepository.ListLedgerEntriesAsync(
+            accountId,
+            statements.Min(statement => statement.PeriodStart),
+            statements.Max(statement => statement.PeriodEnd),
+            cancellationToken);
     }
 
     private static Dictionary<Guid, (long Previous, long New)> ComputeRunningBalances(
