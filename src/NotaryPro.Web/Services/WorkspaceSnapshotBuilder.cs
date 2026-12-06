@@ -72,11 +72,10 @@ public static class WorkspaceSnapshotBuilder
                 sdcEntries.Count(e => e.Status == LedgerEntryStatus.Posted))
         };
 
-        // Running balance per entry: الرصيد السابق ← الحركة ← الرصيد الجديد
-        // (computed over the latest 500 entries per account; the account cards
-        // use the exact full-history posted balance from GetPostedBalanceAsync).
-        var opnRunning = ComputeRunningBalances(opnEntries);
-        var sdcRunning = ComputeRunningBalances(sdcEntries);
+        // The display window is the latest 500 entries, but its opening balance
+        // must include the posted entries outside the window for each account.
+        var opnRunning = ComputeRunningBalances(opnEntries, opnBalance.Centimes);
+        var sdcRunning = ComputeRunningBalances(sdcEntries, sdcBalance.Centimes);
 
         var opnEntriesDto = opnEntries.Select(e => MapLedgerEntry(e, "OPN", opnRunning)).ToArray();
         var sdcEntriesDto = sdcEntries.Select(e => MapLedgerEntry(e, "SDC", sdcRunning)).ToArray();
@@ -632,27 +631,24 @@ public static class WorkspaceSnapshotBuilder
     }
 
     private static Dictionary<Guid, (long Previous, long New)> ComputeRunningBalances(
-        IReadOnlyList<LedgerEntry> entries)
+        IReadOnlyList<LedgerEntry> entries, long totalPostedBalance)
     {
-        var ascending = entries
-            .OrderBy(entry => entry.OccurredOn)
-            .ThenBy(entry => entry.RecordedAtUtc)
-            .ThenBy(entry => entry.Id)
-            .ToArray();
-
-        var result = new Dictionary<Guid, (long Previous, long New)>(ascending.Length);
-        long running = 0L;
-        foreach (var entry in ascending)
+        // entries are in the repository's deterministic descending order. Work
+        // backwards from the full posted balance so a truncated window still
+        // has the correct opening balance. Pending entries do not change it.
+        var result = new Dictionary<Guid, (long Previous, long New)>(entries.Count);
+        var running = totalPostedBalance;
+        foreach (var entry in entries)
         {
-            var previous = running;
+            var next = running;
             if (entry.Status == LedgerEntryStatus.Posted)
             {
-                running = checked(running + (entry.Direction == LedgerDirection.Receipt
+                running = checked(running - (entry.Direction == LedgerDirection.Receipt
                     ? entry.Amount.Centimes
                     : -entry.Amount.Centimes));
             }
 
-            result[entry.Id] = (previous, running);
+            result[entry.Id] = (running, next);
         }
 
         return result;

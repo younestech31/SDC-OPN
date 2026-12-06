@@ -96,6 +96,7 @@ public class SqliteTreasuryLedgerRepository : ITreasuryLedgerRepository
                 .Where(item => item.TreasuryAccountId == accountId)
                 .OrderByDescending(item => item.OccurredOn)
                 .ThenByDescending(item => item.RecordedAtUtcUnixMs)
+                .ThenByDescending(item => item.Id)
                 .Take(take)
                 .ToListAsync(token);
 
