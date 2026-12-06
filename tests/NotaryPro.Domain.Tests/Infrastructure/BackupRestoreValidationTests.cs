@@ -57,6 +57,48 @@ public sealed class BackupRestoreValidationTests
         finally { DeleteDirectory(dir); }
     }
 
+    [Theory]
+    [InlineData("TR_audit_log_no_update", "UPDATE", "audit_log")]
+    [InlineData("TR_audit_log_no_delete", "DELETE", "audit_log")]
+    [InlineData("TR_ledger_entries_no_delete", "DELETE", "ledger_entries")]
+    [InlineData("TR_ledger_entries_immutable_core", "UPDATE", "ledger_entries")]
+    [InlineData("TR_attachments_immutable", "UPDATE", "attachments")]
+    public async Task Restore_RejectsNoOpProtectionTrigger_AndPreservesExistingDestination(
+        string triggerName, string operation, string tableName)
+    {
+        var dir = NewDirectory();
+        try
+        {
+            var sourcePath = Path.Combine(dir, "source.db");
+            var backupPath = Path.Combine(dir, "backup.db");
+            using (var source = new SqliteOfficeDatabase(sourcePath, Key))
+            {
+                await source.InitializeAsync(CancellationToken);
+                using (var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(sourcePath, Key))
+                using (var command = connection.CreateCommand())
+                {
+                    // All identifiers come from constant InlineData above.
+                    command.CommandText = $"DROP TRIGGER \"{triggerName}\"; CREATE TRIGGER \"{triggerName}\" BEFORE {operation} ON \"{tableName}\" BEGIN SELECT 1; END;";
+                    command.ExecuteNonQuery();
+                }
+                await source.CreateEncryptedBackupAsync(backupPath, CancellationToken);
+            }
+            Assert.False(File.Exists(backupPath + "-wal"));
+            Assert.False(File.Exists(backupPath + "-shm"));
+            var sourceHash = await HashFileAsync(backupPath);
+            var (destinationPath, destinationHash) = await CreateDestinationAsync(dir);
+            var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+                SqliteBackupRestoreService.RestoreEncryptedBackupAsync(backupPath, destinationPath, Key, CancellationToken));
+            Assert.Contains("trigger", error.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(sourceHash, await HashFileAsync(backupPath));
+            Assert.Equal(destinationHash, await HashFileAsync(destinationPath));
+            AssertDestinationStillOpens(destinationPath);
+            AssertNoStagingLeftovers(dir);
+            Assert.Empty(Directory.GetFiles(dir, "*.pre-restore-*"));
+        }
+        finally { DeleteDirectory(dir); }
+    }
+
     [Fact]
     public async Task Restore_RejectsRequiredTriggerAttachedToAnotherTable()
     {
