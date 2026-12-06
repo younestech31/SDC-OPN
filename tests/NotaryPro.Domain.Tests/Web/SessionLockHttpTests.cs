@@ -64,6 +64,31 @@ public sealed class SessionLockHttpTests
             using var initialized = JsonDocument.Parse(await init.Content.ReadAsStringAsync(Ct));
             var first = initialized.RootElement.GetProperty("token").GetString()!;
 
+            // Exercise the real protected group, not just the lock endpoint:
+            // session-bound injection, regular mutation/audit, and backup export.
+            using var anonymousWorkspace = await client.GetAsync("/api/workspace", Ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousWorkspace.StatusCode);
+            using var anonymousExport = await client.PostAsync("/api/backup/export", null, Ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousExport.StatusCode);
+            using var wrongExport = await SendProtectedAsync(client, HttpMethod.Post, "/api/backup/export", new string('a', 64));
+            Assert.Equal(HttpStatusCode.Unauthorized, wrongExport.StatusCode);
+            using var export = await SendProtectedAsync(client, HttpMethod.Post, "/api/backup/export", first);
+            Assert.Equal(HttpStatusCode.OK, export.StatusCode);
+            using var exported = JsonDocument.Parse(await export.Content.ReadAsStringAsync(Ct));
+            Assert.True(exported.RootElement.GetProperty("sizeBytes").GetInt64() > 0);
+            Assert.False(string.IsNullOrEmpty(exported.RootElement.GetProperty("base64Content").GetString()));
+
+            var profile = new { officeName = "SYN-OFFICE", notaryName = "SYN-NOTARY", address = "SYN-ADDRESS", wilaya = "SYN", taxId = "SYN" };
+            using var unauthorizedProfile = await SendProtectedAsync(client, HttpMethod.Post, "/api/settings/office-profile", null, profile);
+            Assert.Equal(HttpStatusCode.Unauthorized, unauthorizedProfile.StatusCode);
+            using var savedProfile = await SendProtectedAsync(client, HttpMethod.Post, "/api/settings/office-profile", first, profile);
+            Assert.Equal(HttpStatusCode.OK, savedProfile.StatusCode);
+            using var audit = await SendProtectedAsync(client, HttpMethod.Get, "/api/audit-log", first);
+            Assert.Equal(HttpStatusCode.OK, audit.StatusCode);
+            using var auditJson = JsonDocument.Parse(await audit.Content.ReadAsStringAsync(Ct));
+            Assert.Contains(auditJson.RootElement.GetProperty("entries").EnumerateArray(),
+                item => item.GetProperty("action").GetString() == "POST /api/settings/office-profile");
+
             using var missing = await client.PostAsync("/api/auth/lock", null, Ct);
             Assert.Equal(HttpStatusCode.Unauthorized, missing.StatusCode);
             using var forged = await SendLockAsync(client, new string('a', 64));
@@ -100,6 +125,15 @@ public sealed class SessionLockHttpTests
             }
             if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
         }
+    }
+
+    private static async Task<HttpResponseMessage> SendProtectedAsync(
+        HttpClient client, HttpMethod method, string path, string? token, object? body = null)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (body is not null) request.Content = JsonContent.Create(body);
+        return await client.SendAsync(request, Ct);
     }
 
     private static async Task<HttpResponseMessage> SendLockAsync(HttpClient client, string token)
