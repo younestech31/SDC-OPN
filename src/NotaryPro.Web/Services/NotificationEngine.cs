@@ -33,19 +33,26 @@ public static class NotificationEngine
 
         // 2) Office deposits awaiting settlement / tax verification.
         var deposits = await runtime.OfficeDeposits.ListAsync(cancellationToken);
+        // Read verification timestamps in one query: readiness is measured from
+        // verification, not from the earlier deposit date.
+        var verificationDates = (await runtime.TaxVerifications.ListAsync(cancellationToken))
+            .ToDictionary(item => item.DepositId, item => DateOnly.FromDateTime(item.VerifiedAtUtc.UtcDateTime));
         foreach (var deposit in deposits)
         {
             if (deposit.Status is OfficeDepositStatus.Settled or OfficeDepositStatus.Cancelled)
                 continue;
 
             var ageDays = today.DayNumber - deposit.OccurredOn.DayNumber;
-            if (deposit.Status == OfficeDepositStatus.TaxVerified && ageDays >= ReadyToSettleDays)
+            var verifiedAgeDays = verificationDates.TryGetValue(deposit.Id, out var verifiedOn)
+                ? today.DayNumber - verifiedOn.DayNumber
+                : (int?)null;
+            if (deposit.Status == OfficeDepositStatus.TaxVerified && verifiedAgeDays >= ReadyToSettleDays)
             {
                 active.Add(Make(
                     "deposit.ready",
                     "Warning",
                     "وديعة جاهزة بانتظار التسوية",
-                    $"الوديعة {deposit.Reference} بمبلغ {FormatCentimes(deposit.OriginalAmount.Centimes)} دج موثّقة جبائياً منذ {ageDays} يوماً — جهّز شيكات الضريبة والصافي.",
+                    $"الوديعة {deposit.Reference} بمبلغ {FormatCentimes(deposit.OriginalAmount.Centimes)} دج موثّقة جبائياً منذ {verifiedAgeDays} يوماً — جهّز شيكات الضريبة والصافي.",
                     "OfficeDeposit",
                     deposit.Id.ToString("D"),
                     nowMs));
