@@ -29,6 +29,8 @@
 | --- | --- | --- | --- | --- | --- |
 | SEC-01 | ربط loopback افتراضي + وضع شبكي صريح موثّق | `Hosting/ListenConfiguration.cs`, `Program.cs`, `run-dotnet.mjs`, `vite.config.ts` | `ListenConfigurationTests` (18 حالة) | مكتمل | PR #7 / `d85a03c` |
 | SEC-02 | اختبارات Origin/CSRF/الجلسات/مقاومة التخمين | `Hosting/OriginGuard.cs` + `OriginGuardTests` + `SessionSecurityTests` | اختبارات أصل وجلسات؛ قبول الوكيل والمتصفح الكامل مفتوح | جزئي | PR #9 و#16 |
+| SEC-02c | مصادقة قفل مساحة العمل وعدم الإيحاء بالقفل عند الفشل | `Program.cs`, `WorkspaceVaultManager`, `App.tsx` | HTTP فعلي ببيانات اصطناعية، رمز قديم/منتهي، اختبار الواجهة؛ مراجعة مستقلة مطلوبة | قيد التنفيذ | PR #19 / `39e52c6` |
+| SEC-02d | إعادة التحقق من الجلسة المحمية داخل بوابة دورة الحياة | مرشح مصادقة `/api` و`WorkspaceVaultManager` | إعادة إنتاج تزامن إلغاء/تجديد الجلسة ومراجعة شاملة للمسارات | مفتوح | [Issue #20](https://github.com/younestech31/SDC-OPN/issues/20) |
 | SEC-05 | تحقق النسخ/الاستعادة: سلامة الوجهة، مخطط قديم، انقطاع وجهاز نظيف | `SqliteBackupRestoreService`, `WorkspaceVaultManager` | اختبارات PR #8 و#19؛ القبول والقيود والمحاكاة القسرية مفتوحة | قيد التنفيذ | PR #8؛ PR #19 قيد المراجعة |
 | SEC-06 | نظام المرفقات — الخلفية (تخزين مشفّر/تحقق/ربط/نسخ تلقائي) | `attachments` v20 + `AttachmentValidator` + endpoints | `AttachmentSystemTests` + اختبارات مخطط v20 | مكتمل (خلفية) | PR #10 |
 | SEC-06b | واجهة رفع/تنزيل المرفقات (وحدة الملفات — لوحات بقية الوحدات تالية) | `AttachmentPanel.tsx` + client | 5 حقائق vitest | مكتمل (واجهة الملفات) | PR #11 / `ec19fb9` |
