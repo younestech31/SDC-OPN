@@ -14,7 +14,8 @@ public static class SqliteBackupRestoreService
         string backupPath,
         string destinationPath,
         string passphrase,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? destinationPassphrase = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
@@ -75,7 +76,7 @@ public static class SqliteBackupRestoreService
                 EnsureNoSidecars(fullDestinationPath, "existing destination database");
 
                 using (SqlCipherRuntimeGuard.OpenExistingEncryptedDatabaseReadOnly(
-                           fullDestinationPath, passphrase))
+                           fullDestinationPath, destinationPassphrase ?? passphrase))
                 {
                     // Authenticate and validate the previous database before replacing it.
                 }

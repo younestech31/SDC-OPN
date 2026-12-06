@@ -163,7 +163,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
           <form onSubmit={handleRestore} className="border border-[#E2E8F0] rounded-lg p-4 space-y-3">
             <h3 className="text-sm font-bold text-[#1F2937]">2. استعادة قاعدة البيانات من نسخة احتياطية</h3>
             <p className="text-xs text-[#64748B]">
-              يتم فحص التشفير والمخطط وبنية المفاتيح وسلامة SQLite قبل الاستبدال مع الاحتفاظ بنسخة رجوع من القاعدة الحالية.
+              يتم فحص التشفير والمخطط وبنية المفاتيح وسلامة SQLite قبل الاستبدال مع الاحتفاظ بنسخة رجوع من القاعدة الحالية. أدخل عبارة النسخة وقت إنشائها؛ إذا اختلفت عن عبارة القاعدة، افتح القاعدة أولاً بعبارتها الحالية.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

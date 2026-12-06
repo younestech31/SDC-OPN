@@ -34,6 +34,7 @@ public sealed class VaultRestoreSafetyTests
 
             Assert.True(File.Exists(dbPath));
             Assert.Empty(Directory.GetFiles(root, "office.db.pre-restore-*"));
+            Assert.Empty(Directory.GetFiles(root, ".*.restore-partial"));
             var (_, reopened) = await vault.InitOrUnlockAsync(CurrentKey, false, Ct);
             Assert.Equal("SYN-CURRENT-MARKER", (await reopened.OfficeProfiles.GetAsync(Ct))?.OfficeName);
         }
@@ -84,6 +85,7 @@ public sealed class VaultRestoreSafetyTests
             await Assert.ThrowsAsync<SqliteException>(() => vault.RestoreFromBase64Async(BackupKey, backup.Base64Content, Ct));
             Assert.True(File.Exists(dbPath));
             Assert.Empty(Directory.GetFiles(root, "office.db.pre-restore-*"));
+            Assert.Empty(Directory.GetFiles(root, ".*.restore-partial"));
             var (_, reopened) = await vault.InitOrUnlockAsync(CurrentKey, false, Ct);
             Assert.Equal("SYN-BACKUP-MARKER", (await reopened.OfficeProfiles.GetAsync(Ct))?.OfficeName);
         }
