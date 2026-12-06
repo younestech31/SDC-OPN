@@ -100,7 +100,7 @@ public sealed class IntermediateSchemaRestoreTests
 
             var error = await Assert.ThrowsAsync<SqliteException>(() =>
                 SqliteBackupRestoreService.RestoreEncryptedBackupAsync(backup, target, Key, Ct));
-            Assert.Contains("linked_id", error.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("linked_type", error.Message, StringComparison.OrdinalIgnoreCase);
             Assert.Equal(originalTarget, await File.ReadAllBytesAsync(target, Ct));
             Assert.Equal(originalBackup, await File.ReadAllBytesAsync(backup, Ct));
             Assert.Empty(Directory.GetFiles(root, "office.db.pre-restore-*"));
