@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Banknote,
@@ -20,6 +20,7 @@ import { formatInteger } from './utils/format.js';
 import { DzdAmount } from './components/BidiPrimitives.js';
 import { PassphraseModal } from './components/PassphraseModal.js';
 import { BackupRestoreModal } from './components/BackupRestoreModal.js';
+import { RESTORE_OUTCOME_WARNING } from './components/restoreOutcomeWarning.js';
 import { LedgerAndReconciliationSection } from './components/sections/LedgerAndReconciliationSection.js';
 import { SubledgerAndLoansSection } from './components/sections/SubledgerAndLoansSection.js';
 import { DepositsAndPromoterSection } from './components/sections/DepositsAndPromoterSection.js';
@@ -43,6 +44,9 @@ export function App() {
   const [statusMessage, setStatusMessage] = useState<string>('جاهز للعمل.');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [locking, setLocking] = useState(false);
+  const [lockWarning, setLockWarning] = useState<string | null>(null);
+  const lockInFlight = useRef(false);
 
   useEffect(() => {
     (async () => {
@@ -97,14 +101,28 @@ export function App() {
   };
 
   const handleLock = async () => {
+    if (lockInFlight.current) return;
+    lockInFlight.current = true;
+    setLocking(true);
     try {
-      await comptaApi.lockDatabase();
-    } catch {}
-    setSessionToken(null);
-    setUnlocked(false);
-    setSnapshot(null);
-    const status = await comptaApi.getAuthStatus().catch(() => ({ databaseExists: true, isUnlocked: false }));
-    setDatabaseExists(status.databaseExists);
+      let confirmed = false;
+      try {
+        const result = await comptaApi.lockDatabase();
+        confirmed = result.locked === true;
+      } catch {
+        // Hide local data regardless, but do not imply that the server locked.
+      }
+      setLockWarning(confirmed ? null :
+        'تعذر التأكد من قفل قاعدة البيانات على الخادم. أعد فتح مساحة العمل بعبارة المرور ثم حاول القفل مجدداً.');
+      setSessionToken(null);
+      setUnlocked(false);
+      setSnapshot(null);
+      const status = await comptaApi.getAuthStatus().catch(() => ({ databaseExists: true, isUnlocked: false }));
+      setDatabaseExists(status.databaseExists);
+    } finally {
+      lockInFlight.current = false;
+      setLocking(false);
+    }
   };
 
   if (booting) {
@@ -119,10 +137,16 @@ export function App() {
     return (
       <>
         <ToastHost />
+        {lockWarning && (
+          <div role="alert" dir="rtl" className="mx-auto mt-4 max-w-md rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            {lockWarning}
+          </div>
+        )}
         <PassphraseModal
           databaseExists={databaseExists}
           onUnlocked={(snap, msg) => {
             setSnapshot(snap);
+            setLockWarning(null);
             setUnlocked(true);
             setDatabaseExists(true);
             setStatusMessage(msg);
@@ -154,6 +178,14 @@ export function App() {
         <BackupRestoreModal
           onClose={() => setShowBackupModal(false)}
           onRestored={(snap, msg) => handleUpdated(snap, msg)}
+          onRestoreUncertain={() => {
+            setSessionToken(null);
+            setShowBackupModal(false);
+            setSnapshot(null);
+            setUnlocked(false);
+            setDatabaseExists(true); // this screen started with an existing open database
+            setLockWarning(RESTORE_OUTCOME_WARNING);
+          }}
         />
       )}
 
@@ -203,6 +235,7 @@ export function App() {
             <button
               type="button"
               onClick={handleLock}
+              disabled={locking}
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[#203A5C] hover:bg-[#172B45] text-white text-xs font-semibold whitespace-nowrap shrink-0"
             >
               <Lock className="w-3.5 h-3.5" />

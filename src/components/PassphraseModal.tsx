@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import { BackupSizeWarning } from './BackupSizeWarning.js';
+import { RESTORE_OUTCOME_WARNING } from './restoreOutcomeWarning.js';
+import React, { useEffect, useRef, useState } from 'react';
 import { Lock, RotateCcw, ShieldCheck, Upload } from 'lucide-react';
 import { comptaApi, setSessionToken } from '../api/client.js';
 import type { WorkspaceSnapshotDto } from '../types/compta.js';
@@ -11,32 +13,48 @@ interface PassphraseModalProps {
 
 export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists, onUnlocked }) => {
   const [restoreMode, setRestoreMode] = useState(false);
+  const [restoreOutcomeUnknown, setRestoreOutcomeUnknown] = useState(false);
   const [passphrase, setPassphrase] = useState('');
   const [confirmPassphrase, setConfirmPassphrase] = useState('');
   const [selectedFile, setSelectedFile] = useState<{ name: string; base64: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const fileSelection = useRef(0);
 
-  const creating = !databaseExists && !restoreMode;
+  useEffect(() => () => { fileSelection.current++; }, []);
+
+  const creating = !databaseExists && !restoreMode && !restoreOutcomeUnknown;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || submitting) return;
+    e.currentTarget.value = ''; // allow selecting the same file again after a failed read
+    const selection = ++fileSelection.current;
+    setSelectedFile(null);
+    setRestoreMode(true);
+    setPassphrase('');
+    setConfirmPassphrase('');
+    setError(null);
     const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      const base64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-      setSelectedFile({ name: file.name, base64 });
-      setRestoreMode(true);
-      setPassphrase('');
-      setConfirmPassphrase('');
-      setError(null);
+    const fail = () => {
+      if (selection !== fileSelection.current) return;
+      setSelectedFile(null);
+      setError('تعذرت قراءة ملف النسخة الاحتياطية؛ اختر الملف مجدداً.');
     };
-    reader.readAsDataURL(file);
+    reader.onload = () => {
+      if (selection !== fileSelection.current) return;
+      if (typeof reader.result !== 'string' || !reader.result.includes(',')) return fail();
+      const base64 = reader.result.slice(reader.result.indexOf(',') + 1);
+      setSelectedFile({ name: file.name, base64 });
+    };
+    reader.onerror = fail;
+    reader.onabort = fail;
+    try { reader.readAsDataURL(file); } catch { fail(); }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
     if (passphrase.length < 12) {
       setError('يجب أن تتكون عبارة المرور من 12 محرفاً على الأقل.');
@@ -70,7 +88,20 @@ export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists
         onUnlocked(res.snapshot, 'تم فتح قاعدة البيانات المحلية المشفرة بنجاح.');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'فشل التحقق من عبارة المرور.');
+      if (restoreMode) {
+        // The response may have been lost after restore committed. Discard
+        // the selected file so a retry cannot happen by another submit.
+        fileSelection.current++;
+        setSessionToken(null);
+        setRestoreMode(false);
+        setRestoreOutcomeUnknown(true);
+        setSelectedFile(null);
+        setPassphrase('');
+        setConfirmPassphrase('');
+        setError(RESTORE_OUTCOME_WARNING);
+      } else {
+        setError(err instanceof Error ? err.message : 'فشل التحقق من عبارة المرور.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -91,11 +122,15 @@ export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists
 
         <p className="text-sm text-[#4B5563] leading-relaxed mb-4">
           {restoreMode
-            ? `أدخل عبارة مرور النسخة الاحتياطية المحددة (${isolateLtr(selectedFile?.name)}). لا تنشئ عبارة مرور جديدة. إذا كانت قاعدة موجودة على هذا الجهاز فسيحفظ النظام نسخة رجوع منها قبل الاستبدال.`
+            ? selectedFile
+              ? `أدخل عبارة مرور النسخة الاحتياطية المحددة (${isolateLtr(selectedFile.name)}). لا تنشئ عبارة مرور جديدة. إذا اختلفت عبارة النسخة عن عبارة القاعدة الموجودة، افتح القاعدة أولاً بعبارتها الحالية ثم استعد النسخة من قائمة النسخ الاحتياطي.`
+              : 'انتظر اكتمال قراءة النسخة الاحتياطية أو اختر الملف مجدداً.'
             : creating
               ? 'هذه أول مرة. أنشئ عبارة مرور قوية لا تقل عن 12 محرفاً، واحتفظ بها في مكان آمن. لا يمكن استعادة البيانات إذا فُقدت.'
               : 'أدخل عبارة المرور لفتح قاعدة البيانات المشفّرة الموجودة على هذا الجهاز.'}
         </p>
+
+        {restoreMode && <BackupSizeWarning />}
 
         {error && (
           <div className="mb-4 rounded-lg border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-800">
@@ -142,14 +177,16 @@ export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists
             <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-[#CBD5E1] bg-white text-[#1F2937] hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0">
               <Upload className="w-3.5 h-3.5" />
               <span>{restoreMode ? 'تغيير ملف النسخة' : 'استعادة نسخة احتياطية'}</span>
-              <input type="file" accept=".enc,.db,.db.enc" className="hidden" onChange={handleFileChange} />
+              <input type="file" accept=".enc,.db,.db.enc" className="hidden" disabled={submitting} onChange={handleFileChange} />
             </label>
 
             <div className="flex items-center gap-2">
               {restoreMode && (
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={() => {
+                    fileSelection.current++;
                     setRestoreMode(false);
                     setSelectedFile(null);
                     setError(null);
@@ -161,7 +198,7 @@ export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists
               )}
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || (restoreMode && !selectedFile)}
                 className="px-5 py-2 text-sm font-semibold rounded-lg bg-[#203A5C] hover:bg-[#172B45] text-white disabled:opacity-50 whitespace-nowrap shrink-0"
               >
                 {submitting ? 'جاري التحقق...' : restoreMode ? 'تأكيد الاستعادة' : creating ? 'إنشاء وفتح القاعدة' : 'فتح القاعدة'}

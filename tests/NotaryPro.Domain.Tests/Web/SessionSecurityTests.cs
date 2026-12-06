@@ -1,3 +1,4 @@
+using NotaryPro.Application.Abstractions;
 using NotaryPro.Web.Services;
 
 namespace NotaryPro.Domain.Tests.Web;
@@ -76,4 +77,79 @@ public sealed class SessionSecurityTests
                 Directory.Delete(rootDir, recursive: true);
         }
     }
+    [Fact]
+    public async Task AuthenticatedLock_RejectsExpiredAndStaleTokens_AndAuditsSuccessfulLock()
+    {
+        var rootDir = Path.Combine(Path.GetTempPath(), "ComptaOPN-SessionTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(rootDir);
+        try
+        {
+            var clock = new AdjustableClock { UtcNow = new DateTimeOffset(2026, 12, 5, 9, 0, 0, TimeSpan.Zero) };
+            using var vault = new WorkspaceVaultManager(
+                Path.Combine(rootDir, "office.db"), Path.Combine(rootDir, "backups"), clock);
+            var (firstToken, runtime) = await vault.InitOrUnlockAsync(Passphrase, true, CancellationToken);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                vault.LockWithSessionAsync(new string('a', 64), CancellationToken));
+            Assert.True(vault.ValidateSessionToken(firstToken));
+            Assert.DoesNotContain(await runtime.AuditLog.ListAsync(20, CancellationToken), item => item.Action == "auth.lock");
+
+            clock.UtcNow = clock.UtcNow.AddHours(8);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => vault.LockWithSessionAsync(firstToken, CancellationToken));
+            var (secondToken, _) = await vault.InitOrUnlockAsync(Passphrase, false, CancellationToken);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => vault.LockWithSessionAsync(firstToken, CancellationToken));
+            Assert.True(vault.ValidateSessionToken(secondToken));
+            await vault.LockWithSessionAsync(secondToken, CancellationToken);
+            Assert.False(vault.ValidateSessionToken(secondToken));
+
+            var (_, reopened) = await vault.InitOrUnlockAsync(Passphrase, false, CancellationToken);
+            var locks = (await reopened.AuditLog.ListAsync(20, CancellationToken)).Where(item => item.Action == "auth.lock").ToArray();
+            var entry = Assert.Single(locks);
+            Assert.Equal("Success", entry.Outcome);
+        }
+        finally { Directory.Delete(rootDir, recursive: true); }
+    }
+
+    [Fact]
+    public async Task QueuedOldLock_CannotCloseReplacementSession()
+    {
+        var rootDir = Path.Combine(Path.GetTempPath(), "ComptaOPN-SessionTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(rootDir);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            using var vault = new WorkspaceVaultManager(
+                Path.Combine(rootDir, "office.db"), Path.Combine(rootDir, "backups"));
+            var (firstToken, _) = await vault.InitOrUnlockAsync(Passphrase, true, CancellationToken);
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var blocker = vault.ExecuteWithRuntimeAsync(async (_, token) =>
+            {
+                entered.SetResult();
+                await release.Task.WaitAsync(token);
+                return true;
+            }, CancellationToken);
+            await entered.Task.WaitAsync(CancellationToken);
+            // Both calls wait behind the existing operation. If the old lock
+            // wins first it may close the old session; if the replacement wins,
+            // the old lock must fail. In either case the new session must survive.
+            var replacement = vault.InitOrUnlockAsync(Passphrase, false, CancellationToken);
+            var staleLock = vault.LockWithSessionAsync(firstToken, CancellationToken);
+            release.SetResult();
+            await blocker;
+            var (secondToken, _) = await replacement;
+            try { await staleLock; } catch (UnauthorizedAccessException) { }
+            Assert.NotEqual(firstToken, secondToken);
+            Assert.True(vault.ValidateSessionToken(secondToken));
+        }
+        finally
+        {
+            release.TrySetResult();
+            if (Directory.Exists(rootDir)) Directory.Delete(rootDir, recursive: true);
+        }
+    }
+
+    private sealed class AdjustableClock : IClock
+    {
+        public DateTimeOffset UtcNow { get; set; }
+    }
+
 }

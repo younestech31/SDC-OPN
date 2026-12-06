@@ -14,9 +14,29 @@ import type {
 
 // Bearer session token is kept strictly in process memory — never written to localStorage/sessionStorage.
 let memoryBearerToken: string | null = null;
+let sessionGeneration = 0;
 
 export function setSessionToken(token: string | null): void {
   memoryBearerToken = token;
+  sessionGeneration++;
+}
+
+class StaleSessionResponseError extends Error {
+  constructor() {
+    super('وصل رد لطلب من جلسة سابقة بعد تغيير الجلسة؛ قد تكون العملية قد نُفذت. تحقق من الحالة قبل تكرارها.');
+    this.name = 'StaleSessionResponseError';
+  }
+}
+
+// Lifecycle requests issue or invalidate sessions themselves. They require
+// their own outcome handling and cannot use a protected-request generation check.
+function isSessionBoundRequest(url: string): boolean {
+  return url.startsWith('/api/') && !url.startsWith('/api/auth/') &&
+    url !== '/api/health' && url !== '/api/backup/restore';
+}
+
+function ensureCurrentSession(generation: number): void {
+  if (generation !== sessionGeneration) throw new StaleSessionResponseError();
 }
 
 export function hasSessionToken(): boolean {
@@ -62,19 +82,27 @@ async function request<T>(url: string, options: RequestInit & { silent?: boolean
   if (memoryBearerToken) {
     headers.set('Authorization', `Bearer ${memoryBearerToken}`);
   }
-  const res = await fetch(url, { ...init, headers });
-  const payload = (await res.json().catch(() => ({}))) as { error?: string } & T;
-  if (!res.ok) {
-    const message = payload.error || `خطأ في الطلب (${res.status})`;
-    if (isMutation && !quiet) {
-      toast.error('تعذّرت العملية', message);
+  const generation = sessionGeneration;
+  const bound = isSessionBoundRequest(url);
+  try {
+    const res = await fetch(url, { ...init, headers });
+    const payload = (await res.json().catch(() => ({}))) as ({ error?: string } & T) | null;
+    if (bound) ensureCurrentSession(generation);
+    if (!res.ok) {
+      const message = payload?.error || `خطأ في الطلب (${res.status})`;
+      if (isMutation && !quiet) {
+        toast.error('تعذّرت العملية', message);
+      }
+      throw new Error(message);
     }
-    throw new Error(message);
+    if (isMutation && !quiet) {
+      toast.success(mutationSuccessTitle(url, method));
+    }
+    return payload as T;
+  } catch (error) {
+    if (bound) ensureCurrentSession(generation);
+    throw error;
   }
-  if (isMutation && !quiet) {
-    toast.success(mutationSuccessTitle(url, method));
-  }
-  return payload;
 }
 
 export interface BackupDownloadResult {
@@ -113,11 +141,25 @@ export const comptaApi = {
 
   exportBackup: () =>
     request<BackupDownloadResult>('/api/backup/export', { method: 'POST' }),
-  restoreBackup: (passphrase: string, fileBase64: string) =>
-    request<RestoreResponse>('/api/backup/restore', {
+  restoreBackup: async (passphrase: string, fileBase64: string): Promise<RestoreResponse> => {
+    // Restore UI reports its own outcome. In particular, an incomplete 2xx
+    // response must not generate a success toast or install a bogus session.
+    const result = await request<Partial<RestoreResponse> | null>('/api/backup/restore', {
       method: 'POST',
       body: JSON.stringify({ passphrase, fileBase64 }),
-    }),
+      silent: true,
+    });
+    const info = result?.restoreInfo;
+    if (!result || typeof result.token !== 'string' || !/^[0-9a-f]{64}$/.test(result.token) ||
+        !result.snapshot || !Array.isArray(result.snapshot.accounts) || !result.snapshot.kpis ||
+        !info || !(info.preservedPreviousPath === null || typeof info.preservedPreviousPath === 'string') ||
+        !Number.isSafeInteger(info.sizeBytes) || info.sizeBytes <= 0 ||
+        typeof info.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(info.sha256) ||
+        typeof info.restoredAtUtc !== 'string' || !info.restoredAtUtc) {
+      throw new Error('تعذر تأكيد استجابة الاستعادة.');
+    }
+    return result as RestoreResponse;
+  },
 
   getWorkspace: () => request<{ snapshot: WorkspaceSnapshotDto }>('/api/workspace'),
   seedSynthetic: () => request<{ snapshot: WorkspaceSnapshotDto }>('/api/workspace/seed-synthetic', { method: 'POST' }),
@@ -344,12 +386,21 @@ async function requestBlob(url: string): Promise<Blob> {
   if (memoryBearerToken) {
     headers.set('Authorization', `Bearer ${memoryBearerToken}`);
   }
-  const res = await fetch(url, { headers });
-  if (!res.ok) {
-    const payload = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(payload.error || `خطأ في الطلب (${res.status})`);
+  const generation = sessionGeneration;
+  try {
+    const res = await fetch(url, { headers });
+    if (!res.ok) {
+      const payload = (await res.json().catch(() => ({}))) as { error?: string } | null;
+      ensureCurrentSession(generation);
+      throw new Error(payload?.error || `خطأ في الطلب (${res.status})`);
+    }
+    const blob = await res.blob();
+    ensureCurrentSession(generation);
+    return blob;
+  } catch (error) {
+    ensureCurrentSession(generation);
+    throw error;
   }
-  return res.blob();
 }
 
 export interface CreateAttachmentInput {

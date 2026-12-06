@@ -47,6 +47,7 @@ public sealed class WorkspaceVaultManager : IDisposable
     private readonly string _databasePath;
     private readonly string _backupsDirectory;
     private readonly IClock _clock;
+    private readonly Action<string> _deleteTemporaryUpload;
 
     private UnlockedWorkspaceRuntime? _activeRuntime;
     private string? _activePassphrase;
@@ -58,7 +59,19 @@ public sealed class WorkspaceVaultManager : IDisposable
         string databasePath,
         string backupsDirectory,
         IClock? clock = null)
+        : this(databasePath, backupsDirectory, clock, File.Delete)
     {
+    }
+
+    // Internal file-operation seam for deterministic cleanup-failure tests.
+    internal WorkspaceVaultManager(
+        string databasePath,
+        string backupsDirectory,
+        IClock? clock,
+        Action<string> deleteTemporaryUpload)
+    {
+        ArgumentNullException.ThrowIfNull(deleteTemporaryUpload);
+        _deleteTemporaryUpload = deleteTemporaryUpload;
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(backupsDirectory);
 
@@ -103,12 +116,36 @@ public sealed class WorkspaceVaultManager : IDisposable
         return true;
     }
 
-    public async Task<(string Token, UnlockedWorkspaceRuntime Runtime)> InitOrUnlockAsync(
+    /// <summary>Validate the current session while serialized with lifecycle changes.</summary>
+    public async Task<bool> ValidateSessionTokenAsync(string? bearerToken, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        await _lifecycleGate.WaitAsync(cancellationToken);
+        try { return ValidateSessionToken(bearerToken); }
+        finally { _lifecycleGate.Release(); }
+    }
+
+    // The legacy tuple-returning method is useful to internal callers that
+    // own the vault lifetime; HTTP response work must instead use the gated callback.
+    public Task<(string Token, UnlockedWorkspaceRuntime Runtime)> InitOrUnlockAsync(
         string? rawPassphrase,
         bool requireNewDatabase,
+        CancellationToken cancellationToken = default) =>
+        InitOrUnlockWithResponseAsync(rawPassphrase, requireNewDatabase,
+            (token, runtime, _) => Task.FromResult((token, runtime)), cancellationToken);
+
+    /// <summary>
+    /// Build a lifecycle response before another lifecycle operation can replace
+    /// or dispose this runtime. The callback must not re-enter the vault gate.
+    /// </summary>
+    public async Task<T> InitOrUnlockWithResponseAsync<T>(
+        string? rawPassphrase,
+        bool requireNewDatabase,
+        Func<string, UnlockedWorkspaceRuntime, CancellationToken, Task<T>> buildResponse,
         CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(buildResponse);
         var passphrase = ValidatePassphrase(rawPassphrase);
 
         await _lifecycleGate.WaitAsync(cancellationToken);
@@ -135,7 +172,7 @@ public sealed class WorkspaceVaultManager : IDisposable
             previous?.Database.Dispose();
 
             var token = IssueNewSessionToken();
-            return (token, _activeRuntime);
+            return await buildResponse(token, _activeRuntime, cancellationToken);
         }
         finally
         {
@@ -149,6 +186,29 @@ public sealed class WorkspaceVaultManager : IDisposable
         await _lifecycleGate.WaitAsync(cancellationToken);
         try
         {
+            ClearActiveSessionUnsafe();
+        }
+        finally
+        {
+            _lifecycleGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Authenticates and locks under the same lifecycle gate so a request with
+    /// an old token cannot lock a newly opened session while waiting.
+    /// </summary>
+    public async Task LockWithSessionAsync(string? bearerToken, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        await _lifecycleGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!ValidateSessionToken(bearerToken))
+                throw new UnauthorizedAccessException("The current session is required to lock the workspace.");
+
+            await AuditLogRecorder.TryAppendAsync(
+                _activeRuntime!, "auth.lock", "إقفال القاعدة المشفرة", cancellationToken: cancellationToken);
             ClearActiveSessionUnsafe();
         }
         finally
@@ -177,42 +237,68 @@ public sealed class WorkspaceVaultManager : IDisposable
         }
     }
 
-    public async Task<BackupExportResponse> ExportBackupAsync(CancellationToken cancellationToken = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        await _lifecycleGate.WaitAsync(cancellationToken);
-        try
-        {
-            var runtime = _activeRuntime
-                ?? throw new UnauthorizedAccessException("قاعدة البيانات مقفلة؛ افتحها أولاً لأخذ نسخة احتياطية مشفرة.");
-
-            Directory.CreateDirectory(_backupsDirectory);
-            var timestamp = _clock.UtcNow.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
-            var fileName = $"comptaopn-{timestamp}.db.enc";
-            var fullPath = Path.Combine(_backupsDirectory, fileName);
-
-            var info = await runtime.Database.CreateEncryptedBackupAsync(fullPath, cancellationToken);
-            var bytes = await File.ReadAllBytesAsync(info.FilePath, cancellationToken);
-            return new BackupExportResponse(
-                FileName: Path.GetFileName(info.FilePath),
-                SizeBytes: info.SizeBytes,
-                Sha256: info.Sha256.ToLowerInvariant(),
-                CreatedAtUtc: info.CreatedAtUtc.ToString("O", CultureInfo.InvariantCulture),
-                Base64Content: Convert.ToBase64String(bytes));
-        }
-        finally
-        {
-            _lifecycleGate.Release();
-        }
-    }
-
-    public async Task<(string Token, BackupRestoreInfoDto RestoreInfo, UnlockedWorkspaceRuntime Runtime)> RestoreFromBase64Async(
-        string? rawPassphrase,
-        string? fileBase64,
+    /// <summary>
+    /// Revalidates a request's token after acquiring the lifecycle gate. A
+    /// session that expired or was replaced while waiting cannot use the new runtime.
+    /// </summary>
+    public async Task<T> ExecuteWithSessionAsync<T>(
+        string? bearerToken,
+        Func<UnlockedWorkspaceRuntime, CancellationToken, Task<T>> operation,
         CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(operation);
+        await _lifecycleGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!ValidateSessionToken(bearerToken))
+                throw new UnauthorizedAccessException("The current session is required for this workspace operation.");
+            return await operation(_activeRuntime!, cancellationToken);
+        }
+        finally { _lifecycleGate.Release(); }
+    }
+
+    public Task<BackupExportResponse> ExportBackupAsync(CancellationToken cancellationToken = default) =>
+        ExecuteWithRuntimeAsync(ExportBackupCoreAsync, cancellationToken);
+
+    public Task<BackupExportResponse> ExportBackupWithSessionAsync(
+        string? bearerToken, CancellationToken cancellationToken = default) =>
+        ExecuteWithSessionAsync(bearerToken, ExportBackupCoreAsync, cancellationToken);
+
+    private async Task<BackupExportResponse> ExportBackupCoreAsync(
+        UnlockedWorkspaceRuntime runtime, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(_backupsDirectory);
+        var timestamp = _clock.UtcNow.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
+        var fileName = $"comptaopn-{timestamp}.db.enc";
+        var fullPath = Path.Combine(_backupsDirectory, fileName);
+
+        var info = await runtime.Database.CreateEncryptedBackupAsync(fullPath, cancellationToken);
+        var bytes = await File.ReadAllBytesAsync(info.FilePath, cancellationToken);
+        return new BackupExportResponse(
+            FileName: Path.GetFileName(info.FilePath),
+            SizeBytes: info.SizeBytes,
+            Sha256: info.Sha256.ToLowerInvariant(),
+            CreatedAtUtc: info.CreatedAtUtc.ToString("O", CultureInfo.InvariantCulture),
+            Base64Content: Convert.ToBase64String(bytes));
+    }
+
+    public Task<(string Token, BackupRestoreInfoDto RestoreInfo, UnlockedWorkspaceRuntime Runtime)> RestoreFromBase64Async(
+        string? rawPassphrase,
+        string? fileBase64,
+        CancellationToken cancellationToken = default) =>
+        RestoreWithResponseAsync(rawPassphrase, fileBase64,
+            (token, info, runtime, _) => Task.FromResult((token, info, runtime)), cancellationToken);
+
+    /// <summary>Build the restore response under the lifecycle gate; do not re-enter it in the callback.</summary>
+    public async Task<T> RestoreWithResponseAsync<T>(
+        string? rawPassphrase,
+        string? fileBase64,
+        Func<string, BackupRestoreInfoDto, UnlockedWorkspaceRuntime, CancellationToken, Task<T>> buildResponse,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(buildResponse);
         var passphrase = ValidatePassphrase(rawPassphrase);
         if (string.IsNullOrWhiteSpace(fileBase64))
             throw new ArgumentException("ملف النسخة الاحتياطية مطلوب للاسترجاع.");
@@ -236,7 +322,6 @@ public sealed class WorkspaceVaultManager : IDisposable
         var tempUploadPath = Path.Combine(
             Path.GetTempPath(),
             $"comptaopn-upload-{Guid.NewGuid():N}.db.enc");
-        string? manualArchivedPreviousPath = null;
         try
         {
             await File.WriteAllBytesAsync(tempUploadPath, backupBytes, cancellationToken);
@@ -257,44 +342,25 @@ public sealed class WorkspaceVaultManager : IDisposable
             _activeRuntime = null;
             SqliteConnection.ClearAllPools();
 
+            // Authenticate and checkpoint the existing database with its own key.
+            // Never move it on failure: the lower-level restore stages and validates
+            // the backup first, then atomically replaces and archives the destination.
+            var currentDbPassphrase = previousPassphrase ?? passphrase;
             if (File.Exists(_databasePath))
             {
-                var currentDbPassphrase = previousPassphrase ?? passphrase;
-                try
-                {
-                    using var existingConn = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(_databasePath, currentDbPassphrase);
-                    using var ckpt = existingConn.CreateCommand();
-                    ckpt.CommandText = "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;";
-                    ckpt.ExecuteNonQuery();
-                }
-                catch
-                {
-                    SqliteConnection.ClearAllPools();
-                    manualArchivedPreviousPath = $"{_databasePath}.pre-restore-{DateTimeOffset.UtcNow:yyyyMMddHHmmssfff}.db";
-                    File.Move(_databasePath, manualArchivedPreviousPath);
-                    foreach (var suffix in new[] { "-wal", "-shm" })
-                    {
-                        if (File.Exists(_databasePath + suffix))
-                            File.Move(_databasePath + suffix, manualArchivedPreviousPath + suffix);
-                    }
-                }
-
-                SqliteConnection.ClearAllPools();
-
-                if (File.Exists(_databasePath)
-                    && previousPassphrase is not null
-                    && !string.Equals(previousPassphrase, passphrase, StringComparison.Ordinal))
-                {
-                    manualArchivedPreviousPath = $"{_databasePath}.pre-restore-{DateTimeOffset.UtcNow:yyyyMMddHHmmssfff}.db";
-                    File.Move(_databasePath, manualArchivedPreviousPath);
-                }
+                using var existingConn = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(_databasePath, currentDbPassphrase);
+                using var ckpt = existingConn.CreateCommand();
+                ckpt.CommandText = "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;";
+                ckpt.ExecuteNonQuery();
             }
+            SqliteConnection.ClearAllPools();
 
             var restoreResult = await SqliteBackupRestoreService.RestoreEncryptedBackupAsync(
                 tempUploadPath,
                 _databasePath,
                 passphrase,
-                cancellationToken);
+                cancellationToken,
+                destinationPassphrase: currentDbPassphrase);
 
             var restoredDb = new SqliteOfficeDatabase(_databasePath, passphrase);
             await restoredDb.InitializeAsync(cancellationToken);
@@ -303,20 +369,28 @@ public sealed class WorkspaceVaultManager : IDisposable
             _activePassphrase = passphrase;
             var newToken = IssueNewSessionToken();
 
-            var preservedPath = restoreResult.PreservedPreviousDatabasePath ?? manualArchivedPreviousPath;
+            var preservedPath = restoreResult.PreservedPreviousDatabasePath;
             var restoreInfoDto = new BackupRestoreInfoDto(
                 PreservedPreviousPath: preservedPath is null ? null : Path.GetFileName(preservedPath),
                 SizeBytes: restoreResult.SizeBytes,
                 Sha256: restoreResult.Sha256.ToLowerInvariant(),
                 RestoredAtUtc: restoreResult.RestoredAtUtc.ToString("O", CultureInfo.InvariantCulture));
 
-            return (newToken, restoreInfoDto, _activeRuntime);
+            return await buildResponse(newToken, restoreInfoDto, _activeRuntime, cancellationToken);
         }
         finally
         {
-            if (File.Exists(tempUploadPath))
-                File.Delete(tempUploadPath);
-            _lifecycleGate.Release();
+            // Deletion errors must remain visible, but must never strand the
+            // lifecycle gate (restore may already have committed by now).
+            try
+            {
+                if (File.Exists(tempUploadPath))
+                    _deleteTemporaryUpload(tempUploadPath);
+            }
+            finally
+            {
+                _lifecycleGate.Release();
+            }
         }
     }
 
@@ -430,10 +504,28 @@ public sealed class WorkspaceVaultManager : IDisposable
     /// is unlocked the session token stays valid and the runtime is reopened
     /// with the new passphrase; when locked, only the file key changes.
     /// </summary>
-    public async Task RekeyAsync(
+    public Task RekeyAsync(
         string? rawCurrentPassphrase,
         string? rawNewPassphrase,
+        CancellationToken cancellationToken = default) =>
+        RekeyCoreAsync(rawCurrentPassphrase, rawNewPassphrase, null, cancellationToken);
+
+    /// <summary>Run active-session post-rekey work under the same gate. Callback must not re-enter the gate.</summary>
+    public Task RekeyWithActiveSessionAsync(
+        string? rawCurrentPassphrase,
+        string? rawNewPassphrase,
+        Func<UnlockedWorkspaceRuntime, CancellationToken, Task> onActiveSession,
         CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(onActiveSession);
+        return RekeyCoreAsync(rawCurrentPassphrase, rawNewPassphrase, onActiveSession, cancellationToken);
+    }
+
+    private async Task RekeyCoreAsync(
+        string? rawCurrentPassphrase,
+        string? rawNewPassphrase,
+        Func<UnlockedWorkspaceRuntime, CancellationToken, Task>? onActiveSession,
+        CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (string.IsNullOrWhiteSpace(rawCurrentPassphrase))
@@ -489,6 +581,8 @@ public sealed class WorkspaceVaultManager : IDisposable
             if (hadActiveSession)
             {
                 _activeRuntime = BuildRuntime(candidateDb, _clock);
+                if (onActiveSession is not null)
+                    await onActiveSession(_activeRuntime, cancellationToken);
             }
             else
             {

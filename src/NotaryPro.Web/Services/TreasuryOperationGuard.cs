@@ -26,9 +26,11 @@ public static class TreasuryOperationGuard
     {
         ArgumentNullException.ThrowIfNull(runtime);
 
+        // Query all candidates for this account/date/amount/direction, not a
+        // recent display window. Reference normalization remains workflow policy.
         var entries = accountCode == TreasuryAccountCode.OPN
-            ? await runtime.OpnLedger.ListRecentAsync(500, cancellationToken)
-            : await runtime.SdcLedger.ListRecentAsync(500, cancellationToken);
+            ? await runtime.OpnLedgerRepository.ListByDirectionAmountAndDateAsync(direction, amount, occurredOn, cancellationToken)
+            : await runtime.SdcLedgerRepository.ListByDirectionAmountAndDateAsync(direction, amount, occurredOn, cancellationToken);
 
         var normalizedReference = string.IsNullOrWhiteSpace(reference)
             ? null

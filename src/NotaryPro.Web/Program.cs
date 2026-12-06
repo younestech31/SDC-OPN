@@ -81,6 +81,13 @@ var backupDir = string.IsNullOrWhiteSpace(configuredBackupDir)
     : Path.GetFullPath(configuredBackupDir);
 
 builder.Services.AddSingleton(_ => new WorkspaceVaultManager(dbPath, backupDir));
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped(sp =>
+{
+    var request = sp.GetRequiredService<IHttpContextAccessor>().HttpContext?.Request;
+    var bearerToken = SessionBoundWorkspace.ReadBearerToken(request?.Headers.Authorization.ToString());
+    return new SessionBoundWorkspace(sp.GetRequiredService<WorkspaceVaultManager>(), bearerToken);
+});
 
 var app = builder.Build();
 
@@ -128,11 +135,15 @@ app.MapPost("/api/auth/init", async (
     WorkspaceVaultManager vault,
     CancellationToken ct) =>
 {
-    var (token, runtime) = await vault.InitOrUnlockAsync(req.Passphrase, requireNewDatabase: true, ct);
-    await AuditLogRecorder.TryAppendAsync(
-        runtime, "auth.init", "إنشاء وفتح قاعدة بيانات مشفرة جديدة", cancellationToken: ct);
-    var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, ct);
-    return Results.Ok(new AuthTokenSnapshotResponse(token, snapshot));
+    var response = await vault.InitOrUnlockWithResponseAsync(req.Passphrase, requireNewDatabase: true,
+        async (token, runtime, innerCt) =>
+        {
+            await AuditLogRecorder.TryAppendAsync(
+                runtime, "auth.init", "إنشاء وفتح قاعدة بيانات مشفرة جديدة", cancellationToken: innerCt);
+            var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, innerCt);
+            return new AuthTokenSnapshotResponse(token, snapshot);
+        }, ct);
+    return Results.Ok(response);
 }).RequireRateLimiting(VaultAuthRateLimitPolicy);
 
 app.MapPost("/api/auth/unlock", async (
@@ -140,27 +151,27 @@ app.MapPost("/api/auth/unlock", async (
     WorkspaceVaultManager vault,
     CancellationToken ct) =>
 {
-    var (token, runtime) = await vault.InitOrUnlockAsync(req.Passphrase, requireNewDatabase: false, ct);
-    await AuditLogRecorder.TryAppendAsync(
-        runtime, "auth.unlock", "فتح القاعدة المشفرة", cancellationToken: ct);
-    var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, ct);
-    return Results.Ok(new AuthTokenSnapshotResponse(token, snapshot));
-}).RequireRateLimiting(VaultAuthRateLimitPolicy);
-
-app.MapPost("/api/auth/lock", async (WorkspaceVaultManager vault, CancellationToken ct) =>
-{
-    // Record the lock in the operations audit log while the vault is still open.
-    if (vault.GetAuthStatus().IsUnlocked)
-    {
-        await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
+    var response = await vault.InitOrUnlockWithResponseAsync(req.Passphrase, requireNewDatabase: false,
+        async (token, runtime, innerCt) =>
         {
             await AuditLogRecorder.TryAppendAsync(
-                runtime, "auth.lock", "إقفال القاعدة المشفرة", cancellationToken: token);
-            return true;
+                runtime, "auth.unlock", "فتح القاعدة المشفرة", cancellationToken: innerCt);
+            var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, innerCt);
+            return new AuthTokenSnapshotResponse(token, snapshot);
         }, ct);
-    }
+    return Results.Ok(response);
+}).RequireRateLimiting(VaultAuthRateLimitPolicy);
 
-    await vault.LockAsync(ct);
+app.MapPost("/api/auth/lock", async (HttpContext context, WorkspaceVaultManager vault, CancellationToken ct) =>
+{
+    var authHeader = context.Request.Headers.Authorization.ToString();
+    const string BearerPrefix = "Bearer ";
+    var bearerToken = authHeader.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase)
+        ? authHeader[BearerPrefix.Length..].Trim()
+        : null;
+    // Check the current token after entering the lifecycle gate, immediately
+    // before the lock, rather than authorizing an old session while queued.
+    await vault.LockWithSessionAsync(bearerToken, ct);
     return Results.Ok(new AuthLockResponse(Locked: true));
 });
 
@@ -169,17 +180,9 @@ app.MapPost("/api/auth/rekey", async (
     WorkspaceVaultManager vault,
     CancellationToken ct) =>
 {
-    await vault.RekeyAsync(req.CurrentPassphrase, req.NewPassphrase, ct);
-
-    if (vault.GetAuthStatus().IsUnlocked)
-    {
-        await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
-        {
-            await AuditLogRecorder.TryAppendAsync(
-                runtime, "auth.rekey", "إعادة تعيين عبارة مرور القاعدة المشفرة", cancellationToken: token);
-            return true;
-        }, ct);
-    }
+    await vault.RekeyWithActiveSessionAsync(req.CurrentPassphrase, req.NewPassphrase,
+        (runtime, innerCt) => AuditLogRecorder.TryAppendAsync(
+            runtime, "auth.rekey", "إعادة تعيين عبارة مرور القاعدة المشفرة", cancellationToken: innerCt), ct);
 
     return Results.Ok(new AuthRekeyResponse(Rekeyed: true));
 }).RequireRateLimiting(VaultAuthRateLimitPolicy);
@@ -189,13 +192,17 @@ app.MapPost("/api/backup/restore", async (
     WorkspaceVaultManager vault,
     CancellationToken ct) =>
 {
-    var (token, restoreInfo, runtime) = await vault.RestoreFromBase64Async(req.Passphrase, req.FileBase64, ct);
-    await AuditLogRecorder.TryAppendAsync(
-        runtime, "auth.restore",
-        $"استعادة نسخة احتياطية مشفّرة ({restoreInfo.Sha256[..12]}…)",
-        cancellationToken: ct);
-    var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, ct);
-    return Results.Ok(new BackupRestoreResponse(token, restoreInfo, snapshot));
+    var response = await vault.RestoreWithResponseAsync(req.Passphrase, req.FileBase64,
+        async (token, restoreInfo, runtime, innerCt) =>
+        {
+            await AuditLogRecorder.TryAppendAsync(
+                runtime, "auth.restore",
+                $"استعادة نسخة احتياطية مشفّرة ({restoreInfo.Sha256[..12]}…)",
+                cancellationToken: innerCt);
+            var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, innerCt);
+            return new BackupRestoreResponse(token, restoreInfo, snapshot);
+        }, ct);
+    return Results.Ok(response);
 }).RequireRateLimiting(VaultAuthRateLimitPolicy);
 
 // --- Authenticated Workspace API Group ---
@@ -204,14 +211,8 @@ var api = app.MapGroup("/api")
     .AddEndpointFilter(async (invocationContext, next) =>
     {
         var httpContext = invocationContext.HttpContext;
-        var vault = httpContext.RequestServices.GetRequiredService<WorkspaceVaultManager>();
-        var authHeader = httpContext.Request.Headers.Authorization.ToString();
-        const string BearerPrefix = "Bearer ";
-        var bearerToken = authHeader.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase)
-            ? authHeader[BearerPrefix.Length..].Trim()
-            : null;
-
-        if (!vault.ValidateSessionToken(bearerToken))
+        var vault = httpContext.RequestServices.GetRequiredService<SessionBoundWorkspace>();
+        if (!await vault.ValidateSessionTokenAsync(httpContext.RequestAborted))
         {
             return Results.Json(
                 new ApiErrorResponse("الجلسة غير مصرح بها أو أن القاعدة المشفرة مقفلة؛ يرجى إعادة فتح القاعدة."),
@@ -237,7 +238,7 @@ api.AddEndpointFilter(async (invocationContext, next) =>
         return await next(invocationContext);
 
     var label = $"{method} {httpContext.Request.Path.Value}";
-    var vault = httpContext.RequestServices.GetRequiredService<WorkspaceVaultManager>();
+    var vault = httpContext.RequestServices.GetRequiredService<SessionBoundWorkspace>();
 
     try
     {
@@ -255,16 +256,13 @@ api.AddEndpointFilter(async (invocationContext, next) =>
 });
 
 static async Task TryAuditAsync(
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     string action,
     string outcome,
     int httpStatus,
     CancellationToken cancellationToken,
     string? detail = null)
 {
-    if (!vault.GetAuthStatus().IsUnlocked)
-        return;
-
     try
     {
         await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
@@ -311,19 +309,19 @@ static string SanitizeFileName(string value)
     return string.IsNullOrWhiteSpace(sanitized) ? "document" : sanitized.ToLowerInvariant();
 }
 
-api.MapPost("/backup/export", async (WorkspaceVaultManager vault, CancellationToken ct) =>
+api.MapPost("/backup/export", async (SessionBoundWorkspace vault, CancellationToken ct) =>
 {
     var exported = await vault.ExportBackupAsync(ct);
     return Results.Ok(exported);
 });
 
-api.MapGet("/workspace", async (WorkspaceVaultManager vault, CancellationToken ct) =>
+api.MapGet("/workspace", async (SessionBoundWorkspace vault, CancellationToken ct) =>
 {
     var snapshot = await vault.ExecuteWithRuntimeAsync(WorkspaceSnapshotBuilder.BuildAsync, ct);
     return Results.Ok(new SnapshotEnvelope(snapshot));
 });
 
-api.MapPost("/workspace/seed-synthetic", async (WorkspaceVaultManager vault, CancellationToken ct) =>
+api.MapPost("/workspace/seed-synthetic", async (SessionBoundWorkspace vault, CancellationToken ct) =>
 {
     var snapshot = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
     {
@@ -334,7 +332,7 @@ api.MapPost("/workspace/seed-synthetic", async (WorkspaceVaultManager vault, Can
 });
 
 // Office profile (printable header metadata for every MVP report).
-api.MapGet("/settings/office-profile", async (WorkspaceVaultManager vault, CancellationToken ct) =>
+api.MapGet("/settings/office-profile", async (SessionBoundWorkspace vault, CancellationToken ct) =>
 {
     var profile = await vault.ExecuteWithRuntimeAsync(
         (runtime, token) => runtime.OfficeProfiles.GetAsync(token), ct);
@@ -347,7 +345,7 @@ api.MapGet("/settings/office-profile", async (WorkspaceVaultManager vault, Cance
 
 api.MapPost("/settings/office-profile", async (
     UpdateOfficeProfileWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var profile = new NotaryPro.Application.Abstractions.OfficeProfileData(
@@ -373,7 +371,7 @@ api.MapPost("/settings/office-profile", async (
 // Chronological operations audit log (append-only).
 api.MapGet("/audit-log", async (
     int? take,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var limit = take is > 0 ? Math.Min(take.Value, 1000) : 200;
@@ -396,7 +394,7 @@ api.MapGet("/audit-log", async (
 api.MapGet("/notifications", async (
     bool? unreadOnly,
     int? take,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var limit = take is > 0 ? Math.Min(take.Value, 500) : 100;
@@ -411,7 +409,7 @@ api.MapGet("/notifications", async (
         result.Unread));
 });
 
-api.MapPost("/notifications/refresh", async (WorkspaceVaultManager vault, CancellationToken ct) =>
+api.MapPost("/notifications/refresh", async (SessionBoundWorkspace vault, CancellationToken ct) =>
 {
     var result = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
     {
@@ -431,7 +429,7 @@ api.MapPost("/notifications/refresh", async (WorkspaceVaultManager vault, Cancel
 
 api.MapPost("/notifications/{id:guid}/read", async (
     Guid id,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var marked = await vault.ExecuteWithRuntimeAsync(
@@ -443,7 +441,7 @@ api.MapPost("/notifications/{id:guid}/read", async (
     return Results.Ok(new { read = true });
 });
 
-api.MapPost("/notifications/read-all", async (WorkspaceVaultManager vault, CancellationToken ct) =>
+api.MapPost("/notifications/read-all", async (SessionBoundWorkspace vault, CancellationToken ct) =>
 {
     var count = await vault.ExecuteWithRuntimeAsync(
         (runtime, token) => runtime.Notifications.MarkAllReadAsync(
@@ -453,7 +451,7 @@ api.MapPost("/notifications/read-all", async (WorkspaceVaultManager vault, Cance
 });
 
 // Document studio: template CRUD + render (HTML preview / DOCX export).
-api.MapGet("/templates", async (WorkspaceVaultManager vault, CancellationToken ct) =>
+api.MapGet("/templates", async (SessionBoundWorkspace vault, CancellationToken ct) =>
 {
     var templates = await vault.ExecuteWithRuntimeAsync(
         (runtime, token) => runtime.DocumentTemplates.ListAsync(token), ct);
@@ -463,7 +461,7 @@ api.MapGet("/templates", async (WorkspaceVaultManager vault, CancellationToken c
 
 api.MapGet("/templates/{id:guid}", async (
     Guid id,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var template = await vault.ExecuteWithRuntimeAsync(
@@ -475,7 +473,7 @@ api.MapGet("/templates/{id:guid}", async (
 
 api.MapPost("/templates", async (
     UpdateDocumentTemplateWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var code = (req.Code ?? string.Empty).Trim();
@@ -540,7 +538,7 @@ api.MapPost("/templates", async (
 
 api.MapDelete("/templates/{id:guid}", async (
     Guid id,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var deleted = await vault.ExecuteWithRuntimeAsync(
@@ -553,7 +551,7 @@ api.MapDelete("/templates/{id:guid}", async (
 api.MapPost("/templates/{id:guid}/render", async (
     Guid id,
     DocumentRenderWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var contextType = (req.ContextType ?? string.Empty).Trim();
@@ -618,7 +616,7 @@ static AttachmentDto ToAttachmentDto(AttachmentData item, bool includeContent) =
 
 api.MapPost("/attachments", async (
     CreateAttachmentWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var validated = AttachmentValidator.Validate(
@@ -647,7 +645,7 @@ api.MapPost("/attachments", async (
 api.MapGet("/attachments", async (
     string linkedType,
     string linkedId,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var list = await vault.ExecuteWithRuntimeAsync(
@@ -658,7 +656,7 @@ api.MapGet("/attachments", async (
 
 api.MapGet("/attachments/{id:guid}/content", async (
     Guid id,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var attachment = await vault.ExecuteWithRuntimeAsync(
@@ -672,7 +670,7 @@ api.MapGet("/attachments/{id:guid}/content", async (
 
 api.MapDelete("/attachments/{id:guid}", async (
     Guid id,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var deleted = await vault.ExecuteWithRuntimeAsync(
@@ -685,7 +683,7 @@ api.MapDelete("/attachments/{id:guid}", async (
 // 1. OPN / SDC Treasury Ledgers
 api.MapPost("/ledger/entries", async (
     RegisterLedgerEntryWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var accountCode = WebInputParser.ParseRequiredEnum<TreasuryAccountCode>(req.AccountCode, "الحساب");
@@ -714,7 +712,7 @@ api.MapPost("/ledger/entries", async (
 api.MapPost("/ledger/entries/{entryId}/post", async (
     string entryId,
     PostLedgerEntryWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedId = WebInputParser.ParseRequiredGuid(entryId, "قيد الخزينة");
@@ -758,7 +756,7 @@ api.MapPost("/ledger/entries/{entryId}/post", async (
 // 2. Treasury Statements & Manual 1:1 Reconciliation
 api.MapPost("/reconciliation/statements", async (
     CreateStatementWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var accountCode = WebInputParser.ParseRequiredEnum<TreasuryAccountCode>(req.AccountCode, "الحساب");
@@ -782,7 +780,7 @@ api.MapPost("/reconciliation/statements", async (
 api.MapPost("/reconciliation/statements/{statementId}/lines", async (
     string statementId,
     AddStatementLineWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedStmtId = WebInputParser.ParseRequiredGuid(statementId, "كشف الحساب");
@@ -803,7 +801,7 @@ api.MapPost("/reconciliation/statements/{statementId}/lines", async (
 api.MapPost("/reconciliation/lines/{statementLineId}/match", async (
     string statementLineId,
     MatchStatementLineWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedLineId = WebInputParser.ParseRequiredGuid(statementLineId, "سطر الكشف");
@@ -820,7 +818,7 @@ api.MapPost("/reconciliation/lines/{statementLineId}/match", async (
 // 3. Directory Parties & File Roles
 api.MapPost("/parties", async (
     CreatePartyWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var partyType = WebInputParser.ParseRequiredEnum<PartyType>(req.PartyType, "نوع الطرف");
@@ -838,7 +836,7 @@ api.MapPost("/parties", async (
 
 api.MapPost("/party-file-roles", async (
     AssignPartyFileRoleWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var partyId = WebInputParser.ParseRequiredGuid(req.PartyId, "الطرف");
@@ -857,7 +855,7 @@ api.MapPost("/party-file-roles", async (
 // 4. SDC Client Subledger & Allocation Holds
 api.MapPost("/subledger/entries", async (
     RecordSdcClientEntryWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var entryType = WebInputParser.ParseRequiredEnum<SdcClientLedgerEntryType>(req.EntryType, "نوع قيد دفتر الزبائن");
@@ -890,7 +888,7 @@ api.MapPost("/subledger/entries", async (
 api.MapPost("/subledger/entries/{originalEntryId}/reverse", async (
     string originalEntryId,
     ReverseSdcClientEntryWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedOriginalId = WebInputParser.ParseRequiredGuid(originalEntryId, "القيد الأصلي");
@@ -916,7 +914,7 @@ api.MapPost("/subledger/entries/{originalEntryId}/reverse", async (
 
 api.MapPost("/subledger/holds", async (
     CreateSdcHoldWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var sourceId = WebInputParser.ParseRequiredGuid(req.SourceLedgerEntryId, "مقبوض SDC");
@@ -936,7 +934,7 @@ api.MapPost("/subledger/holds", async (
 api.MapPost("/subledger/holds/{holdId}/release", async (
     string holdId,
     ReleaseSdcHoldWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedHoldId = WebInputParser.ParseRequiredGuid(holdId, "التجميد");
@@ -956,7 +954,7 @@ api.MapPost("/subledger/holds/{holdId}/release", async (
 // 5. Incoming Bank Loan Cheques
 api.MapPost("/loan-cheques", async (
     RegisterLoanChequeWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var bankId = WebInputParser.ParseRequiredGuid(req.BankPartyId, "البنك الممول");
@@ -998,7 +996,7 @@ api.MapPost("/loan-cheques", async (
 api.MapPost("/loan-cheques/{chequeId}/events", async (
     string chequeId,
     RecordLoanChequeEventWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedChequeId = WebInputParser.ParseRequiredGuid(chequeId, "شيك القرض");
@@ -1018,7 +1016,7 @@ api.MapPost("/loan-cheques/{chequeId}/events", async (
 // 6. Office Deposits, Tax Verification & Settlements
 api.MapPost("/deposits", async (
     RegisterDepositWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var accountCode = WebInputParser.ParseRequiredEnum<TreasuryAccountCode>(req.AccountCode, "حساب الوديعة");
@@ -1055,7 +1053,7 @@ api.MapPost("/deposits", async (
 api.MapPost("/deposits/{depositId}/verify-tax", async (
     string depositId,
     VerifyTaxWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedDepositId = WebInputParser.ParseRequiredGuid(depositId, "الوديعة");
@@ -1077,7 +1075,7 @@ api.MapPost("/deposits/{depositId}/verify-tax", async (
 
 api.MapPost("/deposits/{depositId}/prepare-settlement", async (
     string depositId,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedDepositId = WebInputParser.ParseRequiredGuid(depositId, "الوديعة");
@@ -1094,7 +1092,7 @@ api.MapPost("/deposits/{depositId}/prepare-settlement", async (
 api.MapPost("/settlement-cheques/{chequeId}/events", async (
     string chequeId,
     RecordSettlementChequeEventWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedChequeId = WebInputParser.ParseRequiredGuid(chequeId, "شيك التسوية");
@@ -1123,7 +1121,7 @@ api.MapPost("/settlement-cheques/{chequeId}/events", async (
 // 7. Promoter Payment Eligibility, Batches, Consolidated Cheques & Official Report
 api.MapPost("/promoter/eligibility", async (
     ExtractPromoterEligibilityWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var promoterId = WebInputParser.ParseRequiredGuid(req.PromoterPartyId, "المرقي العقاري");
@@ -1140,7 +1138,7 @@ api.MapPost("/promoter/eligibility", async (
 
 api.MapPost("/promoter/batches", async (
     CreatePromoterBatchWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var promoterId = WebInputParser.ParseRequiredGuid(req.PromoterPartyId, "المرقي العقاري");
@@ -1167,7 +1165,7 @@ api.MapPost("/promoter/batches", async (
 api.MapPost("/promoter/batches/{batchId}/review-line", async (
     string batchId,
     ReviewPromoterBatchLineWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedBatchId = WebInputParser.ParseRequiredGuid(batchId, "دفعة المرقي");
@@ -1205,7 +1203,7 @@ api.MapPost("/promoter/batches/{batchId}/review-line", async (
 
 api.MapPost("/promoter/batches/{batchId}/approve", async (
     string batchId,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedBatchId = WebInputParser.ParseRequiredGuid(batchId, "دفعة المرقي");
@@ -1220,7 +1218,7 @@ api.MapPost("/promoter/batches/{batchId}/approve", async (
 
 api.MapPost("/promoter/batches/{batchId}/cancel", async (
     string batchId,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedBatchId = WebInputParser.ParseRequiredGuid(batchId, "دفعة المرقي");
@@ -1236,7 +1234,7 @@ api.MapPost("/promoter/batches/{batchId}/cancel", async (
 api.MapPost("/promoter/batches/{batchId}/issue-cheque", async (
     string batchId,
     IssuePromoterChequeWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedBatchId = WebInputParser.ParseRequiredGuid(batchId, "دفعة المرقي");
@@ -1256,7 +1254,7 @@ api.MapPost("/promoter/batches/{batchId}/issue-cheque", async (
 api.MapPost("/promoter/cheques/{chequeId}/events", async (
     string chequeId,
     RecordPromoterChequeEventWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedChequeId = WebInputParser.ParseRequiredGuid(chequeId, "شيك المرقي");
@@ -1275,7 +1273,7 @@ api.MapPost("/promoter/cheques/{chequeId}/events", async (
 
 api.MapGet("/promoter/batches/{batchId}/report", async (
     string batchId,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedBatchId = WebInputParser.ParseRequiredGuid(batchId, "دفعة المرقي");
@@ -1291,7 +1289,7 @@ api.MapGet("/promoter/batches/{batchId}/report", async (
 // 8. Office Files, Preliminary Cash Movements & Legacy Parties
 api.MapPost("/files", async (
     CreateFileWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var openedOn = WebInputParser.ParseRequiredDate(req.OpenedOn, "تاريخ فتح الملف");
@@ -1311,7 +1309,7 @@ api.MapPost("/files", async (
 api.MapPost("/files/{fileId}/status", async (
     string fileId,
     UpdateFileStatusWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedFileId = WebInputParser.ParseRequiredGuid(fileId, "ملف التوثيق");
@@ -1332,7 +1330,7 @@ api.MapPost("/files/{fileId}/status", async (
 
 api.MapPost("/movements", async (
     RegisterMovementWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var fileId = WebInputParser.ParseRequiredGuid(req.OfficeFileId, "ملف التوثيق");
@@ -1363,7 +1361,7 @@ api.MapPost("/movements", async (
 api.MapPost("/movements/{movementId}/settle", async (
     string movementId,
     SettleMovementWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var parsedMovementId = WebInputParser.ParseRequiredGuid(movementId, "الحركة التمهيدية");
@@ -1385,7 +1383,7 @@ api.MapPost("/movements/{movementId}/settle", async (
 
 api.MapPost("/legacy-parties", async (
     AddLegacyPartyWebRequest req,
-    WorkspaceVaultManager vault,
+    SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
     var fileId = WebInputParser.ParseRequiredGuid(req.OfficeFileId, "ملف التوثيق");

@@ -1,0 +1,190 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using NotaryPro.Web.Services;
+
+namespace NotaryPro.Domain.Tests.Web;
+
+/// <summary>Actual Kestrel process, loopback only, isolated synthetic database.</summary>
+public sealed class SessionLockHttpTests
+{
+    private const string Passphrase = "SYN-http-lock-passphrase-2026";
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Lock_RequiresCurrentSession_AndCannotRevokeANewerSession()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"SYN-lock-http-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        Process? server = null;
+        Task? stdout = null;
+        Task<string>? stderr = null;
+        try
+        {
+            var repo = FindRepositoryRoot();
+            var configuration = Directory.GetParent(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar))!.Name;
+            var appDll = Path.Combine(repo, "src", "NotaryPro.Web", "bin", configuration, "net10.0", "NotaryPro.Web.dll");
+            Assert.True(File.Exists(appDll), "The Web project must be built before its HTTP integration test.");
+            var start = new ProcessStartInfo("dotnet")
+            {
+                UseShellExecute = false,
+                WorkingDirectory = repo,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            };
+            start.ArgumentList.Add(appDll);
+            start.Environment["ASPNETCORE_URLS"] = "http://127.0.0.1:0";
+            start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
+            start.Environment["Logging__LogLevel__Default"] = "Information";
+            start.Environment["COMPTA_DB_PATH"] = Path.Combine(root, "office.db");
+            start.Environment["COMPTA_BACKUP_DIR"] = Path.Combine(root, "backups");
+            server = Process.Start(start) ?? throw new InvalidOperationException("Synthetic HTTP server did not start.");
+            var listening = new TaskCompletionSource<Uri>(TaskCreationOptions.RunContinuationsAsynchronously);
+            stdout = Task.Run(async () =>
+            {
+                while (await server.StandardOutput.ReadLineAsync() is { } line)
+                {
+                    const string marker = "Now listening on: ";
+                    var index = line.IndexOf(marker, StringComparison.Ordinal);
+                    if (index >= 0 && Uri.TryCreate(line[(index + marker.Length)..].Trim(), UriKind.Absolute, out var address))
+                        listening.TrySetResult(address);
+                }
+            });
+            stderr = server.StandardError.ReadToEndAsync(); // drain; never log input or process output
+            var address = await listening.Task.WaitAsync(TimeSpan.FromSeconds(60), Ct);
+            Assert.True(IPAddress.TryParse(address.Host, out var ip) && IPAddress.IsLoopback(ip));
+            using var handler = new HttpClientHandler { UseProxy = false };
+            using var client = new HttpClient(handler) { BaseAddress = address, Timeout = TimeSpan.FromSeconds(60) };
+
+            using var init = await client.PostAsJsonAsync("/api/auth/init", new { passphrase = Passphrase }, Ct);
+            Assert.Equal(HttpStatusCode.OK, init.StatusCode);
+            using var initialized = JsonDocument.Parse(await init.Content.ReadAsStringAsync(Ct));
+            var first = initialized.RootElement.GetProperty("token").GetString()!;
+
+            // Exercise the real protected group, not just the lock endpoint:
+            // session-bound injection, regular mutation/audit, and backup export.
+            using var anonymousWorkspace = await client.GetAsync("/api/workspace", Ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousWorkspace.StatusCode);
+            using var anonymousExport = await client.PostAsync("/api/backup/export", null, Ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousExport.StatusCode);
+            using var wrongExport = await SendProtectedAsync(client, HttpMethod.Post, "/api/backup/export", new string('a', 64));
+            Assert.Equal(HttpStatusCode.Unauthorized, wrongExport.StatusCode);
+            using var export = await SendProtectedAsync(client, HttpMethod.Post, "/api/backup/export", first);
+            Assert.Equal(HttpStatusCode.OK, export.StatusCode);
+            using var exported = JsonDocument.Parse(await export.Content.ReadAsStringAsync(Ct));
+            Assert.True(exported.RootElement.GetProperty("sizeBytes").GetInt64() > 0);
+            Assert.False(string.IsNullOrEmpty(exported.RootElement.GetProperty("base64Content").GetString()));
+
+            var profile = new { officeName = "SYN-OFFICE", notaryName = "SYN-NOTARY", address = "SYN-ADDRESS", wilaya = "SYN", taxId = "SYN" };
+            using var unauthorizedProfile = await SendProtectedAsync(client, HttpMethod.Post, "/api/settings/office-profile", null, profile);
+            Assert.Equal(HttpStatusCode.Unauthorized, unauthorizedProfile.StatusCode);
+            using var savedProfile = await SendProtectedAsync(client, HttpMethod.Post, "/api/settings/office-profile", first, profile);
+            Assert.Equal(HttpStatusCode.OK, savedProfile.StatusCode);
+            using var audit = await SendProtectedAsync(client, HttpMethod.Get, "/api/audit-log", first);
+            Assert.Equal(HttpStatusCode.OK, audit.StatusCode);
+            using var auditJson = JsonDocument.Parse(await audit.Content.ReadAsStringAsync(Ct));
+            Assert.Contains(auditJson.RootElement.GetProperty("entries").EnumerateArray(),
+                item => item.GetProperty("action").GetString() == "POST /api/settings/office-profile");
+
+            // Lifecycle handlers build their responses and audit while their
+            // own runtime remains protected. Exercise real HTTP compatibility.
+            const string newKey = "SYN-http-lock-rekeyed-passphrase-2026";
+            using var rekey = await client.PostAsJsonAsync("/api/auth/rekey",
+                new { currentPassphrase = Passphrase, newPassphrase = newKey }, Ct);
+            Assert.Equal(HttpStatusCode.OK, rekey.StatusCode);
+            using var afterRekeyAudit = await SendProtectedAsync(client, HttpMethod.Get, "/api/audit-log", first);
+            Assert.Equal(HttpStatusCode.OK, afterRekeyAudit.StatusCode);
+            using var afterRekeyJson = JsonDocument.Parse(await afterRekeyAudit.Content.ReadAsStringAsync(Ct));
+            Assert.Contains(afterRekeyJson.RootElement.GetProperty("entries").EnumerateArray(),
+                item => item.GetProperty("action").GetString() == "auth.rekey");
+
+            var backupBase64 = exported.RootElement.GetProperty("base64Content").GetString();
+            using var restore = await client.PostAsJsonAsync("/api/backup/restore",
+                new { passphrase = Passphrase, fileBase64 = backupBase64 }, Ct);
+            Assert.Equal(HttpStatusCode.OK, restore.StatusCode);
+            using var restoredJson = JsonDocument.Parse(await restore.Content.ReadAsStringAsync(Ct));
+            Assert.True(restoredJson.RootElement.TryGetProperty("snapshot", out _));
+            var restoredToken = restoredJson.RootElement.GetProperty("token").GetString()!;
+            Assert.NotEqual(first, restoredToken);
+            using var staleAfterRestore = await SendWorkspaceAsync(client, first);
+            Assert.Equal(HttpStatusCode.Unauthorized, staleAfterRestore.StatusCode);
+            first = restoredToken;
+            using var restoreAudit = await SendProtectedAsync(client, HttpMethod.Get, "/api/audit-log", first);
+            Assert.Equal(HttpStatusCode.OK, restoreAudit.StatusCode);
+            using var restoreAuditJson = JsonDocument.Parse(await restoreAudit.Content.ReadAsStringAsync(Ct));
+            Assert.Contains(restoreAuditJson.RootElement.GetProperty("entries").EnumerateArray(),
+                item => item.GetProperty("action").GetString() == "auth.restore");
+            Assert.DoesNotContain(restoreAuditJson.RootElement.GetProperty("entries").EnumerateArray(),
+                item => item.GetProperty("action").GetString() == "auth.rekey");
+
+            using var missing = await client.PostAsync("/api/auth/lock", null, Ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, missing.StatusCode);
+            using var forged = await SendLockAsync(client, new string('a', 64));
+            Assert.Equal(HttpStatusCode.Unauthorized, forged.StatusCode);
+            using var workspace = await SendWorkspaceAsync(client, first);
+            Assert.Equal(HttpStatusCode.OK, workspace.StatusCode);
+
+            using var locked = await SendLockAsync(client, first);
+            Assert.Equal(HttpStatusCode.OK, locked.StatusCode);
+            using var repeated = await SendLockAsync(client, first);
+            Assert.Equal(HttpStatusCode.Unauthorized, repeated.StatusCode);
+            using var unlock = await client.PostAsJsonAsync("/api/auth/unlock", new { passphrase = Passphrase }, Ct);
+            Assert.Equal(HttpStatusCode.OK, unlock.StatusCode);
+            using var unlocked = JsonDocument.Parse(await unlock.Content.ReadAsStringAsync(Ct));
+            var second = unlocked.RootElement.GetProperty("token").GetString()!;
+            Assert.NotEqual(first, second);
+            using var stale = await SendLockAsync(client, first);
+            Assert.Equal(HttpStatusCode.Unauthorized, stale.StatusCode);
+            using var currentWorkspace = await SendWorkspaceAsync(client, second);
+            Assert.Equal(HttpStatusCode.OK, currentWorkspace.StatusCode);
+            using var currentLock = await SendLockAsync(client, second);
+            Assert.Equal(HttpStatusCode.OK, currentLock.StatusCode);
+
+        }
+        finally
+        {
+            if (server is not null)
+            {
+                if (!server.HasExited) server.Kill(entireProcessTree: true);
+                await server.WaitForExitAsync(CancellationToken.None);
+                if (stdout is not null) await stdout;
+                if (stderr is not null) _ = await stderr;
+                server.Dispose();
+            }
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private static async Task<HttpResponseMessage> SendProtectedAsync(
+        HttpClient client, HttpMethod method, string path, string? token, object? body = null)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        if (token is not null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        if (body is not null) request.Content = JsonContent.Create(body);
+        return await client.SendAsync(request, Ct);
+    }
+
+    private static async Task<HttpResponseMessage> SendLockAsync(HttpClient client, string token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/lock");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return await client.SendAsync(request, Ct);
+    }
+
+    private static async Task<HttpResponseMessage> SendWorkspaceAsync(HttpClient client, string token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/workspace");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return await client.SendAsync(request, Ct);
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+            if (File.Exists(Path.Combine(directory.FullName, "ComptaOPN.sln"))) return directory.FullName;
+        throw new DirectoryNotFoundException("Synthetic test could not find the repository root.");
+    }
+}
