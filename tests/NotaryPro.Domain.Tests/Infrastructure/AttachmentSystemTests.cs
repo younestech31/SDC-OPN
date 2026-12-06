@@ -174,6 +174,72 @@ public sealed class AttachmentSystemTests
     }
 
     [Fact]
+    public async Task Attachment_BackupRestore_PreservesBytesMetadataAndSnapshotIsolation()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"SYN-attachment-backup-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        var sourcePath = Path.Combine(root, "source.db");
+        var backupPath = Path.Combine(root, "backup.db");
+        var restorePath = Path.Combine(root, "restored.db");
+        var id = Guid.NewGuid();
+        var laterId = Guid.NewGuid();
+        var digest = Convert.ToHexStringLower(SHA256.HashData(SamplePdf));
+        try
+        {
+            using (var source = new SqliteOfficeDatabase(sourcePath, Key))
+            {
+                await source.InitializeAsync(CancellationToken);
+                var repository = new SqliteAttachmentRepository(source);
+                await repository.AddAsync(new AttachmentData(
+                    id, "file", "SYN-FILE-BACKUP", "SYN-contract.pdf", "application/pdf",
+                    SamplePdf.Length, digest, SamplePdf, 1_800_000_000_000L), CancellationToken);
+                await source.CreateEncryptedBackupAsync(backupPath, CancellationToken);
+
+                // Changes after the snapshot must not appear in the restored copy.
+                Assert.True(await repository.DeleteAsync(id, CancellationToken));
+                await repository.AddAsync(new AttachmentData(
+                    laterId, "file", "SYN-FILE-BACKUP", "SYN-later.pdf", "application/pdf",
+                    SamplePdf.Length, digest, SamplePdf, 1_800_000_000_001L), CancellationToken);
+            }
+
+            var backupBytes = await File.ReadAllBytesAsync(backupPath, CancellationToken);
+            Assert.False(backupBytes.AsSpan().StartsWith("SQLite format 3"u8));
+            Assert.DoesNotContain(SamplePdf, backupBytes);
+            Assert.Throws<Microsoft.Data.Sqlite.SqliteException>(() =>
+                SqlCipherRuntimeGuard.OpenExistingEncryptedDatabaseReadOnly(backupPath, "SYN-incorrect-backup-key"));
+            Assert.False(File.Exists(backupPath + "-wal"));
+            Assert.False(File.Exists(backupPath + "-shm"));
+
+            await SqliteBackupRestoreService.RestoreEncryptedBackupAsync(backupPath, restorePath, Key, CancellationToken);
+            using (var restored = new SqliteOfficeDatabase(restorePath, Key))
+            {
+                await restored.InitializeAsync(CancellationToken);
+                var repository = new SqliteAttachmentRepository(restored);
+                var attachment = await repository.GetByIdAsync(id, CancellationToken);
+                Assert.NotNull(attachment);
+                Assert.Equal("file", attachment.LinkedType);
+                Assert.Equal("SYN-FILE-BACKUP", attachment.LinkedId);
+                Assert.Equal("SYN-contract.pdf", attachment.FileName);
+                Assert.Equal("application/pdf", attachment.ContentType);
+                Assert.Equal(SamplePdf.Length, attachment.SizeBytes);
+                Assert.Equal(digest, attachment.Sha256);
+                Assert.Equal(digest, Convert.ToHexStringLower(SHA256.HashData(attachment.Content)));
+                Assert.Equal(SamplePdf, attachment.Content);
+                Assert.Null(await repository.GetByIdAsync(laterId, CancellationToken));
+                Assert.Equal(id, Assert.Single(await repository.ListByLinkAsync("file", "SYN-FILE-BACKUP", CancellationToken)).Id);
+            }
+            using (var current = new SqliteOfficeDatabase(sourcePath, Key))
+            {
+                await current.InitializeAsync(CancellationToken);
+                var repository = new SqliteAttachmentRepository(current);
+                Assert.Null(await repository.GetByIdAsync(id, CancellationToken));
+                Assert.NotNull(await repository.GetByIdAsync(laterId, CancellationToken));
+            }
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
     public async Task Attachment_IdentityAndContent_AreImmutableViaDatabaseTrigger()
     {
         var path = Path.Combine(Path.GetTempPath(), $"sdcopn-attachments-{Guid.NewGuid():N}.db");
