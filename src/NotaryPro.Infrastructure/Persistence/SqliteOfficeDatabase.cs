@@ -10,7 +10,7 @@ namespace NotaryPro.Infrastructure.Persistence;
 /// </summary>
 public sealed class SqliteOfficeDatabase : IDisposable
 {
-    public const int CurrentSchemaVersion = 19;
+    public const int CurrentSchemaVersion = 20;
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _passphrase;
@@ -2230,9 +2230,41 @@ internal static class SqliteSchemaMigrator
                 <p class="doc-note">أُعدّ هذا الإشعار آلياً بتاريخ {{generatedOn}} ولا يُعدّ وصلاً بنكياً.</p>',
                     1,
                     1,
-                    CAST(strftime('%s', 'now') AS INTEGER) * 1000,
-                    CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                CAST(strftime('%s', 'now') AS INTEGER) * 1000,
+                CAST(strftime('%s', 'now') AS INTEGER) * 1000
                 );
+                """,
+            ]),
+        new(
+            20,
+            "20261205_0019_attachments",
+            [
+                """
+                CREATE TABLE IF NOT EXISTS attachments (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    linked_type TEXT NOT NULL CHECK (linked_type IN ('party', 'file', 'movement', 'loan_cheque', 'deposit', 'promoter_batch', 'promoter_cheque', 'document')),
+                    linked_id TEXT NOT NULL CHECK (length(trim(linked_id)) > 0),
+                    file_name TEXT NOT NULL CHECK (length(trim(file_name)) > 0),
+                    content_type TEXT NOT NULL CHECK (length(trim(content_type)) > 0),
+                    size_bytes INTEGER NOT NULL CHECK (size_bytes > 0 AND size_bytes <= 26214400),
+                    sha256 TEXT NOT NULL CHECK (length(sha256) = 64),
+                    content BLOB NOT NULL,
+                    created_at_utc_unix_ms INTEGER NOT NULL CHECK (created_at_utc_unix_ms > 0)
+                );
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS IX_attachments_linked
+                    ON attachments(linked_type, linked_id);
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_attachments_immutable
+                BEFORE UPDATE ON attachments
+                WHEN OLD.id <> NEW.id OR OLD.linked_type <> NEW.linked_type
+                    OR OLD.linked_id <> NEW.linked_id OR OLD.sha256 <> NEW.sha256
+                    OR OLD.content <> NEW.content
+                BEGIN
+                    SELECT RAISE(ABORT, 'Attachment identity, link and content are immutable.');
+                END;
                 """,
             ]),
     ];
