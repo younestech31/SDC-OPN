@@ -21,7 +21,7 @@ public sealed class SessionBoundWorkspaceTests
             using var vault = new WorkspaceVaultManager(Path.Combine(root, "office.db"), Path.Combine(root, "backups"));
             var (first, _) = await vault.InitOrUnlockAsync(Passphrase, true, Ct);
             var request = new SessionBoundWorkspace(vault, first);
-            Assert.True(request.ValidateSessionToken()); // what the API filter checked
+            Assert.True(await request.ValidateSessionTokenAsync(Ct)); // what the API filter checked
 
             // Deterministic interleaving: the request was authorized, then a
             // new unlock replaces the session before its gated work begins.
@@ -54,7 +54,7 @@ public sealed class SessionBoundWorkspaceTests
             using var vault = new WorkspaceVaultManager(Path.Combine(root, "office.db"), Path.Combine(root, "backups"), clock);
             var (token, _) = await vault.InitOrUnlockAsync(Passphrase, true, Ct);
             var request = new SessionBoundWorkspace(vault, token);
-            Assert.True(request.ValidateSessionToken());
+            Assert.True(await request.ValidateSessionTokenAsync(Ct));
             clock.UtcNow = clock.UtcNow.AddHours(8);
             var callbackRan = false;
             await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>

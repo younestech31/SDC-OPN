@@ -16,14 +16,14 @@ public sealed class SessionBoundWorkspace(WorkspaceVaultManager vault, string? b
             : null;
     }
 
-    public bool ValidateSessionToken() => _vault.ValidateSessionToken(_bearerToken);
-    public AuthStatusResponse GetAuthStatus() => _vault.GetAuthStatus();
+    public Task<bool> ValidateSessionTokenAsync(CancellationToken cancellationToken = default) =>
+        _vault.ValidateSessionTokenAsync(_bearerToken, cancellationToken);
 
     public Task<T> ExecuteWithRuntimeAsync<T>(
         Func<UnlockedWorkspaceRuntime, CancellationToken, Task<T>> operation,
         CancellationToken cancellationToken = default) =>
-        _vault.ExecuteWithRuntimeAsync(operation, cancellationToken);
+        _vault.ExecuteWithSessionAsync(_bearerToken, operation, cancellationToken);
 
     public Task<BackupExportResponse> ExportBackupAsync(CancellationToken cancellationToken = default) =>
-        _vault.ExportBackupAsync(cancellationToken);
+        _vault.ExportBackupWithSessionAsync(_bearerToken, cancellationToken);
 }

@@ -208,7 +208,7 @@ var api = app.MapGroup("/api")
     {
         var httpContext = invocationContext.HttpContext;
         var vault = httpContext.RequestServices.GetRequiredService<SessionBoundWorkspace>();
-        if (!vault.ValidateSessionToken())
+        if (!await vault.ValidateSessionTokenAsync(httpContext.RequestAborted))
         {
             return Results.Json(
                 new ApiErrorResponse("الجلسة غير مصرح بها أو أن القاعدة المشفرة مقفلة؛ يرجى إعادة فتح القاعدة."),
@@ -259,9 +259,6 @@ static async Task TryAuditAsync(
     CancellationToken cancellationToken,
     string? detail = null)
 {
-    if (!vault.GetAuthStatus().IsUnlocked)
-        return;
-
     try
     {
         await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>

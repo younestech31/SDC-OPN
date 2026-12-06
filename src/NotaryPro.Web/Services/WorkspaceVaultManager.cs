@@ -103,6 +103,15 @@ public sealed class WorkspaceVaultManager : IDisposable
         return true;
     }
 
+    /// <summary>Validate the current session while serialized with lifecycle changes.</summary>
+    public async Task<bool> ValidateSessionTokenAsync(string? bearerToken, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        await _lifecycleGate.WaitAsync(cancellationToken);
+        try { return ValidateSessionToken(bearerToken); }
+        finally { _lifecycleGate.Release(); }
+    }
+
     public async Task<(string Token, UnlockedWorkspaceRuntime Runtime)> InitOrUnlockAsync(
         string? rawPassphrase,
         bool requireNewDatabase,
@@ -200,34 +209,50 @@ public sealed class WorkspaceVaultManager : IDisposable
         }
     }
 
-    public async Task<BackupExportResponse> ExportBackupAsync(CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Revalidates a request's token after acquiring the lifecycle gate. A
+    /// session that expired or was replaced while waiting cannot use the new runtime.
+    /// </summary>
+    public async Task<T> ExecuteWithSessionAsync<T>(
+        string? bearerToken,
+        Func<UnlockedWorkspaceRuntime, CancellationToken, Task<T>> operation,
+        CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-
+        ArgumentNullException.ThrowIfNull(operation);
         await _lifecycleGate.WaitAsync(cancellationToken);
         try
         {
-            var runtime = _activeRuntime
-                ?? throw new UnauthorizedAccessException("قاعدة البيانات مقفلة؛ افتحها أولاً لأخذ نسخة احتياطية مشفرة.");
-
-            Directory.CreateDirectory(_backupsDirectory);
-            var timestamp = _clock.UtcNow.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
-            var fileName = $"comptaopn-{timestamp}.db.enc";
-            var fullPath = Path.Combine(_backupsDirectory, fileName);
-
-            var info = await runtime.Database.CreateEncryptedBackupAsync(fullPath, cancellationToken);
-            var bytes = await File.ReadAllBytesAsync(info.FilePath, cancellationToken);
-            return new BackupExportResponse(
-                FileName: Path.GetFileName(info.FilePath),
-                SizeBytes: info.SizeBytes,
-                Sha256: info.Sha256.ToLowerInvariant(),
-                CreatedAtUtc: info.CreatedAtUtc.ToString("O", CultureInfo.InvariantCulture),
-                Base64Content: Convert.ToBase64String(bytes));
+            if (!ValidateSessionToken(bearerToken))
+                throw new UnauthorizedAccessException("The current session is required for this workspace operation.");
+            return await operation(_activeRuntime!, cancellationToken);
         }
-        finally
-        {
-            _lifecycleGate.Release();
-        }
+        finally { _lifecycleGate.Release(); }
+    }
+
+    public Task<BackupExportResponse> ExportBackupAsync(CancellationToken cancellationToken = default) =>
+        ExecuteWithRuntimeAsync(ExportBackupCoreAsync, cancellationToken);
+
+    public Task<BackupExportResponse> ExportBackupWithSessionAsync(
+        string? bearerToken, CancellationToken cancellationToken = default) =>
+        ExecuteWithSessionAsync(bearerToken, ExportBackupCoreAsync, cancellationToken);
+
+    private async Task<BackupExportResponse> ExportBackupCoreAsync(
+        UnlockedWorkspaceRuntime runtime, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(_backupsDirectory);
+        var timestamp = _clock.UtcNow.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
+        var fileName = $"comptaopn-{timestamp}.db.enc";
+        var fullPath = Path.Combine(_backupsDirectory, fileName);
+
+        var info = await runtime.Database.CreateEncryptedBackupAsync(fullPath, cancellationToken);
+        var bytes = await File.ReadAllBytesAsync(info.FilePath, cancellationToken);
+        return new BackupExportResponse(
+            FileName: Path.GetFileName(info.FilePath),
+            SizeBytes: info.SizeBytes,
+            Sha256: info.Sha256.ToLowerInvariant(),
+            CreatedAtUtc: info.CreatedAtUtc.ToString("O", CultureInfo.InvariantCulture),
+            Base64Content: Convert.ToBase64String(bytes));
     }
 
     public async Task<(string Token, BackupRestoreInfoDto RestoreInfo, UnlockedWorkspaceRuntime Runtime)> RestoreFromBase64Async(
