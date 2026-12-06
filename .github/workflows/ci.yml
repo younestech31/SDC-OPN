@@ -17,8 +17,10 @@ jobs:
     name: Linux .NET 10 Web Server & SQLCipher v4 Tests (Schema v20)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout repository with historical commits
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Provision .NET 10 SDK in user-space (Google AI Studio mode)
         run: |
@@ -35,7 +37,12 @@ jobs:
             exit "$CODE"
           fi
 
+      - name: Generate synthetic databases with historical releases
+        run: DOTNET_INSTALL_DIR="$PWD/.dotnet" node scripts/build-historical-fixtures.mjs "$RUNNER_TEMP/sdcopn-historic-fixtures"
+
       - name: Run xunit.v3 Domain, SQLCipher, Cross-Workflow Invariant & Web Vault Tests
+        env:
+          SDC_OPN_HISTORIC_FIXTURES: ${{ runner.temp }}/sdcopn-historic-fixtures
         run: |
           set +e
           DOTNET_INSTALL_DIR="$PWD/.dotnet" node scripts/run-dotnet.mjs test > dotnet-test.log 2>&1
@@ -50,10 +57,20 @@ jobs:
     name: Windows Full Solution Build (WPF Desktop + Web + Tests)
     runs-on: windows-latest
     steps:
-      - name: Checkout repository
+      - name: Checkout repository with historical commits
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate synthetic databases with historical releases
+        shell: pwsh
+        run: |
+          node scripts/build-historical-fixtures.mjs "$env:RUNNER_TEMP/sdcopn-historic-fixtures"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build full ComptaOPN.sln & run xunit.v3 tests on Windows
+        env:
+          SDC_OPN_HISTORIC_FIXTURES: ${{ runner.temp }}/sdcopn-historic-fixtures
         shell: pwsh
         run: |
           node scripts/run-dotnet.mjs build:dotnet *> win-build.log
