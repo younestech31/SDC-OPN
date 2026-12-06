@@ -2,10 +2,8 @@ using System.Text.Json;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.FileProviders;
 using NotaryPro.Application.Abstractions;
-using NotaryPro.Application.Exceptions;
 using NotaryPro.Application.Workspace.Requests;
 using NotaryPro.Domain.Files;
 using NotaryPro.Domain.Parties;
@@ -134,67 +132,8 @@ app.Use(async (context, next) =>
     await next();
 });
 
-// Global API exception mapping — never leaks stack traces or raw file paths.
-app.Use(async (context, next) =>
-{
-    if (!context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
-    {
-        await next();
-        return;
-    }
-
-    try
-    {
-        await next();
-    }
-    catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
-    {
-        // Client disconnected cleanly.
-    }
-    catch (UnauthorizedAccessException ex)
-    {
-        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-        await context.Response.WriteAsJsonAsync(new ApiErrorResponse(ex.Message));
-    }
-    catch (Exception ex) when (ex is KeyNotFoundException or OfficeFileNotFoundException)
-    {
-        context.Response.StatusCode = StatusCodes.Status404NotFound;
-        await context.Response.WriteAsJsonAsync(new ApiErrorResponse(ex.Message));
-    }
-    catch (SqliteException ex) when (ex.SqliteErrorCode == 26
-        || ex.Message.Contains("not a database", StringComparison.OrdinalIgnoreCase))
-    {
-        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
-        await context.Response.WriteAsJsonAsync(
-            new ApiErrorResponse("عبارة المرور غير صحيحة أو أن ملف قاعدة البيانات المشفرة غير صالح."));
-    }
-    catch (SqliteException ex)
-    {
-        context.Response.StatusCode = StatusCodes.Status400BadRequest;
-        await context.Response.WriteAsJsonAsync(new ApiErrorResponse(ex.Message));
-    }
-    catch (Microsoft.EntityFrameworkCore.DbUpdateException ex)
-    {
-        context.Response.StatusCode = StatusCodes.Status400BadRequest;
-        await context.Response.WriteAsJsonAsync(new ApiErrorResponse(ex.InnerException?.Message ?? ex.Message));
-    }
-    catch (Exception ex) when (ex is ArgumentException
-        or InvalidOperationException
-        or InvalidDataException
-        or DuplicateOfficeFileReferenceException
-        or FormatException
-        or IOException)
-    {
-        context.Response.StatusCode = StatusCodes.Status400BadRequest;
-        await context.Response.WriteAsJsonAsync(new ApiErrorResponse(ex.Message));
-    }
-    catch (Exception ex)
-    {
-        app.Logger.LogError(ex, "Unhandled API error on {Method} {Path}", context.Request.Method, context.Request.Path);
-        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-        await context.Response.WriteAsJsonAsync(new ApiErrorResponse("حدث خطأ داخلي أثناء معالجة الطلب المحاسبي."));
-    }
-});
+// API failures use fixed public messages; raw exceptions are never returned.
+app.UseMiddleware<ApiExceptionMiddleware>();
 
 app.UseRateLimiter();
 
