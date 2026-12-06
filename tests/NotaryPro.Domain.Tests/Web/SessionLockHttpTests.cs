@@ -19,6 +19,8 @@ public sealed class SessionLockHttpTests
         var root = Path.Combine(Path.GetTempPath(), $"SYN-lock-http-{Guid.NewGuid():N}");
         Directory.CreateDirectory(root);
         Process? server = null;
+        Task? stdout = null;
+        Task<string>? stderr = null;
         try
         {
             var repo = FindRepositoryRoot();
@@ -41,7 +43,7 @@ public sealed class SessionLockHttpTests
             start.Environment["COMPTA_BACKUP_DIR"] = Path.Combine(root, "backups");
             server = Process.Start(start) ?? throw new InvalidOperationException("Synthetic HTTP server did not start.");
             var listening = new TaskCompletionSource<Uri>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var stdout = Task.Run(async () =>
+            stdout = Task.Run(async () =>
             {
                 while (await server.StandardOutput.ReadLineAsync() is { } line)
                 {
@@ -51,7 +53,7 @@ public sealed class SessionLockHttpTests
                         listening.TrySetResult(address);
                 }
             });
-            var stderr = server.StandardError.ReadToEndAsync(); // drain; never log input or process output
+            stderr = server.StandardError.ReadToEndAsync(); // drain; never log input or process output
             var address = await listening.Task.WaitAsync(TimeSpan.FromSeconds(60), Ct);
             Assert.True(IPAddress.TryParse(address.Host, out var ip) && IPAddress.IsLoopback(ip));
             using var handler = new HttpClientHandler { UseProxy = false };
@@ -85,9 +87,6 @@ public sealed class SessionLockHttpTests
             using var currentLock = await SendLockAsync(client, second);
             Assert.Equal(HttpStatusCode.OK, currentLock.StatusCode);
 
-            // The reader tasks are drained after the process is stopped in finally.
-            _ = stdout;
-            _ = stderr;
         }
         finally
         {
@@ -95,6 +94,8 @@ public sealed class SessionLockHttpTests
             {
                 if (!server.HasExited) server.Kill(entireProcessTree: true);
                 await server.WaitForExitAsync(CancellationToken.None);
+                if (stdout is not null) await stdout;
+                if (stderr is not null) _ = await stderr;
                 server.Dispose();
             }
             if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
