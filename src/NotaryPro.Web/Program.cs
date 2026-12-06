@@ -694,6 +694,84 @@ api.MapPost("/templates/{id:guid}/render", async (
         : Results.Ok(new DocumentRenderHtmlResponse(result.Html, result.Template.Name, result.FileName));
 });
 
+// Attachments (schema v20, SEC-06): validated at the API layer; content lives
+// inside the encrypted database so backups/restores carry it automatically.
+static AttachmentDto ToAttachmentDto(AttachmentData item, bool includeContent) => new(
+    item.Id.ToString("D"),
+    item.LinkedType,
+    item.LinkedId,
+    item.FileName,
+    item.ContentType,
+    item.SizeBytes,
+    item.Sha256,
+    item.CreatedAtUtcUnixMs);
+
+api.MapPost("/attachments", async (
+    CreateAttachmentWebRequest req,
+    WorkspaceVaultManager vault,
+    CancellationToken ct) =>
+{
+    var validated = AttachmentValidator.Validate(
+        req.LinkedType, req.LinkedId, req.FileName, req.ContentType, req.ContentBase64);
+
+    var created = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
+    {
+        var id = Guid.NewGuid();
+        var data = new AttachmentData(
+            id,
+            req.LinkedType.Trim(),
+            req.LinkedId.Trim(),
+            validated.FileName,
+            validated.ContentType,
+            validated.SizeBytes,
+            validated.Sha256,
+            validated.Content,
+            runtime.Clock.UtcNow.ToUnixTimeMilliseconds());
+        await runtime.Attachments.AddAsync(data, token);
+        return data;
+    }, ct);
+
+    return Results.Ok(ToAttachmentDto(created, includeContent: false));
+});
+
+api.MapGet("/attachments", async (
+    string linkedType,
+    string linkedId,
+    WorkspaceVaultManager vault,
+    CancellationToken ct) =>
+{
+    var list = await vault.ExecuteWithRuntimeAsync(
+        (runtime, token) => runtime.Attachments.ListByLinkAsync(linkedType, linkedId, token), ct);
+    return Results.Ok(new AttachmentListResponse(
+        list.Select(item => ToAttachmentDto(item, includeContent: false)).ToArray()));
+});
+
+api.MapGet("/attachments/{id:guid}/content", async (
+    Guid id,
+    WorkspaceVaultManager vault,
+    CancellationToken ct) =>
+{
+    var attachment = await vault.ExecuteWithRuntimeAsync(
+        (runtime, token) => runtime.Attachments.GetByIdAsync(id, token), ct);
+    if (attachment is null)
+        return Results.NotFound(new ApiErrorResponse("المرفق غير موجود."));
+
+    // FileName is pre-sanitized at upload; Results.File sets a safe Content-Disposition.
+    return Results.File(attachment.Content, attachment.ContentType, attachment.FileName);
+});
+
+api.MapDelete("/attachments/{id:guid}", async (
+    Guid id,
+    WorkspaceVaultManager vault,
+    CancellationToken ct) =>
+{
+    var deleted = await vault.ExecuteWithRuntimeAsync(
+        (runtime, token) => runtime.Attachments.DeleteAsync(id, token), ct);
+    return deleted
+        ? Results.Ok(new AttachmentDeleteResponse(true))
+        : Results.NotFound(new ApiErrorResponse("المرفق غير موجود."));
+});
+
 // 1. OPN / SDC Treasury Ledgers
 api.MapPost("/ledger/entries", async (
     RegisterLedgerEntryWebRequest req,

@@ -736,3 +736,25 @@ public sealed record WorkspaceSnapshotDto(
     IReadOnlyList<CashMovementDto> CashMovements,
     IReadOnlyList<OfficePartyDto> OfficeParties,
     OfficeProfileDto OfficeProfile);
+
+// --- Attachments (schema v20, SEC-06) ---
+public sealed record AttachmentDto(
+    string Id,
+    string LinkedType,
+    string LinkedId,
+    string FileName,
+    string ContentType,
+    long SizeBytes,
+    string Sha256,
+    long CreatedAtUtcUnixMs);
+
+public sealed record AttachmentListResponse(IReadOnlyList<AttachmentDto> Attachments);
+
+public sealed record CreateAttachmentWebRequest(
+    string LinkedType,
+    string LinkedId,
+    string FileName,
+    string ContentType,
+    string ContentBase64);
+
+public sealed record AttachmentDeleteResponse(bool Deleted);

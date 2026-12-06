@@ -44,6 +44,7 @@ public sealed class OfficeDbContext(DbContextOptions<OfficeDbContext> options) :
     public DbSet<AuditLogRecord> AuditLogEntries => Set<AuditLogRecord>();
     public DbSet<NotificationRecord> Notifications => Set<NotificationRecord>();
     public DbSet<DocumentTemplateRecord> DocumentTemplates => Set<DocumentTemplateRecord>();
+    public DbSet<AttachmentRecord> AttachmentRecords => Set<AttachmentRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -760,6 +761,30 @@ public sealed class OfficeDbContext(DbContextOptions<OfficeDbContext> options) :
             entity.Property(item => item.CreatedAtUtcUnixMs).HasColumnName("created_at_utc_unix_ms").IsRequired();
             entity.Property(item => item.UpdatedAtUtcUnixMs).HasColumnName("updated_at_utc_unix_ms").IsRequired();
             entity.HasIndex(item => item.Code).IsUnique().HasDatabaseName("UX_document_templates_code");
+        });
+
+        modelBuilder.Entity<AttachmentRecord>(entity =>
+        {
+            entity.ToTable("attachments", table =>
+            {
+                table.HasCheckConstraint("CK_attachments_size", "size_bytes > 0 AND size_bytes <= 26214400");
+                table.HasCheckConstraint("CK_attachments_linked_type",
+                    "linked_type IN ('party', 'file', 'movement', 'loan_cheque', 'deposit', 'promoter_batch', 'promoter_cheque', 'document')");
+                table.HasCheckConstraint("CK_attachments_file_name", "length(trim(file_name)) > 0");
+                table.HasCheckConstraint("CK_attachments_sha256", "length(sha256) = 64");
+            });
+            entity.HasKey(item => item.Id);
+            entity.Property(item => item.Id).HasColumnName("id");
+            entity.Property(item => item.LinkedType).HasColumnName("linked_type").HasMaxLength(30).IsRequired();
+            entity.Property(item => item.LinkedId).HasColumnName("linked_id").HasMaxLength(80).IsRequired();
+            entity.Property(item => item.FileName).HasColumnName("file_name").HasMaxLength(120).IsRequired();
+            entity.Property(item => item.ContentType).HasColumnName("content_type").HasMaxLength(80).IsRequired();
+            entity.Property(item => item.SizeBytes).HasColumnName("size_bytes").IsRequired();
+            entity.Property(item => item.Sha256).HasColumnName("sha256").HasMaxLength(64).IsRequired();
+            entity.Property(item => item.Content).HasColumnName("content").IsRequired();
+            entity.Property(item => item.CreatedAtUtcUnixMs).HasColumnName("created_at_utc_unix_ms").IsRequired();
+            entity.HasIndex(item => new { item.LinkedType, item.LinkedId })
+                .HasDatabaseName("IX_attachments_linked");
         });
 
         modelBuilder.Entity<DepositSettlementRecord>(entity =>
@@ -1661,4 +1686,18 @@ public sealed class DocumentTemplateRecord
     public int Version { get; set; } = 1;
     public long CreatedAtUtcUnixMs { get; set; }
     public long UpdatedAtUtcUnixMs { get; set; }
+}
+
+/// <summary>Binary attachment stored inside the encrypted database (schema v20).</summary>
+public sealed class AttachmentRecord
+{
+    public Guid Id { get; set; }
+    public string LinkedType { get; set; } = string.Empty;
+    public string LinkedId { get; set; } = string.Empty;
+    public string FileName { get; set; } = string.Empty;
+    public string ContentType { get; set; } = string.Empty;
+    public long SizeBytes { get; set; }
+    public string Sha256 { get; set; } = string.Empty;
+    public byte[] Content { get; set; } = Array.Empty<byte>();
+    public long CreatedAtUtcUnixMs { get; set; }
 }
