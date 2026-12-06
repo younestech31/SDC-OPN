@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | Unit | صحة الحسابات والمنطق | `tests/NotaryPro.Domain.Tests/Domain`, `Application` | ✅ |
 | Integration | التكامل بين الخدمات وقاعدة SQLCipher | `tests/NotaryPro.Domain.Tests/Infrastructure` | ✅ |
-| Database | القيود والمشغلات والترقيات 1..19 | `SqliteSchemaMigrationTests` + قيود v16–v19 | ✅ |
+| Database | القيود والمشغلات والترقيات 1..20 | `SqliteSchemaMigrationTests` + قيود v16–v19 | ✅ |
 | Acceptance | سيناريوهات MVP-01..12 + ما بعدها | `Acceptance/MvpAcceptanceScenariosTests` (12) + `NotificationAndDocumentSystemTests` (7) | ✅ **12/12** |
 | Security | الجلسات/Origin/التخمين/النسخ | — | ❌ مفتوح (`SEC-02`,`SEC-05`) |
 | UI | النماذج والإشعارات | vitest `src/__tests__` (13) | ✅ جزئي |
@@ -18,7 +18,7 @@
 
 ## 2. البنية الحالية (مُتحقَّق في CI)
 
-- **149/149** اختبار .NET (وظيفة Linux) · **13/13** واجهة · `tsc` نظيف · بناء ناجح.
+- **204/204** اختبار .NET (وظيفة Linux) · **13/13** واجهة · `tsc` نظيف · بناء ناجح.
 - 3 وظائف CI: Windows (الحل الكامل مع WPF) + Linux (.NET+SQLCipher) + React (tsc/vitest/build).
 
 ## 3. متطلبات اختبارات PDF الإلزامية (عند بناء `DOC-*`)
