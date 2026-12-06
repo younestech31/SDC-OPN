@@ -100,6 +100,43 @@ public sealed class BackupRestoreValidationTests
     }
 
     [Fact]
+    public async Task Restore_RejectsEquivalentButReformattedCriticalTrigger_FailsClosed()
+    {
+        var dir = NewDirectory();
+        try
+        {
+            var sourcePath = Path.Combine(dir, "source.db");
+            var backupPath = Path.Combine(dir, "backup.db");
+            using (var source = new SqliteOfficeDatabase(sourcePath, Key))
+            {
+                await source.InitializeAsync(CancellationToken);
+                using (var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(sourcePath, Key))
+                using (var command = connection.CreateCommand())
+                {
+                    // Same audit protection and message, deliberately different formatting.
+                    command.CommandText = """
+                        DROP TRIGGER TR_audit_log_no_delete;
+                        CREATE TRIGGER TR_audit_log_no_delete BEFORE DELETE ON audit_log BEGIN SELECT RAISE(ABORT, 'The operations audit log is append-only.'); END;
+                        """;
+                    command.ExecuteNonQuery();
+                }
+                await source.CreateEncryptedBackupAsync(backupPath, CancellationToken);
+            }
+            Assert.False(File.Exists(backupPath + "-wal"));
+            Assert.False(File.Exists(backupPath + "-shm"));
+            var (destinationPath, destinationHash) = await CreateDestinationAsync(dir);
+            var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+                SqliteBackupRestoreService.RestoreEncryptedBackupAsync(backupPath, destinationPath, Key, CancellationToken));
+            Assert.Contains("trigger", error.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(destinationHash, await HashFileAsync(destinationPath));
+            AssertDestinationStillOpens(destinationPath);
+            AssertNoStagingLeftovers(dir);
+            Assert.Empty(Directory.GetFiles(dir, "*.pre-restore-*"));
+        }
+        finally { DeleteDirectory(dir); }
+    }
+
+    [Fact]
     public async Task Restore_RejectsRequiredTriggerAttachedToAnotherTable()
     {
         var dir = NewDirectory();
