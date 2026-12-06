@@ -15,6 +15,32 @@ public sealed class BackupRestoreValidationTests
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Restore_WhenAlreadyCancelled_PreservesDestinationAndLeavesNoStaging()
+    {
+        var dir = NewDirectory();
+        try
+        {
+            var sourcePath = Path.Combine(dir, "source.db");
+            var backupPath = Path.Combine(dir, "backup.db");
+            using (var database = new SqliteOfficeDatabase(sourcePath, Key))
+            {
+                await database.InitializeAsync(CancellationToken);
+                await database.CreateEncryptedBackupAsync(backupPath, CancellationToken);
+            }
+            var (destinationPath, destinationHash) = await CreateDestinationAsync(dir);
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                SqliteBackupRestoreService.RestoreEncryptedBackupAsync(backupPath, destinationPath, Key, cancellation.Token));
+            Assert.Equal(destinationHash, await HashFileAsync(destinationPath));
+            AssertDestinationStillOpens(destinationPath);
+            AssertNoStagingLeftovers(dir);
+            Assert.Empty(Directory.GetFiles(dir, "*.pre-restore-*"));
+        }
+        finally { DeleteDirectory(dir); }
+    }
+
+    [Fact]
     public async Task CreateBackup_WhileDatabaseIsOpen_RestoresToWorkingDatabase()
     {
         var dir = NewDirectory();
