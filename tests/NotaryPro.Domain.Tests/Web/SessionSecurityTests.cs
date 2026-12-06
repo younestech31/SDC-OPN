@@ -1,3 +1,4 @@
+using NotaryPro.Application.Abstractions;
 using NotaryPro.Web.Services;
 
 namespace NotaryPro.Domain.Tests.Web;
@@ -76,4 +77,41 @@ public sealed class SessionSecurityTests
                 Directory.Delete(rootDir, recursive: true);
         }
     }
+    [Fact]
+    public async Task AuthenticatedLock_RejectsExpiredAndStaleTokens_AndAuditsSuccessfulLock()
+    {
+        var rootDir = Path.Combine(Path.GetTempPath(), "ComptaOPN-SessionTests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(rootDir);
+        try
+        {
+            var clock = new AdjustableClock { UtcNow = new DateTimeOffset(2026, 12, 5, 9, 0, 0, TimeSpan.Zero) };
+            using var vault = new WorkspaceVaultManager(
+                Path.Combine(rootDir, "office.db"), Path.Combine(rootDir, "backups"), clock);
+            var (firstToken, runtime) = await vault.InitOrUnlockAsync(Passphrase, true, CancellationToken);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+                vault.LockWithSessionAsync(new string('a', 64), CancellationToken));
+            Assert.True(vault.ValidateSessionToken(firstToken));
+            Assert.DoesNotContain(await runtime.AuditLog.ListAsync(20, CancellationToken), item => item.Action == "auth.lock");
+
+            clock.UtcNow = clock.UtcNow.AddHours(8);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => vault.LockWithSessionAsync(firstToken, CancellationToken));
+            var (secondToken, _) = await vault.InitOrUnlockAsync(Passphrase, false, CancellationToken);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => vault.LockWithSessionAsync(firstToken, CancellationToken));
+            Assert.True(vault.ValidateSessionToken(secondToken));
+            await vault.LockWithSessionAsync(secondToken, CancellationToken);
+            Assert.False(vault.ValidateSessionToken(secondToken));
+
+            var (_, reopened) = await vault.InitOrUnlockAsync(Passphrase, false, CancellationToken);
+            var locks = (await reopened.AuditLog.ListAsync(20, CancellationToken)).Where(item => item.Action == "auth.lock").ToArray();
+            var entry = Assert.Single(locks);
+            Assert.Equal("Success", entry.Outcome);
+        }
+        finally { Directory.Delete(rootDir, recursive: true); }
+    }
+
+    private sealed class AdjustableClock : IClock
+    {
+        public DateTimeOffset UtcNow { get; set; }
+    }
+
 }
