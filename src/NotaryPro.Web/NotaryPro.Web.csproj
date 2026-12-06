@@ -6,6 +6,9 @@
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="NotaryPro.Domain.Tests" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\NotaryPro.Domain\NotaryPro.Domain.csproj" />
     <ProjectReference Include="..\NotaryPro.Application\NotaryPro.Application.csproj" />
     <ProjectReference Include="..\NotaryPro.Infrastructure\NotaryPro.Infrastructure.csproj" />

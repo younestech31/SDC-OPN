@@ -47,6 +47,7 @@ public sealed class WorkspaceVaultManager : IDisposable
     private readonly string _databasePath;
     private readonly string _backupsDirectory;
     private readonly IClock _clock;
+    private readonly Action<string> _deleteTemporaryUpload;
 
     private UnlockedWorkspaceRuntime? _activeRuntime;
     private string? _activePassphrase;
@@ -58,7 +59,19 @@ public sealed class WorkspaceVaultManager : IDisposable
         string databasePath,
         string backupsDirectory,
         IClock? clock = null)
+        : this(databasePath, backupsDirectory, clock, File.Delete)
     {
+    }
+
+    // Internal file-operation seam for deterministic cleanup-failure tests.
+    internal WorkspaceVaultManager(
+        string databasePath,
+        string backupsDirectory,
+        IClock? clock,
+        Action<string> deleteTemporaryUpload)
+    {
+        ArgumentNullException.ThrowIfNull(deleteTemporaryUpload);
+        _deleteTemporaryUpload = deleteTemporaryUpload;
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
         ArgumentException.ThrowIfNullOrWhiteSpace(backupsDirectory);
 
@@ -368,7 +381,7 @@ public sealed class WorkspaceVaultManager : IDisposable
         finally
         {
             if (File.Exists(tempUploadPath))
-                File.Delete(tempUploadPath);
+                _deleteTemporaryUpload(tempUploadPath);
             _lifecycleGate.Release();
         }
     }
