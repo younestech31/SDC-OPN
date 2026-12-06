@@ -18,7 +18,7 @@ public sealed class IntermediateSchemaRestoreTests
     [InlineData(17)]
     [InlineData(18)]
     [InlineData(19)]
-    public async Task Restore_SyntheticIntermediateSchema_UpgradesBeforeSwapAndPreservesSeparateBalances(int version)
+    public async Task Restore_SyntheticIntermediateSchema_UpgradesAndPreservesSeparateBalances(int version)
     {
         var root = Path.Combine(Path.GetTempPath(), $"SYN-schema-restore-{Guid.NewGuid():N}");
         Directory.CreateDirectory(root);
@@ -44,8 +44,8 @@ public sealed class IntermediateSchemaRestoreTests
             Assert.Equal(backupBytes, await File.ReadAllBytesAsync(backup, Ct));
             Assert.Empty(Directory.GetFiles(root, ".*.restore-partial*"));
 
-            // Inspect before InitializeAsync: any migration must already have
-            // happened on staging, before the live file was replaced.
+            // The result is already upgraded before application initialization.
+            // This assertion alone does not prove the exact swap timing.
             using (var restored = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabaseReadOnly(target, Key))
             {
                 Assert.Equal(20, ScalarLong(restored, "PRAGMA user_version;"));
@@ -70,6 +70,59 @@ public sealed class IntermediateSchemaRestoreTests
                 await previous.InitializeAsync(Ct);
                 Assert.Equal("SYN-PREVIOUS", (await new SqliteOfficeProfileRepository(previous).GetAsync(Ct))?.OfficeName);
             }
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public async Task Restore_WhenVersion20MigrationFails_PreservesTargetAndCanRetryAfterRepairingSource()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"SYN-schema-retry-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        var backup = Path.Combine(root, "backup.db");
+        var target = Path.Combine(root, "office.db");
+        try
+        {
+            await CreateSyntheticIntermediateDatabase(backup, 19);
+            using (var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(backup, Key))
+            using (var command = connection.CreateCommand())
+            {
+                // The v20 migration's index cannot be created on this table.
+                command.CommandText = "CREATE TABLE attachments (id TEXT PRIMARY KEY);";
+                command.ExecuteNonQuery();
+            }
+            PrepareStandaloneFile(backup);
+            using (var database = new SqliteOfficeDatabase(target, Key))
+                await database.InitializeAsync(Ct);
+            PrepareStandaloneFile(target);
+            var originalTarget = await File.ReadAllBytesAsync(target, Ct);
+            var originalBackup = await File.ReadAllBytesAsync(backup, Ct);
+
+            var error = await Assert.ThrowsAsync<SqliteException>(() =>
+                SqliteBackupRestoreService.RestoreEncryptedBackupAsync(backup, target, Key, Ct));
+            Assert.Contains("linked_id", error.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(originalTarget, await File.ReadAllBytesAsync(target, Ct));
+            Assert.Equal(originalBackup, await File.ReadAllBytesAsync(backup, Ct));
+            Assert.Empty(Directory.GetFiles(root, "office.db.pre-restore-*"));
+            Assert.Empty(Directory.GetFiles(root, ".*.restore-partial*"));
+
+            // This is a synthetic repair in a test fixture, not a recommendation
+            // to alter an actual backup or financial database.
+            using (var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(backup, Key))
+            using (var command = connection.CreateCommand())
+            {
+                Assert.Equal(19, ScalarLong(connection, "PRAGMA user_version;"));
+                command.CommandText = "DROP TABLE attachments;";
+                command.ExecuteNonQuery();
+            }
+            PrepareStandaloneFile(backup);
+            var result = await SqliteBackupRestoreService.RestoreEncryptedBackupAsync(backup, target, Key, Ct);
+            Assert.NotNull(result.PreservedPreviousDatabasePath);
+            Assert.Equal(originalTarget, await File.ReadAllBytesAsync(result.PreservedPreviousDatabasePath!, Ct));
+            using var restored = new SqliteOfficeDatabase(target, Key);
+            await restored.InitializeAsync(Ct);
+            Assert.Equal(10101, (await new SqliteOpnLedgerRepository(restored).GetPostedBalanceAsync(Ct)).Centimes);
+            Assert.Equal(15152, (await new SqliteSdcLedgerRepository(restored).GetPostedBalanceAsync(Ct)).Centimes);
         }
         finally { Directory.Delete(root, recursive: true); }
     }
