@@ -14,6 +14,49 @@ public sealed class BackupRestoreValidationTests
     private const string Key = "Synthetic-Only-Backup-Restore-Key-2026";
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
 
+    [Theory]
+    [InlineData("TR_audit_log_no_update")]
+    [InlineData("TR_audit_log_no_delete")]
+    [InlineData("TR_ledger_entries_no_delete")]
+    [InlineData("TR_ledger_entries_immutable_core")]
+    [InlineData("TR_attachments_immutable")]
+    public async Task Restore_RejectsMissingCriticalTrigger_AndPreservesExistingDestination(string triggerName)
+    {
+        var dir = NewDirectory();
+        try
+        {
+            var sourcePath = Path.Combine(dir, "source.db");
+            var backupPath = Path.Combine(dir, "backup.db");
+            using (var source = new SqliteOfficeDatabase(sourcePath, Key))
+            {
+                await source.InitializeAsync(CancellationToken);
+                using (var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(sourcePath, Key))
+                using (var command = connection.CreateCommand())
+                {
+                    command.CommandText = $"DROP TRIGGER \"{triggerName}\";";
+                    command.ExecuteNonQuery();
+                }
+                // Backup API produces an independent, healthy encrypted file;
+                // it must reach schema validation rather than fail on sidecars.
+                await source.CreateEncryptedBackupAsync(backupPath, CancellationToken);
+            }
+            Assert.False(File.Exists(backupPath + "-wal"));
+            Assert.False(File.Exists(backupPath + "-shm"));
+            var sourceHash = await HashFileAsync(backupPath);
+            var (destinationPath, destinationHash) = await CreateDestinationAsync(dir);
+
+            var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+                SqliteBackupRestoreService.RestoreEncryptedBackupAsync(backupPath, destinationPath, Key, CancellationToken));
+            Assert.Contains("trigger", error.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(sourceHash, await HashFileAsync(backupPath));
+            Assert.Equal(destinationHash, await HashFileAsync(destinationPath));
+            AssertDestinationStillOpens(destinationPath);
+            AssertNoStagingLeftovers(dir);
+            Assert.Empty(Directory.GetFiles(dir, "*.pre-restore-*"));
+        }
+        finally { DeleteDirectory(dir); }
+    }
+
     [Fact]
     public async Task Restore_WhenAlreadyCancelled_PreservesDestinationAndLeavesNoStaging()
     {
