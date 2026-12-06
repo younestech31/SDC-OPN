@@ -64,6 +64,86 @@ public sealed class SessionBoundWorkspaceTests
         finally { Directory.Delete(root, recursive: true); }
     }
 
+    [Fact]
+    public async Task ExpiryWhileWaitingForLifecycleGate_RejectsWork()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"SYN-bound-wait-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            var clock = new AdjustableClock { UtcNow = new DateTimeOffset(2026, 12, 5, 9, 0, 0, TimeSpan.Zero) };
+            using var vault = new WorkspaceVaultManager(Path.Combine(root, "office.db"), Path.Combine(root, "backups"), clock);
+            var (token, _) = await vault.InitOrUnlockAsync(Passphrase, true, Ct);
+            var request = new SessionBoundWorkspace(vault, token);
+            Assert.True(await request.ValidateSessionTokenAsync(Ct));
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var blocker = vault.ExecuteWithRuntimeAsync(async (_, ct) =>
+            {
+                entered.SetResult();
+                await release.Task.WaitAsync(ct);
+                return true;
+            }, Ct);
+            await entered.Task.WaitAsync(Ct);
+            var callbackRan = false;
+            var waiting = request.ExecuteWithRuntimeAsync((_, _) => { callbackRan = true; return Task.FromResult(true); }, Ct);
+            clock.UtcNow = clock.UtcNow.AddHours(8);
+            release.SetResult();
+            await blocker;
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => waiting);
+            Assert.False(callbackRan);
+        }
+        finally
+        {
+            release.TrySetResult();
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task CancelledWait_DoesNotRunWork_AndDoesNotBlockLaterValidWork()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"SYN-bound-cancel-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            using var vault = new WorkspaceVaultManager(Path.Combine(root, "office.db"), Path.Combine(root, "backups"));
+            var (token, _) = await vault.InitOrUnlockAsync(Passphrase, true, Ct);
+            var request = new SessionBoundWorkspace(vault, token);
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var blocker = vault.ExecuteWithRuntimeAsync(async (_, ct) =>
+            {
+                entered.SetResult();
+                await release.Task.WaitAsync(ct);
+                return true;
+            }, Ct);
+            await entered.Task.WaitAsync(Ct);
+            using var cancel = new CancellationTokenSource();
+            var callbackRan = false;
+            var waiting = request.ExecuteWithRuntimeAsync((_, _) => { callbackRan = true; return Task.FromResult(true); }, cancel.Token);
+            cancel.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+            release.SetResult();
+            await blocker;
+            Assert.False(callbackRan);
+            Assert.True(await request.ExecuteWithRuntimeAsync((_, _) => Task.FromResult(true), Ct));
+        }
+        finally
+        {
+            release.TrySetResult();
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("Basic SYN", null)]
+    [InlineData("Bearer SYN", "SYN")]
+    [InlineData("bearer  SYN  ", "SYN")]
+    public void BearerParser_AcceptsOnlyExpectedScheme(string? header, string? expected) =>
+        Assert.Equal(expected, SessionBoundWorkspace.ReadBearerToken(header));
+
     private sealed class AdjustableClock : IClock
     {
         public DateTimeOffset UtcNow { get; set; }
