@@ -47,7 +47,9 @@ public sealed class AttachmentSystemTests
         Assert.Equal("file.hidden.png", AttachmentValidator.SanitizeFileName(".hidden.png"));
         Assert.DoesNotContain("/", AttachmentValidator.SanitizeFileName("a/b/c.png"));
         Assert.DoesNotContain("\\", AttachmentValidator.SanitizeFileName(@"a\b\c.png"));
-        Assert.DoesNotContain("\u0000", AttachmentValidator.SanitizeFileName("bad\u0000name.pdf"));
+        var withoutControlChars = AttachmentValidator.SanitizeFileName("bad\u0000name.pdf");
+        Assert.Equal("badname.pdf", withoutControlChars);
+        Assert.DoesNotContain(withoutControlChars, ch => char.IsControl(ch));
     }
 
     [Theory]
