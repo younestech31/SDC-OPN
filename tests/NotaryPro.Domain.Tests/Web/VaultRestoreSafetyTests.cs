@@ -118,11 +118,14 @@ public sealed class VaultRestoreSafetyTests
                     PRAGMA user_version = {schemaVersion};
                     """;
                 command.ExecuteNonQuery();
+                command.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+                command.ExecuteNonQuery();
+                command.CommandText = "PRAGMA journal_mode = DELETE;";
+                Assert.Equal("delete", Convert.ToString(command.ExecuteScalar()), ignoreCase: true);
             }
             var payload = Convert.ToBase64String(await File.ReadAllBytesAsync(foreignPath, Ct));
 
-            var diagnostic = await Assert.ThrowsAnyAsync<Exception>(() => vault.RestoreFromBase64Async(BackupKey, payload, Ct));
-            Assert.Fail($"SYN diagnostic v{schemaVersion}: {diagnostic.GetType().Name}: {diagnostic.Message}");
+            await Assert.ThrowsAnyAsync<Exception>(() => vault.RestoreFromBase64Async(BackupKey, payload, Ct));
             Assert.True(File.Exists(dbPath));
             Assert.Empty(Directory.GetFiles(root, "office.db.pre-restore-*"));
             Assert.Empty(Directory.GetFiles(root, ".*.restore-partial"));
