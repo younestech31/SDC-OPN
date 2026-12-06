@@ -67,6 +67,7 @@ public static class SqliteBackupRestoreService
                     System.Globalization.CultureInfo.InvariantCulture);
                 SqliteSchemaMigrator.ApplyPending(destination, version, cancellationToken);
                 VerifyMappedTablesAndColumns(destination);
+                VerifyCriticalTriggerPresence(destination);
                 VerifyEncryptedDatabase(destination);
             }, CancellationToken.None).ConfigureAwait(false);
 
@@ -211,6 +212,34 @@ public static class SqliteBackupRestoreService
             var missingColumns = table.Columns.Where(column => !actual.Contains(column.Name)).Select(column => column.Name).ToArray();
             if (actual.Count == 0 || missingColumns.Length > 0)
                 throw new InvalidDataException($"The restored database is missing required application table or columns: {table.Name} ({string.Join(", ", missingColumns)}).");
+        }
+    }
+
+    /// <summary>
+    /// Reject an upgraded staging database missing selected protection triggers
+    /// or having one attached to a different table. Name and table checks do not
+    /// establish trigger semantics, other constraints, or data correctness.
+    /// </summary>
+    private static void VerifyCriticalTriggerPresence(SqliteConnection connection)
+    {
+        (string Name, string Table)[] required =
+        [
+            ("TR_audit_log_no_update", "audit_log"),
+            ("TR_audit_log_no_delete", "audit_log"),
+            ("TR_ledger_entries_no_delete", "ledger_entries"),
+            ("TR_ledger_entries_immutable_core", "ledger_entries"),
+            ("TR_attachments_immutable", "attachments"),
+        ];
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = $name AND tbl_name = $table;";
+        var name = command.Parameters.Add("$name", SqliteType.Text);
+        var table = command.Parameters.Add("$table", SqliteType.Text);
+        foreach (var requiredTrigger in required)
+        {
+            name.Value = requiredTrigger.Name;
+            table.Value = requiredTrigger.Table;
+            if (Convert.ToInt64(command.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture) != 1)
+                throw new InvalidDataException("The restored database is missing a required protection trigger.");
         }
     }
 
