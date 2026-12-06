@@ -121,7 +121,8 @@ public sealed class VaultRestoreSafetyTests
             }
             var payload = Convert.ToBase64String(await File.ReadAllBytesAsync(foreignPath, Ct));
 
-            await Assert.ThrowsAnyAsync<Exception>(() => vault.RestoreFromBase64Async(BackupKey, payload, Ct));
+            var diagnostic = await Assert.ThrowsAnyAsync<Exception>(() => vault.RestoreFromBase64Async(BackupKey, payload, Ct));
+            Assert.Fail($"SYN diagnostic v{schemaVersion}: {diagnostic.GetType().Name}: {diagnostic.Message}");
             Assert.True(File.Exists(dbPath));
             Assert.Empty(Directory.GetFiles(root, "office.db.pre-restore-*"));
             Assert.Empty(Directory.GetFiles(root, ".*.restore-partial"));
