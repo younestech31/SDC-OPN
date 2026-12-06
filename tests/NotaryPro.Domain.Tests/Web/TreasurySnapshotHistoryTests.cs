@@ -91,7 +91,10 @@ public sealed class TreasurySnapshotHistoryTests
                 Assert.Equal("PendingEvidence", pending.Status);
                 Assert.Equal(baseline, pending.PreviousBalanceCentimes);
                 Assert.Equal(baseline, pending.NewBalanceCentimes);
-                Assert.Equal(baseline + 75, Assert.Single(snapshot.Accounts, a => a.Code == account).BalanceCentimes);
+                var accountDto = Assert.Single(snapshot.Accounts, a => a.Code == account);
+                Assert.Equal(baseline + 75, accountDto.BalanceCentimes);
+                Assert.Equal(500, accountDto.PendingCount); // 499 recent + one older pending
+                Assert.Equal(4, accountDto.PostedCount); // two recent + two older posted
             }
         }
         finally { Directory.Delete(root, recursive: true); }
