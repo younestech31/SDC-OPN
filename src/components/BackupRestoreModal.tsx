@@ -1,5 +1,5 @@
 import { BackupSizeWarning } from './BackupSizeWarning.js';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Download, RotateCcw, ShieldAlert, X } from 'lucide-react';
 import { comptaApi, setSessionToken } from '../api/client.js';
 import type { WorkspaceSnapshotDto } from '../types/compta.js';
@@ -24,6 +24,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
   const [confirmRestore, setConfirmRestore] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fileSelection = useRef(0);
+
+  useEffect(() => () => { fileSelection.current++; }, []);
 
   const handleExport = async () => {
     setError(null);
@@ -55,20 +58,32 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
 
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    if (!file || restoring) return;
+    e.currentTarget.value = ''; // allow selecting the same file again after a failed read
+    const selection = ++fileSelection.current;
+    setRestoreFile(null);
+    setConfirmRestore(false);
+    setError(null);
     const reader = new FileReader();
-    reader.onload = () => {
-      const raw = typeof reader.result === 'string' ? reader.result : '';
-      const base64 = raw.includes(',') ? raw.split(',')[1] : raw;
-      setRestoreFile({ name: file.name, base64 });
-      setConfirmRestore(false);
-      setError(null);
+    const fail = () => {
+      if (selection !== fileSelection.current) return;
+      setRestoreFile(null);
+      setError('تعذرت قراءة ملف النسخة الاحتياطية؛ اختر الملف مجدداً.');
     };
-    reader.readAsDataURL(file);
+    reader.onload = () => {
+      if (selection !== fileSelection.current) return;
+      if (typeof reader.result !== 'string' || !reader.result.includes(',')) return fail();
+      const base64 = reader.result.slice(reader.result.indexOf(',') + 1);
+      setRestoreFile({ name: file.name, base64 });
+    };
+    reader.onerror = fail;
+    reader.onabort = fail;
+    try { reader.readAsDataURL(file); } catch { fail(); }
   };
 
   const handleRestore = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (restoring) return;
     if (!restoreFile) {
       setError('اختر ملف النسخة الاحتياطية المشفرة أولاً.');
       return;
@@ -110,6 +125,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
           <button
             type="button"
             onClick={onClose}
+            disabled={restoring}
             className="p-1 rounded-md text-[#64748B] hover:text-[#1F2937] hover:bg-slate-200/60"
             aria-label="إغلاق"
           >
@@ -174,6 +190,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
                 <input
                   type="file"
                   accept=".enc,.db,.db.enc"
+                  disabled={restoring}
                   onChange={handleFileSelect}
                   className="block w-full text-xs text-[#475569] file:ml-2 file:py-1.5 file:px-3 file:rounded-md file:border file:border-[#CBD5E1] file:bg-slate-50 file:text-xs file:font-semibold file:text-[#1F2937] hover:file:bg-slate-100"
                 />
