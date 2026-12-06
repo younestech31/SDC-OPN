@@ -1,4 +1,6 @@
 using Microsoft.Data.Sqlite;
+using NotaryPro.Domain.Treasury;
+using NotaryPro.Domain.ValueObjects;
 using NotaryPro.Infrastructure.Persistence;
 using NotaryPro.Web.Services;
 
@@ -144,6 +146,43 @@ public sealed class TreasurySnapshotHistoryTests
                 Assert.Equal(501L - i, entries[i].NewBalanceCentimes);
                 Assert.Equal(500L - i, entries[i].PreviousBalanceCentimes);
             }
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public async Task AccountStatusCounts_AreScopedAndReflectPostingTransitions()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"SYN-snapshot-counts-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            using var vault = new WorkspaceVaultManager(Path.Combine(root, "office.db"), Path.Combine(root, "backups"));
+            var (_, runtime) = await vault.InitOrUnlockAsync(Key, true, Ct);
+            var empty = await WorkspaceSnapshotBuilder.BuildAsync(runtime, Ct);
+            Assert.All(empty.Accounts, account => { Assert.Equal(0, account.PendingCount); Assert.Equal(0, account.PostedCount); });
+
+            var date = new DateOnly(2026, 3, 1);
+            var opn = await runtime.OpnLedger.RegisterPendingAsync(LedgerDirection.Receipt,
+                Money.FromCentimes(100), date, "SYN-OPN", null, Ct);
+            await runtime.SdcLedger.RegisterPendingAsync(LedgerDirection.Receipt,
+                Money.FromCentimes(200), date, "SYN-SDC-1", null, Ct);
+            await runtime.SdcLedger.RegisterPendingAsync(LedgerDirection.Receipt,
+                Money.FromCentimes(300), date, "SYN-SDC-2", null, Ct);
+
+            var pending = await WorkspaceSnapshotBuilder.BuildAsync(runtime, Ct);
+            Assert.Equal(1, Assert.Single(pending.Accounts, a => a.Code == "OPN").PendingCount);
+            Assert.Equal(2, Assert.Single(pending.Accounts, a => a.Code == "SDC").PendingCount);
+            await runtime.OpnLedger.PostAsync(opn.Id, "SYN-PROOF", Ct);
+            var posted = await WorkspaceSnapshotBuilder.BuildAsync(runtime, Ct);
+            var opnDto = Assert.Single(posted.Accounts, a => a.Code == "OPN");
+            var sdcDto = Assert.Single(posted.Accounts, a => a.Code == "SDC");
+            Assert.Equal(0, opnDto.PendingCount);
+            Assert.Equal(1, opnDto.PostedCount);
+            Assert.Equal(100, opnDto.BalanceCentimes);
+            Assert.Equal(2, sdcDto.PendingCount);
+            Assert.Equal(0, sdcDto.PostedCount);
+            Assert.Equal(0, sdcDto.BalanceCentimes);
         }
         finally { Directory.Delete(root, recursive: true); }
     }
