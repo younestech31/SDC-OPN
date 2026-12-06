@@ -307,7 +307,7 @@ public sealed class SqliteSchemaMigrationTests
             using (var source = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(sourcePath, Key))
             using (var command = source.CreateCommand())
             {
-                // v2 attempts to insert migration history into this incompatible table.
+                // v2 tries to create the migration history table, which already exists.
                 command.CommandText = "CREATE TABLE schema_migrations (unrelated TEXT);";
                 command.ExecuteNonQuery();
             }
@@ -323,8 +323,9 @@ public sealed class SqliteSchemaMigrationTests
                 await destination.InitializeAsync(CancellationToken);
             var original = await File.ReadAllBytesAsync(destinationPath, CancellationToken);
 
-            await Assert.ThrowsAsync<SqliteException>(() => SqliteBackupRestoreService.RestoreEncryptedBackupAsync(
+            var error = await Assert.ThrowsAsync<SqliteException>(() => SqliteBackupRestoreService.RestoreEncryptedBackupAsync(
                 backupPath, destinationPath, Key, CancellationToken));
+            Assert.Contains("schema_migrations already exists", error.Message, StringComparison.OrdinalIgnoreCase);
 
             Assert.Equal(original, await File.ReadAllBytesAsync(destinationPath, CancellationToken));
             Assert.Empty(Directory.GetFiles(directory, "destination.db.pre-restore-*"));
