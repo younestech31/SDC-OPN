@@ -28,10 +28,10 @@
 | ID | الوصف | الملفات/الطبقات | اختبارات القبول | الحالة | الفرع المقترح |
 | --- | --- | --- | --- | --- | --- |
 | SEC-01 | ربط loopback افتراضي + وضع شبكي صريح موثّق | `Hosting/ListenConfiguration.cs`, `Program.cs`, `run-dotnet.mjs`, `vite.config.ts` | `ListenConfigurationTests` (18 حالة) | مكتمل | PR #7 / `d85a03c` |
-| SEC-02 | اختبارات Origin/CSRF/الجلسات/مقاومة التخمين | `Program.cs` | سيناريوهات رفض صريحة | مفتوح | `security/local-runtime-hardening` |
+| SEC-02 | اختبارات Origin/CSRF/الجلسات/مقاومة التخمين | `Hosting/OriginGuard.cs` + `OriginGuardTests` + `SessionSecurityTests` | 8 قواعد أصلية + حقائق جلسات | مكتمل | PR #9 / `a5cb0af` |
 | SEC-05 | تحقق النسخ/الاستعادة: تلف، نقص، مخطط قديم، جهاز نظيف | `SqliteBackupRestoreService` | `BackupRestoreValidationTests` (10 سيناريوهات) — جهاز نظيف في WIN-* | مكتمل (جزئي) | PR #8 / `704dee8` |
 | SEC-06 | نظام المرفقات كاملًا (تخزين/أنواع/أحجام/traversal/ربط/نسخ) | جديد | مرفقات في نسخة + رفض traversal | مفتوح | فرع مستقل |
-| SEC-08 | إثبات خلو النسخة من مفاتيح/عبارات قابلة للاستخراج | `SqliteBackupRestoreService` | فحص محتوى | مفتوح | `security/backup-restore-validation` |
+| SEC-08 | إثبات خلو النسخة من مفاتيح/عبارات قابلة للاستخراج | `SqliteBackupRestoreService` | فحص بايتات النسخة | مكتمل | PR #9 / `a5cb0af` |
 | FIN-R01 | حزمة تراجع مالية تكاملية عابرة للمسارات | `tests/Acceptance` | تغطية FIN-01..17 | مفتوح | `quality/financial-regression-suite` |
 | WIN-01..05 | قبول ويندوز: جهاز نظيف، مثبّت، WebView2، ترقيات، سيناريو كامل | `NotaryPro.Desktop`, `scripts` | قائمة §TEST-STRATEGY-6 | مفتوح | `quality/windows-acceptance` |
 

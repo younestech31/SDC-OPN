@@ -100,7 +100,7 @@ app.Use(async (context, next) =>
     await next();
 });
 
-// Origin / CSRF guard on mutating API calls.
+// Origin / CSRF guard on mutating API calls (rules in Hosting/OriginGuard — SEC-02).
 app.Use(async (context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
@@ -109,33 +109,25 @@ app.Use(async (context, next) =>
         && !HttpMethods.IsOptions(context.Request.Method)
         && context.Request.Headers.TryGetValue("Origin", out var originValues))
     {
-        var originText = originValues.ToString();
-        if (!string.IsNullOrWhiteSpace(originText) && !string.Equals(originText, "null", StringComparison.OrdinalIgnoreCase))
+        var verdict = OriginGuard.Evaluate(
+            originValues.ToString(),
+            context.Request.Host.Value,
+            context.Request.Host.Host,
+            context.Request.Headers["X-Forwarded-Host"].ToString(),
+            app.Environment.IsDevelopment());
+
+        if (verdict == OriginVerdict.Malformed)
         {
-            if (!Uri.TryCreate(originText, UriKind.Absolute, out var originUri))
-            {
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                await context.Response.WriteAsJsonAsync(new ApiErrorResponse("مصدر الطلب (Origin) غير صالح."));
-                return;
-            }
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new ApiErrorResponse("مصدر الطلب (Origin) غير صالح."));
+            return;
+        }
 
-            var requestHost = context.Request.Host.Value;
-            var forwardedHost = context.Request.Headers["X-Forwarded-Host"].ToString();
-            var isSameAuthority = string.Equals(originUri.Authority, requestHost, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(originUri.Host, context.Request.Host.Host, StringComparison.OrdinalIgnoreCase)
-                || (!string.IsNullOrWhiteSpace(forwardedHost)
-                    && forwardedHost.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                        .Any(fh => string.Equals(originUri.Authority, fh, StringComparison.OrdinalIgnoreCase)
-                            || string.Equals(originUri.Host, fh.Split(':')[0], StringComparison.OrdinalIgnoreCase)))
-                || (app.Environment.IsDevelopment()
-                    && originUri.Host is "localhost" or "127.0.0.1");
-
-            if (!isSameAuthority)
-            {
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                await context.Response.WriteAsJsonAsync(new ApiErrorResponse("تم رفض الطلب لحماية الجلسة من الطلبات العابرة للمواقع (CSRF)."));
-                return;
-            }
+        if (verdict == OriginVerdict.Rejected)
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new ApiErrorResponse("تم رفض الطلب لحماية الجلسة من الطلبات العابرة للمواقع (CSRF)."));
+            return;
         }
     }
 

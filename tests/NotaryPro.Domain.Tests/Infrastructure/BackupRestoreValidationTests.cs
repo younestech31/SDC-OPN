@@ -321,6 +321,91 @@ public sealed class BackupRestoreValidationTests
         }
     }
 
+    [Fact]
+    public async Task BackupFile_ContainsNeitherPassphraseNorPlaintextDatabaseContent()
+    {
+        // SEC-08: the exported backup must be opaque — no passphrase bytes and
+        // no readable table/row content (SQLCipher page-level encryption).
+        var dir = NewDirectory();
+        try
+        {
+            var sourcePath = Path.Combine(dir, "source.db");
+            using (var database = new SqliteOfficeDatabase(sourcePath, Key))
+            {
+                await database.InitializeAsync(CancellationToken);
+            }
+
+            const string marker = "SYN-PLAINTEXT-MARKER-DO-NOT-LEAK-98765";
+            using (var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(sourcePath, Key))
+            {
+                using var create = connection.CreateCommand();
+                create.CommandText = "CREATE TABLE syn_marker (value TEXT NOT NULL);";
+                create.ExecuteNonQuery();
+                using var insert = connection.CreateCommand();
+                insert.CommandText = "INSERT INTO syn_marker (value) VALUES ($value);";
+                insert.Parameters.AddWithValue("$value", marker);
+                insert.ExecuteNonQuery();
+            }
+
+            using (var database = new SqliteOfficeDatabase(sourcePath, Key))
+            {
+                await database.InitializeAsync(CancellationToken); // idempotent — marker survives
+                await database.CreateEncryptedBackupAsync(Path.Combine(dir, "backup.db"), CancellationToken);
+            }
+
+            var bytes = await File.ReadAllBytesAsync(Path.Combine(dir, "backup.db"), CancellationToken);
+
+            Assert.False(StartsWithAscii(bytes, "SQLite format 3"), "backup must not be a plaintext SQLite file");
+            Assert.False(ContainsAscii(bytes, Key), "passphrase must never appear in the backup");
+            Assert.False(ContainsAscii(bytes, marker), "row content must never appear in the backup");
+            Assert.False(ContainsAscii(bytes, "syn_marker"), "table names must never appear in the backup");
+        }
+        finally
+        {
+            DeleteDirectory(dir);
+        }
+    }
+
+    private static bool StartsWithAscii(byte[] haystack, string needle)
+    {
+        var ascii = System.Text.Encoding.ASCII.GetBytes(needle);
+        if (haystack.Length < ascii.Length)
+            return false;
+        for (var i = 0; i < ascii.Length; i++)
+        {
+            if (haystack[i] != ascii[i])
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool ContainsAscii(byte[] haystack, string needle)
+    {
+        var ascii = System.Text.Encoding.ASCII.GetBytes(needle);
+        if (ascii.Length == 0 || haystack.Length < ascii.Length)
+            return false;
+        for (var i = 0; i <= haystack.Length - ascii.Length; i++)
+        {
+            if (haystack[i] != ascii[0])
+                continue;
+            var matched = true;
+            for (var j = 1; j < ascii.Length; j++)
+            {
+                if (haystack[i + j] != ascii[j])
+                {
+                    matched = false;
+                    break;
+                }
+            }
+
+            if (matched)
+                return true;
+        }
+
+        return false;
+    }
+
     /// <summary>Creates a valid encrypted application database as a restore target.</summary>
     private static async Task<(string Path, string Hash)> CreateDestinationAsync(string dir)
     {
