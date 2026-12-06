@@ -1,4 +1,5 @@
 import { BackupSizeWarning } from './BackupSizeWarning.js';
+import { RESTORE_OUTCOME_WARNING } from './restoreOutcomeWarning.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { Lock, RotateCcw, ShieldCheck, Upload } from 'lucide-react';
 import { comptaApi, setSessionToken } from '../api/client.js';
@@ -12,6 +13,7 @@ interface PassphraseModalProps {
 
 export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists, onUnlocked }) => {
   const [restoreMode, setRestoreMode] = useState(false);
+  const [restoreOutcomeUnknown, setRestoreOutcomeUnknown] = useState(false);
   const [passphrase, setPassphrase] = useState('');
   const [confirmPassphrase, setConfirmPassphrase] = useState('');
   const [selectedFile, setSelectedFile] = useState<{ name: string; base64: string } | null>(null);
@@ -21,7 +23,7 @@ export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists
 
   useEffect(() => () => { fileSelection.current++; }, []);
 
-  const creating = !databaseExists && !restoreMode;
+  const creating = !databaseExists && !restoreMode && !restoreOutcomeUnknown;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -86,7 +88,20 @@ export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists
         onUnlocked(res.snapshot, 'تم فتح قاعدة البيانات المحلية المشفرة بنجاح.');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'فشل التحقق من عبارة المرور.');
+      if (restoreMode) {
+        // The response may have been lost after restore committed. Discard
+        // the selected file so a retry cannot happen by another submit.
+        fileSelection.current++;
+        setSessionToken(null);
+        setRestoreMode(false);
+        setRestoreOutcomeUnknown(true);
+        setSelectedFile(null);
+        setPassphrase('');
+        setConfirmPassphrase('');
+        setError(RESTORE_OUTCOME_WARNING);
+      } else {
+        setError(err instanceof Error ? err.message : 'فشل التحقق من عبارة المرور.');
+      }
     } finally {
       setSubmitting(false);
     }

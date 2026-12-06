@@ -20,6 +20,7 @@ import { formatInteger } from './utils/format.js';
 import { DzdAmount } from './components/BidiPrimitives.js';
 import { PassphraseModal } from './components/PassphraseModal.js';
 import { BackupRestoreModal } from './components/BackupRestoreModal.js';
+import { RESTORE_OUTCOME_WARNING } from './components/restoreOutcomeWarning.js';
 import { LedgerAndReconciliationSection } from './components/sections/LedgerAndReconciliationSection.js';
 import { SubledgerAndLoansSection } from './components/sections/SubledgerAndLoansSection.js';
 import { DepositsAndPromoterSection } from './components/sections/DepositsAndPromoterSection.js';
@@ -177,6 +178,14 @@ export function App() {
         <BackupRestoreModal
           onClose={() => setShowBackupModal(false)}
           onRestored={(snap, msg) => handleUpdated(snap, msg)}
+          onRestoreUncertain={() => {
+            setSessionToken(null);
+            setShowBackupModal(false);
+            setSnapshot(null);
+            setUnlocked(false);
+            setDatabaseExists(true); // this screen started with an existing open database
+            setLockWarning(RESTORE_OUTCOME_WARNING);
+          }}
         />
       )}
 

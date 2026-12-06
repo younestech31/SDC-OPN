@@ -67,6 +67,35 @@ describe('uncertain restore outcome', () => {
     expect(container.querySelector('input[type="password"]')).not.toBeNull();
   });
 
+  it('does not clear the session for local validation before a request is sent', async () => {
+    vi.spyOn(comptaApi, 'getAuthStatus').mockResolvedValue({ databaseExists: true, isUnlocked: true });
+    vi.spyOn(comptaApi, 'getWorkspace').mockResolvedValue({ snapshot });
+    const restore = vi.spyOn(comptaApi, 'restoreBackup');
+    await act(async () => root.render(<App />));
+    const open = Array.from(container.querySelectorAll('button')).find(button => button.textContent?.includes('النسخ الاحتياطي والاستعادة'))!;
+    await act(async () => open.click());
+    const file = container.querySelector('input[type="file"]') as HTMLInputElement;
+    Object.defineProperty(file, 'files', { value: [new File(['SYN'], 'SYN-local.db')], configurable: true });
+    await act(async () => file.dispatchEvent(new Event('change', { bubbles: true })));
+    const form = container.querySelector('form')!;
+    await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    expect(restore).not.toHaveBeenCalled();
+    expect(hasSessionToken()).toBe(true);
+    expect(container.textContent).toContain('يجب إدخال عبارة المرور');
+    expect(container.textContent).toContain('الخزينة والحسابات');
+  });
+
+  it('does not offer database creation based on stale absence after an uncertain restore', async () => {
+    vi.spyOn(comptaApi, 'restoreBackup').mockRejectedValue(new Error('SYN response lost'));
+    const create = vi.spyOn(comptaApi, 'initDatabase');
+    await act(async () => root.render(<PassphraseModal databaseExists={false} onUnlocked={vi.fn()} />));
+    await chooseAndSubmit(container, false);
+    expect(container.textContent).toContain('قد تكون الاستعادة قد اكتملت');
+    expect(container.textContent).toContain('فتح القاعدة');
+    expect(container.textContent).not.toContain('إنشاء وفتح القاعدة');
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it('warns and returns to reopening rather than retaining a ready-to-retry restore on the locked screen', async () => {
     const restore = vi.spyOn(comptaApi, 'restoreBackup').mockRejectedValue(new Error('SYN response lost'));
     await act(async () => root.render(<PassphraseModal databaseExists onUnlocked={vi.fn()} />));

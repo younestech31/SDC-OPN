@@ -9,9 +9,10 @@ import { CodeValue } from './BidiPrimitives.js';
 interface BackupRestoreModalProps {
   onClose: () => void;
   onRestored: (snapshot: WorkspaceSnapshotDto, message: string) => void;
+  onRestoreUncertain: () => void;
 }
 
-export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose, onRestored }) => {
+export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose, onRestored, onRestoreUncertain }) => {
   const [exporting, setExporting] = useState(false);
   const [exportResult, setExportResult] = useState<{
     fileName: string;
@@ -110,8 +111,13 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
         }`
       );
       onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'فشل فك تشفير أو التحقق من النسخة الاحتياطية.');
+    } catch {
+      // A response can fail after the database has already been replaced.
+      // Do not keep presenting the old snapshot or a ready-to-repeat restore.
+      setSessionToken(null);
+      setConfirmRestore(false);
+      setRestoreFile(null);
+      onRestoreUncertain();
     } finally {
       setRestoring(false);
     }

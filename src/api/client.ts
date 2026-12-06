@@ -113,11 +113,25 @@ export const comptaApi = {
 
   exportBackup: () =>
     request<BackupDownloadResult>('/api/backup/export', { method: 'POST' }),
-  restoreBackup: (passphrase: string, fileBase64: string) =>
-    request<RestoreResponse>('/api/backup/restore', {
+  restoreBackup: async (passphrase: string, fileBase64: string): Promise<RestoreResponse> => {
+    // Restore UI reports its own outcome. In particular, an incomplete 2xx
+    // response must not generate a success toast or install a bogus session.
+    const result = await request<Partial<RestoreResponse> | null>('/api/backup/restore', {
       method: 'POST',
       body: JSON.stringify({ passphrase, fileBase64 }),
-    }),
+      silent: true,
+    });
+    const info = result?.restoreInfo;
+    if (!result || typeof result.token !== 'string' || !/^[0-9a-f]{64}$/.test(result.token) ||
+        !result.snapshot || !Array.isArray(result.snapshot.accounts) || !result.snapshot.kpis ||
+        !info || !(info.preservedPreviousPath === null || typeof info.preservedPreviousPath === 'string') ||
+        !Number.isSafeInteger(info.sizeBytes) || info.sizeBytes <= 0 ||
+        typeof info.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(info.sha256) ||
+        typeof info.restoredAtUtc !== 'string' || !info.restoredAtUtc) {
+      throw new Error('تعذر تأكيد استجابة الاستعادة.');
+    }
+    return result as RestoreResponse;
+  },
 
   getWorkspace: () => request<{ snapshot: WorkspaceSnapshotDto }>('/api/workspace'),
   seedSynthetic: () => request<{ snapshot: WorkspaceSnapshotDto }>('/api/workspace/seed-synthetic', { method: 'POST' }),

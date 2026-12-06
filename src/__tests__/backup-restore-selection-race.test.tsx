@@ -58,7 +58,7 @@ describe('restore file selection races', () => {
   });
 
   it('blocks restoring a previous file while the new selection is still reading', async () => {
-    await act(async () => root.render(<BackupRestoreModal onClose={vi.fn()} onRestored={vi.fn()} />));
+    await act(async () => root.render(<BackupRestoreModal onClose={vi.fn()} onRestored={vi.fn()} onRestoreUncertain={vi.fn()} />));
     const first = await selectFile(container, 'SYN-A.db');
     await act(async () => first.succeed('QQ=='));
     await enterPassphrase(container);
@@ -75,7 +75,7 @@ describe('restore file selection races', () => {
   });
 
   it('keeps the newest file when an earlier read completes or fails late', async () => {
-    await act(async () => root.render(<BackupRestoreModal onClose={vi.fn()} onRestored={vi.fn()} />));
+    await act(async () => root.render(<BackupRestoreModal onClose={vi.fn()} onRestored={vi.fn()} onRestoreUncertain={vi.fn()} />));
     const first = await selectFile(container, 'SYN-A.db');
     const second = await selectFile(container, 'SYN-B.db');
     await act(async () => second.succeed('Qg=='));
@@ -92,7 +92,7 @@ describe('restore file selection races', () => {
       token: 'SYN-TOKEN', restoreInfo: { preservedPreviousPath: null, sizeBytes: 1, sha256: 'SYN', restoredAtUtc: 'SYN' },
       snapshot: {} as WorkspaceSnapshotDto,
     });
-    await act(async () => root.render(<BackupRestoreModal onClose={vi.fn()} onRestored={vi.fn()} />));
+    await act(async () => root.render(<BackupRestoreModal onClose={vi.fn()} onRestored={vi.fn()} onRestoreUncertain={vi.fn()} />));
     const first = await selectFile(container, 'SYN-A.db');
     const second = await selectFile(container, 'SYN-B.db');
     await act(async () => second.succeed('Qg=='));
@@ -105,7 +105,7 @@ describe('restore file selection races', () => {
   });
 
   it('fails closed when the selected file cannot be read', async () => {
-    await act(async () => root.render(<BackupRestoreModal onClose={vi.fn()} onRestored={vi.fn()} />));
+    await act(async () => root.render(<BackupRestoreModal onClose={vi.fn()} onRestored={vi.fn()} onRestoreUncertain={vi.fn()} />));
     const first = await selectFile(container, 'SYN-A.db');
     await act(async () => first.succeed('QQ=='));
     const second = await selectFile(container, 'SYN-B.db');
@@ -156,7 +156,7 @@ describe('restore file selection races', () => {
     const restore = vi.spyOn(comptaApi, 'restoreBackup').mockReturnValue(new Promise<RestoreResult>(done => { resolve = done; }));
     const close = vi.fn();
     await act(async () => root.render(mode === 'open'
-      ? <BackupRestoreModal onClose={close} onRestored={vi.fn()} />
+      ? <BackupRestoreModal onClose={close} onRestored={vi.fn()} onRestoreUncertain={vi.fn()} />
       : <PassphraseModal databaseExists onUnlocked={vi.fn()} />));
     const reader = await selectFile(container, 'SYN-B.db');
     await act(async () => reader.succeed('Qg=='));

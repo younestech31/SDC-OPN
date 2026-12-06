@@ -14,7 +14,7 @@ describe('backup and rekey guidance', () => {
     document.body.appendChild(container);
     const root = createRoot(container);
     try {
-      await act(async () => root.render(<BackupRestoreModal onClose={vi.fn()} onRestored={vi.fn()} />));
+      await act(async () => root.render(<BackupRestoreModal onClose={vi.fn()} onRestored={vi.fn()} onRestoreUncertain={vi.fn()} />));
       expect(container.textContent).toContain('داخل مقر المكتب');
       expect(container.textContent).toContain('لا تنقل النسخة خارج المقر دون اعتماد');
       expect(container.textContent).toContain('لا يثبت ذلك سلامة جميع القيود والبيانات');
