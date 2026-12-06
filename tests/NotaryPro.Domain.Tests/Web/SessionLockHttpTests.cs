@@ -89,6 +89,37 @@ public sealed class SessionLockHttpTests
             Assert.Contains(auditJson.RootElement.GetProperty("entries").EnumerateArray(),
                 item => item.GetProperty("action").GetString() == "POST /api/settings/office-profile");
 
+            // Lifecycle handlers build their responses and audit while their
+            // own runtime remains protected. Exercise real HTTP compatibility.
+            const string newKey = "SYN-http-lock-rekeyed-passphrase-2026";
+            using var rekey = await client.PostAsJsonAsync("/api/auth/rekey",
+                new { currentPassphrase = Passphrase, newPassphrase = newKey }, Ct);
+            Assert.Equal(HttpStatusCode.OK, rekey.StatusCode);
+            using var afterRekeyAudit = await SendProtectedAsync(client, HttpMethod.Get, "/api/audit-log", first);
+            Assert.Equal(HttpStatusCode.OK, afterRekeyAudit.StatusCode);
+            using var afterRekeyJson = JsonDocument.Parse(await afterRekeyAudit.Content.ReadAsStringAsync(Ct));
+            Assert.Contains(afterRekeyJson.RootElement.GetProperty("entries").EnumerateArray(),
+                item => item.GetProperty("action").GetString() == "auth.rekey");
+
+            var backupBase64 = exported.RootElement.GetProperty("base64Content").GetString();
+            using var restore = await client.PostAsJsonAsync("/api/backup/restore",
+                new { passphrase = Passphrase, fileBase64 = backupBase64 }, Ct);
+            Assert.Equal(HttpStatusCode.OK, restore.StatusCode);
+            using var restoredJson = JsonDocument.Parse(await restore.Content.ReadAsStringAsync(Ct));
+            Assert.True(restoredJson.RootElement.TryGetProperty("snapshot", out _));
+            var restoredToken = restoredJson.RootElement.GetProperty("token").GetString()!;
+            Assert.NotEqual(first, restoredToken);
+            using var staleAfterRestore = await SendWorkspaceAsync(client, first);
+            Assert.Equal(HttpStatusCode.Unauthorized, staleAfterRestore.StatusCode);
+            first = restoredToken;
+            using var restoreAudit = await SendProtectedAsync(client, HttpMethod.Get, "/api/audit-log", first);
+            Assert.Equal(HttpStatusCode.OK, restoreAudit.StatusCode);
+            using var restoreAuditJson = JsonDocument.Parse(await restoreAudit.Content.ReadAsStringAsync(Ct));
+            Assert.Contains(restoreAuditJson.RootElement.GetProperty("entries").EnumerateArray(),
+                item => item.GetProperty("action").GetString() == "auth.restore");
+            Assert.DoesNotContain(restoreAuditJson.RootElement.GetProperty("entries").EnumerateArray(),
+                item => item.GetProperty("action").GetString() == "auth.rekey");
+
             using var missing = await client.PostAsync("/api/auth/lock", null, Ct);
             Assert.Equal(HttpStatusCode.Unauthorized, missing.StatusCode);
             using var forged = await SendLockAsync(client, new string('a', 64));

@@ -135,11 +135,15 @@ app.MapPost("/api/auth/init", async (
     WorkspaceVaultManager vault,
     CancellationToken ct) =>
 {
-    var (token, runtime) = await vault.InitOrUnlockAsync(req.Passphrase, requireNewDatabase: true, ct);
-    await AuditLogRecorder.TryAppendAsync(
-        runtime, "auth.init", "إنشاء وفتح قاعدة بيانات مشفرة جديدة", cancellationToken: ct);
-    var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, ct);
-    return Results.Ok(new AuthTokenSnapshotResponse(token, snapshot));
+    var response = await vault.InitOrUnlockWithResponseAsync(req.Passphrase, requireNewDatabase: true,
+        async (token, runtime, innerCt) =>
+        {
+            await AuditLogRecorder.TryAppendAsync(
+                runtime, "auth.init", "إنشاء وفتح قاعدة بيانات مشفرة جديدة", cancellationToken: innerCt);
+            var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, innerCt);
+            return new AuthTokenSnapshotResponse(token, snapshot);
+        }, ct);
+    return Results.Ok(response);
 }).RequireRateLimiting(VaultAuthRateLimitPolicy);
 
 app.MapPost("/api/auth/unlock", async (
@@ -147,11 +151,15 @@ app.MapPost("/api/auth/unlock", async (
     WorkspaceVaultManager vault,
     CancellationToken ct) =>
 {
-    var (token, runtime) = await vault.InitOrUnlockAsync(req.Passphrase, requireNewDatabase: false, ct);
-    await AuditLogRecorder.TryAppendAsync(
-        runtime, "auth.unlock", "فتح القاعدة المشفرة", cancellationToken: ct);
-    var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, ct);
-    return Results.Ok(new AuthTokenSnapshotResponse(token, snapshot));
+    var response = await vault.InitOrUnlockWithResponseAsync(req.Passphrase, requireNewDatabase: false,
+        async (token, runtime, innerCt) =>
+        {
+            await AuditLogRecorder.TryAppendAsync(
+                runtime, "auth.unlock", "فتح القاعدة المشفرة", cancellationToken: innerCt);
+            var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, innerCt);
+            return new AuthTokenSnapshotResponse(token, snapshot);
+        }, ct);
+    return Results.Ok(response);
 }).RequireRateLimiting(VaultAuthRateLimitPolicy);
 
 app.MapPost("/api/auth/lock", async (HttpContext context, WorkspaceVaultManager vault, CancellationToken ct) =>
@@ -172,17 +180,9 @@ app.MapPost("/api/auth/rekey", async (
     WorkspaceVaultManager vault,
     CancellationToken ct) =>
 {
-    await vault.RekeyAsync(req.CurrentPassphrase, req.NewPassphrase, ct);
-
-    if (vault.GetAuthStatus().IsUnlocked)
-    {
-        await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
-        {
-            await AuditLogRecorder.TryAppendAsync(
-                runtime, "auth.rekey", "إعادة تعيين عبارة مرور القاعدة المشفرة", cancellationToken: token);
-            return true;
-        }, ct);
-    }
+    await vault.RekeyWithActiveSessionAsync(req.CurrentPassphrase, req.NewPassphrase,
+        (runtime, innerCt) => AuditLogRecorder.TryAppendAsync(
+            runtime, "auth.rekey", "إعادة تعيين عبارة مرور القاعدة المشفرة", cancellationToken: innerCt), ct);
 
     return Results.Ok(new AuthRekeyResponse(Rekeyed: true));
 }).RequireRateLimiting(VaultAuthRateLimitPolicy);
@@ -192,13 +192,17 @@ app.MapPost("/api/backup/restore", async (
     WorkspaceVaultManager vault,
     CancellationToken ct) =>
 {
-    var (token, restoreInfo, runtime) = await vault.RestoreFromBase64Async(req.Passphrase, req.FileBase64, ct);
-    await AuditLogRecorder.TryAppendAsync(
-        runtime, "auth.restore",
-        $"استعادة نسخة احتياطية مشفّرة ({restoreInfo.Sha256[..12]}…)",
-        cancellationToken: ct);
-    var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, ct);
-    return Results.Ok(new BackupRestoreResponse(token, restoreInfo, snapshot));
+    var response = await vault.RestoreWithResponseAsync(req.Passphrase, req.FileBase64,
+        async (token, restoreInfo, runtime, innerCt) =>
+        {
+            await AuditLogRecorder.TryAppendAsync(
+                runtime, "auth.restore",
+                $"استعادة نسخة احتياطية مشفّرة ({restoreInfo.Sha256[..12]}…)",
+                cancellationToken: innerCt);
+            var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, innerCt);
+            return new BackupRestoreResponse(token, restoreInfo, snapshot);
+        }, ct);
+    return Results.Ok(response);
 }).RequireRateLimiting(VaultAuthRateLimitPolicy);
 
 // --- Authenticated Workspace API Group ---

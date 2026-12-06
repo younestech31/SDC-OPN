@@ -112,12 +112,27 @@ public sealed class WorkspaceVaultManager : IDisposable
         finally { _lifecycleGate.Release(); }
     }
 
-    public async Task<(string Token, UnlockedWorkspaceRuntime Runtime)> InitOrUnlockAsync(
+    // The legacy tuple-returning method is useful to internal callers that
+    // own the vault lifetime; HTTP response work must instead use the gated callback.
+    public Task<(string Token, UnlockedWorkspaceRuntime Runtime)> InitOrUnlockAsync(
         string? rawPassphrase,
         bool requireNewDatabase,
+        CancellationToken cancellationToken = default) =>
+        InitOrUnlockWithResponseAsync(rawPassphrase, requireNewDatabase,
+            (token, runtime, _) => Task.FromResult((token, runtime)), cancellationToken);
+
+    /// <summary>
+    /// Build a lifecycle response before another lifecycle operation can replace
+    /// or dispose this runtime. The callback must not re-enter the vault gate.
+    /// </summary>
+    public async Task<T> InitOrUnlockWithResponseAsync<T>(
+        string? rawPassphrase,
+        bool requireNewDatabase,
+        Func<string, UnlockedWorkspaceRuntime, CancellationToken, Task<T>> buildResponse,
         CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(buildResponse);
         var passphrase = ValidatePassphrase(rawPassphrase);
 
         await _lifecycleGate.WaitAsync(cancellationToken);
@@ -144,7 +159,7 @@ public sealed class WorkspaceVaultManager : IDisposable
             previous?.Database.Dispose();
 
             var token = IssueNewSessionToken();
-            return (token, _activeRuntime);
+            return await buildResponse(token, _activeRuntime, cancellationToken);
         }
         finally
         {
@@ -255,12 +270,22 @@ public sealed class WorkspaceVaultManager : IDisposable
             Base64Content: Convert.ToBase64String(bytes));
     }
 
-    public async Task<(string Token, BackupRestoreInfoDto RestoreInfo, UnlockedWorkspaceRuntime Runtime)> RestoreFromBase64Async(
+    public Task<(string Token, BackupRestoreInfoDto RestoreInfo, UnlockedWorkspaceRuntime Runtime)> RestoreFromBase64Async(
         string? rawPassphrase,
         string? fileBase64,
+        CancellationToken cancellationToken = default) =>
+        RestoreWithResponseAsync(rawPassphrase, fileBase64,
+            (token, info, runtime, _) => Task.FromResult((token, info, runtime)), cancellationToken);
+
+    /// <summary>Build the restore response under the lifecycle gate; do not re-enter it in the callback.</summary>
+    public async Task<T> RestoreWithResponseAsync<T>(
+        string? rawPassphrase,
+        string? fileBase64,
+        Func<string, BackupRestoreInfoDto, UnlockedWorkspaceRuntime, CancellationToken, Task<T>> buildResponse,
         CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(buildResponse);
         var passphrase = ValidatePassphrase(rawPassphrase);
         if (string.IsNullOrWhiteSpace(fileBase64))
             throw new ArgumentException("ملف النسخة الاحتياطية مطلوب للاسترجاع.");
@@ -338,7 +363,7 @@ public sealed class WorkspaceVaultManager : IDisposable
                 Sha256: restoreResult.Sha256.ToLowerInvariant(),
                 RestoredAtUtc: restoreResult.RestoredAtUtc.ToString("O", CultureInfo.InvariantCulture));
 
-            return (newToken, restoreInfoDto, _activeRuntime);
+            return await buildResponse(newToken, restoreInfoDto, _activeRuntime, cancellationToken);
         }
         finally
         {
@@ -458,10 +483,28 @@ public sealed class WorkspaceVaultManager : IDisposable
     /// is unlocked the session token stays valid and the runtime is reopened
     /// with the new passphrase; when locked, only the file key changes.
     /// </summary>
-    public async Task RekeyAsync(
+    public Task RekeyAsync(
         string? rawCurrentPassphrase,
         string? rawNewPassphrase,
+        CancellationToken cancellationToken = default) =>
+        RekeyCoreAsync(rawCurrentPassphrase, rawNewPassphrase, null, cancellationToken);
+
+    /// <summary>Run active-session post-rekey work under the same gate. Callback must not re-enter the gate.</summary>
+    public Task RekeyWithActiveSessionAsync(
+        string? rawCurrentPassphrase,
+        string? rawNewPassphrase,
+        Func<UnlockedWorkspaceRuntime, CancellationToken, Task> onActiveSession,
         CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(onActiveSession);
+        return RekeyCoreAsync(rawCurrentPassphrase, rawNewPassphrase, onActiveSession, cancellationToken);
+    }
+
+    private async Task RekeyCoreAsync(
+        string? rawCurrentPassphrase,
+        string? rawNewPassphrase,
+        Func<UnlockedWorkspaceRuntime, CancellationToken, Task>? onActiveSession,
+        CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (string.IsNullOrWhiteSpace(rawCurrentPassphrase))
@@ -517,6 +560,8 @@ public sealed class WorkspaceVaultManager : IDisposable
             if (hadActiveSession)
             {
                 _activeRuntime = BuildRuntime(candidateDb, _clock);
+                if (onActiveSession is not null)
+                    await onActiveSession(_activeRuntime, cancellationToken);
             }
             else
             {
