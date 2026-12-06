@@ -136,6 +136,57 @@ public sealed class SessionBoundWorkspaceTests
         }
     }
 
+    [Fact]
+    public async Task ActiveAuthorizedWork_CompletesBeforeReplacementSessionOpens()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"SYN-bound-active-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try
+        {
+            using var vault = new WorkspaceVaultManager(Path.Combine(root, "office.db"), Path.Combine(root, "backups"));
+            var (token, _) = await vault.InitOrUnlockAsync(Passphrase, true, Ct);
+            var request = new SessionBoundWorkspace(vault, token);
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var active = request.ExecuteWithRuntimeAsync(async (_, ct) =>
+            {
+                entered.SetResult();
+                await release.Task.WaitAsync(ct);
+                return true;
+            }, Ct);
+            await entered.Task.WaitAsync(Ct);
+            var replacement = vault.InitOrUnlockAsync(Passphrase, false, Ct);
+            Assert.False(replacement.IsCompleted);
+            release.SetResult();
+            Assert.True(await active);
+            var (nextToken, _) = await replacement;
+            Assert.NotEqual(token, nextToken);
+            Assert.True(await new SessionBoundWorkspace(vault, nextToken).ValidateSessionTokenAsync(Ct));
+        }
+        finally
+        {
+            release.TrySetResult();
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task SuccessfulRekey_KeepsTheExistingSessionUsable()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"SYN-bound-rekey-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        try
+        {
+            using var vault = new WorkspaceVaultManager(Path.Combine(root, "office.db"), Path.Combine(root, "backups"));
+            var (token, _) = await vault.InitOrUnlockAsync(Passphrase, true, Ct);
+            var request = new SessionBoundWorkspace(vault, token);
+            await vault.RekeyAsync(Passphrase, "SYN-new-rekey-passphrase-2026", Ct);
+            Assert.True(await request.ValidateSessionTokenAsync(Ct));
+            Assert.True(await request.ExecuteWithRuntimeAsync((_, _) => Task.FromResult(true), Ct));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
     [Theory]
     [InlineData(null, null)]
     [InlineData("Basic SYN", null)]
