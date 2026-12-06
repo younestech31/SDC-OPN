@@ -542,3 +542,19 @@ export interface WorkspaceSnapshotDto {
   officeParties: OfficePartyDto[];
   officeProfile: OfficeProfileDto;
 }
+
+// --- Attachments (schema v20, SEC-06) ---
+export interface AttachmentDto {
+  id: string;
+  linkedType: string;
+  linkedId: string;
+  fileName: string;
+  contentType: string;
+  sizeBytes: number;
+  sha256: string;
+  createdAtUtcUnixMs: number;
+}
+
+export interface AttachmentListDto {
+  attachments: AttachmentDto[];
+}

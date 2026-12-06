@@ -1,5 +1,7 @@
 import { toast } from '../toast/toastStore.js';
 import type {
+  AttachmentDto,
+  AttachmentListDto,
   AuditLogEntryDto,
   DocumentRenderResultDto,
   DocumentTemplateDto,
@@ -323,4 +325,37 @@ export const comptaApi = {
     method: 'POST',
     body: JSON.stringify(body),
   }),
+
+  // Attachments (schema v20, SEC-06)
+  listAttachments: (linkedType: string, linkedId: string) =>
+    request<AttachmentListDto>(
+      `/api/attachments?linkedType=${encodeURIComponent(linkedType)}&linkedId=${encodeURIComponent(linkedId)}`
+    ),
+  createAttachment: (body: CreateAttachmentInput) =>
+    request<AttachmentDto>('/api/attachments', { method: 'POST', body: JSON.stringify(body) }),
+  deleteAttachment: (id: string) =>
+    request<{ deleted: boolean }>(`/api/attachments/${id}`, { method: 'DELETE' }),
+  getAttachmentContent: (id: string) => requestBlob(`/api/attachments/${id}/content`),
 };
+
+// --- Attachments (schema v20, SEC-06) ---
+async function requestBlob(url: string): Promise<Blob> {
+  const headers = new Headers();
+  if (memoryBearerToken) {
+    headers.set('Authorization', `Bearer ${memoryBearerToken}`);
+  }
+  const res = await fetch(url, { headers });
+  if (!res.ok) {
+    const payload = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(payload.error || `خطأ في الطلب (${res.status})`);
+  }
+  return res.blob();
+}
+
+export interface CreateAttachmentInput {
+  linkedType: string;
+  linkedId: string;
+  fileName: string;
+  contentType: string;
+  contentBase64: string;
+}
