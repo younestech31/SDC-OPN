@@ -94,6 +94,8 @@ public static class SqliteBackupRestoreService
                 EnsureDatabaseFileIsUnlocked(fullDestinationPath);
                 previousDatabasePath = GetUniquePreviousPath(fullDestinationPath);
 
+                cancellationToken.ThrowIfCancellationRequested();
+
                 // Source and destination are deliberately in the same directory/volume.
                 // File.Replace swaps the staged database and preserves the old file in one filesystem operation.
                 File.Replace(
@@ -105,6 +107,7 @@ public static class SqliteBackupRestoreService
             }
             else
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 File.Move(temporaryPath, fullDestinationPath);
                 temporaryFileExists = false;
             }

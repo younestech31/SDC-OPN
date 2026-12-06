@@ -154,7 +154,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
             <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-900">
               <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
               <span>
-                تنبيه: احفظ النسخة على قرص خارجي أو وحدة USB منفصلة. عبارة المرور لا تُضمَّن داخل ملف النسخة.
+                تنبيه: احفظ النسخة على وسيط مشفر معتمد داخل مقر المكتب، وافصله عن الحاسوب بعد التحقق. لا تنقل النسخة خارج المقر دون اعتماد. عبارة المرور لا تُضمَّن داخل ملف النسخة.
               </span>
             </div>
           </div>

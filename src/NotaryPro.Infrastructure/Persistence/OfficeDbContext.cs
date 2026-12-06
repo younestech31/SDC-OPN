@@ -239,7 +239,7 @@ public sealed class OfficeDbContext(DbContextOptions<OfficeDbContext> options) :
                 .HasForeignKey(line => new { line.StatementId, line.TreasuryAccountId })
                 .HasPrincipalKey(statement => new { statement.Id, statement.TreasuryAccountId })
                 .OnDelete(DeleteBehavior.Restrict);
-            entity.HasOne(line => line.MatchedLedgerEntry).WithMany()
+            entity.HasOne(line => line.MatchedLedgerEntry).WithMany(entry => entry.StatementLines)
                 .HasForeignKey(line => new { line.MatchedLedgerEntryId, line.TreasuryAccountId })
                 .HasPrincipalKey(entry => new { entry.Id, entry.TreasuryAccountId })
                 .OnDelete(DeleteBehavior.Restrict);
