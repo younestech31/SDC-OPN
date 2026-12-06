@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 
 namespace NotaryPro.Infrastructure.Persistence;
 
@@ -57,6 +58,15 @@ public static class SqliteBackupRestoreService
                 SetJournalMode(destination, "DELETE");
                 source.BackupDatabase(destination);
                 SetJournalMode(destination, "DELETE");
+                VerifyEncryptedDatabase(destination);
+
+                // Apply upgrades to the disposable staging copy, never to the
+                // live destination. A failed migration leaves the live file intact.
+                var version = Convert.ToInt32(
+                    ExecuteScalarString(destination, "PRAGMA user_version;"),
+                    System.Globalization.CultureInfo.InvariantCulture);
+                SqliteSchemaMigrator.ApplyPending(destination, version, cancellationToken);
+                VerifyMappedTablesAndColumns(destination);
                 VerifyEncryptedDatabase(destination);
             }, CancellationToken.None).ConfigureAwait(false);
 
@@ -175,6 +185,29 @@ public static class SqliteBackupRestoreService
 
         if (rows != 1)
             throw new InvalidDataException("The database returned an unexpected integrity-check result.");
+    }
+
+    /// <summary>
+    /// Check the current EF model's mapped tables and columns on the upgraded
+    /// staging file. This is not a full constraint, trigger or data audit.
+    /// </summary>
+    private static void VerifyMappedTablesAndColumns(SqliteConnection connection)
+    {
+        var options = new DbContextOptionsBuilder<OfficeDbContext>().UseSqlite(connection).Options;
+        using var context = new OfficeDbContext(options);
+        foreach (var table in context.Model.GetRelationalModel().Tables)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT name FROM pragma_table_info($name);";
+            command.Parameters.AddWithValue("$name", table.Name);
+            using var reader = command.ExecuteReader();
+            var actual = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            while (reader.Read())
+                actual.Add(reader.GetString(0));
+
+            if (actual.Count == 0 || table.Columns.Any(column => !actual.Contains(column.Name)))
+                throw new InvalidDataException("The restored database is missing required application tables or columns.");
+        }
     }
 
     private static void SetJournalMode(SqliteConnection connection, string expectedMode)
