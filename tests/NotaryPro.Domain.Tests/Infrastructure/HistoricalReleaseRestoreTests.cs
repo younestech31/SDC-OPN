@@ -28,6 +28,31 @@ public sealed class HistoricalReleaseRestoreTests
         Directory.CreateDirectory(root);
         try
         {
+            // In-place upgrade is a separate path from staged restore. Use a
+            // disposable copy; never mutate the historical source fixture.
+            using (var source = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabaseReadOnly(backup, Key))
+            using (var command = source.CreateCommand())
+            {
+                command.CommandText = "PRAGMA user_version;";
+                Assert.Equal(version, Convert.ToInt32(command.ExecuteScalar()));
+            }
+            var directPath = Path.Combine(root, "direct-upgrade.db");
+            File.Copy(backup, directPath);
+            using (var direct = new SqliteOfficeDatabase(directPath, Key))
+            {
+                await direct.InitializeAsync(Ct);
+                await direct.InitializeAsync(Ct);
+                await AssertBalances(direct);
+            }
+            using (var direct = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabaseReadOnly(directPath, Key))
+            using (var command = direct.CreateCommand())
+            {
+                command.CommandText = "PRAGMA user_version;";
+                Assert.Equal(20, Convert.ToInt32(command.ExecuteScalar()));
+                command.CommandText = "SELECT COUNT(*) FROM schema_migrations;";
+                Assert.Equal(19L, Convert.ToInt64(command.ExecuteScalar()));
+            }
+
             var target = Path.Combine(root, "office.db");
             using (var existing = new SqliteOfficeDatabase(target, Key))
                 await existing.InitializeAsync(Ct);
@@ -58,10 +83,15 @@ public sealed class HistoricalReleaseRestoreTests
             }
             using var database = new SqliteOfficeDatabase(target, Key);
             await database.InitializeAsync(Ct);
-            Assert.Equal(12001, (await new SqliteOpnLedgerRepository(database).GetPostedBalanceAsync(Ct)).Centimes);
-            Assert.Equal(23002, (await new SqliteSdcLedgerRepository(database).GetPostedBalanceAsync(Ct)).Centimes);
+            await AssertBalances(database);
             Assert.Empty(Directory.GetFiles(root, ".*.restore-partial*"));
         }
         finally { Directory.Delete(root, recursive: true); }
+    }
+
+    private static async Task AssertBalances(SqliteOfficeDatabase database)
+    {
+        Assert.Equal(12001, (await new SqliteOpnLedgerRepository(database).GetPostedBalanceAsync(Ct)).Centimes);
+        Assert.Equal(23002, (await new SqliteSdcLedgerRepository(database).GetPostedBalanceAsync(Ct)).Centimes);
     }
 }
