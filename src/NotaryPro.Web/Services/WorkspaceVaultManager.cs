@@ -380,9 +380,17 @@ public sealed class WorkspaceVaultManager : IDisposable
         }
         finally
         {
-            if (File.Exists(tempUploadPath))
-                _deleteTemporaryUpload(tempUploadPath);
-            _lifecycleGate.Release();
+            // Deletion errors must remain visible, but must never strand the
+            // lifecycle gate (restore may already have committed by now).
+            try
+            {
+                if (File.Exists(tempUploadPath))
+                    _deleteTemporaryUpload(tempUploadPath);
+            }
+            finally
+            {
+                _lifecycleGate.Release();
+            }
         }
     }
 
