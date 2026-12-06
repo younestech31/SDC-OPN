@@ -98,39 +98,8 @@ app.Use(async (context, next) =>
     await next();
 });
 
-// Origin / CSRF guard on mutating API calls (rules in Hosting/OriginGuard — SEC-02).
-app.Use(async (context, next) =>
-{
-    if (context.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
-        && !HttpMethods.IsGet(context.Request.Method)
-        && !HttpMethods.IsHead(context.Request.Method)
-        && !HttpMethods.IsOptions(context.Request.Method)
-        && context.Request.Headers.TryGetValue("Origin", out var originValues))
-    {
-        var verdict = OriginGuard.Evaluate(
-            originValues.ToString(),
-            context.Request.Host.Value,
-            context.Request.Host.Host,
-            context.Request.Headers["X-Forwarded-Host"].ToString(),
-            app.Environment.IsDevelopment());
-
-        if (verdict == OriginVerdict.Malformed)
-        {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            await context.Response.WriteAsJsonAsync(new ApiErrorResponse("مصدر الطلب (Origin) غير صالح."));
-            return;
-        }
-
-        if (verdict == OriginVerdict.Rejected)
-        {
-            context.Response.StatusCode = StatusCodes.Status403Forbidden;
-            await context.Response.WriteAsJsonAsync(new ApiErrorResponse("تم رفض الطلب لحماية الجلسة من الطلبات العابرة للمواقع (CSRF)."));
-            return;
-        }
-    }
-
-    await next();
-});
+// Reject browser mutations from other origins; proxy headers are not trusted.
+app.UseMiddleware<OriginGuardMiddleware>();
 
 // API failures use fixed public messages; raw exceptions are never returned.
 app.UseMiddleware<ApiExceptionMiddleware>();
