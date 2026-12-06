@@ -40,6 +40,13 @@ public static class OriginGuard
         if (!Uri.TryCreate(originText, UriKind.Absolute, out var originUri))
             return OriginVerdict.Malformed;
 
+        // Only web origins can be same-site; javascript:/data:/file: etc. are malformed for CSRF purposes.
+        if (!string.Equals(originUri.Scheme, "http", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(originUri.Scheme, "https", StringComparison.OrdinalIgnoreCase))
+        {
+            return OriginVerdict.Malformed;
+        }
+
         if (string.Equals(originUri.Authority, requestAuthority, StringComparison.OrdinalIgnoreCase))
             return OriginVerdict.Allowed;
 
