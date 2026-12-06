@@ -147,20 +147,16 @@ app.MapPost("/api/auth/unlock", async (
     return Results.Ok(new AuthTokenSnapshotResponse(token, snapshot));
 }).RequireRateLimiting(VaultAuthRateLimitPolicy);
 
-app.MapPost("/api/auth/lock", async (WorkspaceVaultManager vault, CancellationToken ct) =>
+app.MapPost("/api/auth/lock", async (HttpContext context, WorkspaceVaultManager vault, CancellationToken ct) =>
 {
-    // Record the lock in the operations audit log while the vault is still open.
-    if (vault.GetAuthStatus().IsUnlocked)
-    {
-        await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
-        {
-            await AuditLogRecorder.TryAppendAsync(
-                runtime, "auth.lock", "إقفال القاعدة المشفرة", cancellationToken: token);
-            return true;
-        }, ct);
-    }
-
-    await vault.LockAsync(ct);
+    var authHeader = context.Request.Headers.Authorization.ToString();
+    const string BearerPrefix = "Bearer ";
+    var bearerToken = authHeader.StartsWith(BearerPrefix, StringComparison.OrdinalIgnoreCase)
+        ? authHeader[BearerPrefix.Length..].Trim()
+        : null;
+    // Check the current token after entering the lifecycle gate, immediately
+    // before the lock, rather than authorizing an old session while queued.
+    await vault.LockWithSessionAsync(bearerToken, ct);
     return Results.Ok(new AuthLockResponse(Locked: true));
 });
 

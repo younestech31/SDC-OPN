@@ -157,6 +157,29 @@ public sealed class WorkspaceVaultManager : IDisposable
         }
     }
 
+    /// <summary>
+    /// Authenticates and locks under the same lifecycle gate so a request with
+    /// an old token cannot lock a newly opened session while waiting.
+    /// </summary>
+    public async Task LockWithSessionAsync(string? bearerToken, CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        await _lifecycleGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (!ValidateSessionToken(bearerToken))
+                throw new UnauthorizedAccessException("The current session is required to lock the workspace.");
+
+            await AuditLogRecorder.TryAppendAsync(
+                _activeRuntime!, "auth.lock", "إقفال القاعدة المشفرة", cancellationToken: cancellationToken);
+            ClearActiveSessionUnsafe();
+        }
+        finally
+        {
+            _lifecycleGate.Release();
+        }
+    }
+
     public async Task<T> ExecuteWithRuntimeAsync<T>(
         Func<UnlockedWorkspaceRuntime, CancellationToken, Task<T>> operation,
         CancellationToken cancellationToken = default)
