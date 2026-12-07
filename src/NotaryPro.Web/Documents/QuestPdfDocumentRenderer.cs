@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 using QuestPDF.Drawing;
 using QuestPDF.Fluent;
@@ -28,7 +29,7 @@ public static partial class QuestPdfDocumentRenderer
     private static readonly Lock FontInitLock = new();
     private static bool _fontsInitialized;
 
-    [GeneratedRegex(@"([A-Za-z0-9][A-Za-z0-9.,:/_\-+ ]*[A-Za-z0-9]|[A-Za-z0-9]+)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"[A-Za-z0-9À-ÖØ-öø-ʯ](?:[A-Za-z0-9À-ÖØ-öø-ʯ.,:/_+\- \u00A0\u202F]*[A-Za-z0-9À-ÖØ-öø-ʯ])?", RegexOptions.CultureInvariant)]
     private static partial Regex EmbeddedLtrRunRegex();
 
     internal static void EnsureFontsInitialized()
@@ -352,7 +353,10 @@ public static partial class QuestPdfDocumentRenderer
                 body.Item().ShowEntire().BorderBottom(0.5f).BorderColor("#E2E8F0").PaddingVertical(3).Row(r =>
                 {
                     r.RelativeItem(2).Text(IsolateBidi(label)).Bold().FontColor("#334155");
-                    r.RelativeItem(3).AlignLeft().Text(IsolateBidi(value)).FontColor("#0F172A");
+                    var valueContainer = r.RelativeItem(3).AlignLeft();
+                    var isLtr = IsStandaloneLtr(value);
+                    if (isLtr) valueContainer = valueContainer.ContentFromLeftToRight();
+                    valueContainer.Text(isLtr ? value : IsolateBidi(value)).FontColor("#0F172A");
                 });
                 break;
             }
@@ -503,7 +507,9 @@ public static partial class QuestPdfDocumentRenderer
                         .AlignMiddle()
                         .ShowEntire();
 
-                    var text = cell.Text(IsolateBidi(val)).FontSize(isA5 ? 8 : 8.5f);
+                    var isLtr = IsStandaloneLtr(val);
+                    if (isLtr) cell = cell.ContentFromLeftToRight();
+                    var text = cell.Text(isLtr ? val : IsolateBidi(val)).FontSize(isA5 ? 8 : 8.5f);
                     if (col.FieldKey == "index" || col.FieldKey == "date")
                         text.AlignCenter();
                     else if (col.IsNumeric)
@@ -513,19 +519,81 @@ public static partial class QuestPdfDocumentRenderer
         });
     }
 
+    // Keep standalone Latin/numeric values in an LTR paragraph, not merely an
+    // isolate inside an RTL paragraph. In particular, grouped amounts can
+    // otherwise be painted in reverse group order by the text engine.
+    // Mixed-script and explicitly controlled values stay on the existing RTL path.
+    internal static bool IsStandaloneLtr(string value)
+    {
+        var hasLtrCharacter = false;
+        foreach (var ch in value)
+        {
+            if (ch is >= '0' and <= '9' or >= 'A' and <= 'Z' or >= 'a' and <= 'z'
+                or >= '\u00C0' and <= '\u00D6' or >= '\u00D8' and <= '\u00F6'
+                or >= '\u00F8' and <= '\u02AF')
+            {
+                hasLtrCharacter = true;
+            }
+            else if (char.IsLetterOrDigit(ch) || char.IsControl(ch) || char.IsSurrogate(ch)
+                     || char.GetUnicodeCategory(ch) == System.Globalization.UnicodeCategory.Format)
+            {
+                return false;
+            }
+        }
+        return hasLtrCharacter;
+    }
+
     /// <summary>
-    /// Wraps Latin tokens, ISO/numeric dates, and amounts with Unicode First Strong
-    /// Directional Isolate markers (\u2066...\u2069) so RTL Arabic prose never scrambles.
+    /// Isolates Latin and numeric runs outside existing Unicode isolates. Existing
+    /// LRI/RLI/FSI spans (including nested spans) are preserved verbatim.
+    /// This is a heuristic, not a replacement for a bidirectional text engine.
     /// </summary>
     public static string IsolateBidi(string? input)
     {
         if (string.IsNullOrEmpty(input))
             return string.Empty;
 
-        // Avoid double-wrapping strings that already contain explicit isolates.
-        if (input.Contains('\u2066') || input.Contains('\u2069'))
-            return input;
+        var result = new StringBuilder(input.Length);
+        var plainStart = 0;
+        var depth = 0;
+        for (var i = 0; i < input.Length; i++)
+        {
+            var ch = input[i];
+            if (ch is '\u2066' or '\u2067' or '\u2068')
+            {
+                if (depth == 0)
+                {
+                    AppendIsolatedRuns(result, input[plainStart..i]);
+                    plainStart = i;
+                }
+                depth++;
+            }
+            else if (ch == '\u2069')
+            {
+                if (depth > 0 && --depth == 0)
+                {
+                    result.Append(input, plainStart, i - plainStart + 1);
+                    plainStart = i + 1;
+                }
+                else if (depth == 0)
+                {
+                    // Preserve a stray PDI without allowing it to suppress later runs.
+                    AppendIsolatedRuns(result, input[plainStart..i]);
+                    result.Append(ch);
+                    plainStart = i + 1;
+                }
+            }
+        }
 
-        return EmbeddedLtrRunRegex().Replace(input, match => $"\u2066{match.Value}\u2069");
+        if (depth > 0)
+            result.Append(input, plainStart, input.Length - plainStart);
+        else
+            AppendIsolatedRuns(result, input[plainStart..]);
+        return result.ToString();
+    }
+
+    private static void AppendIsolatedRuns(StringBuilder result, string text)
+    {
+        result.Append(EmbeddedLtrRunRegex().Replace(text, match => $"\u2066{match.Value}\u2069"));
     }
 }

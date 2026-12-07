@@ -45,6 +45,7 @@ jobs:
       - name: Run xunit.v3 Domain, SQLCipher, Cross-Workflow Invariant & Web Vault Tests
         env:
           SDC_OPN_HISTORIC_FIXTURES: ${{ runner.temp }}/sdcopn-historic-fixtures
+          SDC_OPN_RTL_FIXTURES: ${{ runner.temp }}/sdcopn-rtl-synthetic
         run: |
           set +e
           DOTNET_INSTALL_DIR="$PWD/.dotnet" node scripts/run-dotnet.mjs test > dotnet-test.log 2>&1
@@ -54,6 +55,28 @@ jobs:
             python3 -c 'log=open("dotnet-test.log",errors="replace").read()[-3800:].replace("%","%25").replace("\r","%0D").replace("\n","%0A"); print(f"::error title=LinuxTestLog::{log}")'
             exit "$CODE"
           fi
+
+      - name: Prepare synthetic PDF visual audit
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check visual amount order in synthetic multi-page PDFs
+        run: |
+          python -m pip install pymupdf==1.26.7
+          python -m unittest discover -s tests/visual -v
+          python scripts/audit-rtl-fixture.py "$RUNNER_TEMP/sdcopn-rtl-synthetic" "$RUNNER_TEMP/sdcopn-rtl-images"
+
+      - name: Upload synthetic PDF and rendered pages for human review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtl-synthetic-review
+          path: |
+            ${{ runner.temp }}/sdcopn-rtl-synthetic/*.pdf
+            ${{ runner.temp }}/sdcopn-rtl-images/*.png
+          if-no-files-found: ignore
+          retention-days: 7
 
   windows-full-solution:
     name: Windows Full Solution Build (WPF Desktop + Web + Tests)
