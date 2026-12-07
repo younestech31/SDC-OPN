@@ -82,6 +82,16 @@ describe('cheque lifecycle UI', () => {
     await act(async () => resolve({ id: 'SYN', snapshot }));
   });
 
+  it('warns about an uncertain result when recording a cheque event fails', async () => {
+    onError.mockClear();
+    vi.spyOn(comptaApi, 'recordLoanChequeEvent').mockRejectedValue(new Error('استجابة مفقودة'));
+    await choose('اختيار شيك قرض وارد SYN-INC-1');
+    await act(async () => { const select = eventSelect(); select.value = 'Deposited'; select.dispatchEvent(new Event('change', { bubbles: true })); });
+    await act(async () => eventSelect().closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(onError).toHaveBeenCalledWith(expect.stringContaining('لا تكرر الطلب قبل تحديث البيانات'));
+    expect(onError).toHaveBeenCalledWith(expect.stringContaining('استجابة مفقودة'));
+  });
+
   it('blocks a previously selected event after a snapshot changes its current status', async () => {
     await choose('اختيار شيك قرض وارد SYN-INC-1');
     await act(async () => { const select = eventSelect(); select.value = 'Deposited'; select.dispatchEvent(new Event('change', { bubbles: true })); });

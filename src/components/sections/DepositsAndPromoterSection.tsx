@@ -12,6 +12,7 @@ import type {
 import { LABELS, formatDateFr, formatDzdCurrency, formatInteger, isolateLtr, monthStartIso, todayIso } from '../../utils/format.js';
 import { AmountInput, CodeValue, DateValue, DzdAmount } from '../BidiPrimitives.js';
 import { PromoterReportModal } from '../PromoterReportModal.js';
+import { financialMutationError } from '../../utils/financialMutationError.js';
 import { isUnsettledDepositStatus } from '../../utils/workspaceIndicators.js';
 
 interface Props {
@@ -179,7 +180,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
       setSelectedDepositId(res.id);
       onUpdated(res.snapshot, 'تم تسجيل الوديعة بانتظار التحقق الجبائي.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر تسجيل الوديعة.');
+      onError(financialMutationError(err, 'تعذر تسجيل الوديعة.'));
     } finally {
       endAction();
     }
@@ -201,7 +202,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
       setTaxNotes('');
       onUpdated(res.snapshot, 'تم توثيق التحقق الجبائي للوديعة.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر توثيق التحقق الجبائي.');
+      onError(financialMutationError(err, 'تعذر توثيق التحقق الجبائي.'));
     } finally {
       endAction();
     }
@@ -214,7 +215,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
       const res = await comptaApi.prepareSettlement(selectedDeposit.id);
       onUpdated(res.snapshot, 'تم تحضير تسوية الوديعة وتوليد شيكاتها المستحقة.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر تحضير تسوية الوديعة.');
+      onError(financialMutationError(err, 'تعذر تحضير تسوية الوديعة.'));
     } finally {
       endAction();
     }
@@ -236,7 +237,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
       setScNotes('');
       onUpdated(res.snapshot, `تم تسجيل حدث شيك التسوية: ${LABELS.chequeLifecycle[eventType]}`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر تحديث دورة شيك التسوية.');
+      onError(financialMutationError(err, 'تعذر تحديث دورة شيك التسوية.'));
     } finally {
       endAction();
     }
@@ -277,7 +278,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
       setSelectedCandidateKeys([]);
       onUpdated(res.snapshot, 'تم إنشاء مسودة دفعة المرقي بنجاح.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر إنشاء مسودة الدفعة.');
+      onError(financialMutationError(err, 'تعذر إنشاء مسودة الدفعة.'));
     } finally {
       endAction();
     }
@@ -298,7 +299,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
       setReviewReason('');
       onUpdated(res.snapshot, 'تم حفظ قرار مراجعة السطر وتحديث سجل المراجعة.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر مراجعة السطر.');
+      onError(financialMutationError(err, 'تعذر مراجعة السطر.'));
     } finally {
       endAction();
     }
@@ -311,7 +312,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
       const res = await comptaApi.approvePromoterBatch(selectedBatch.id);
       onUpdated(res.snapshot, 'تم اعتماد الدفعة وحجز المبالغ بشكل نهائي.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر اعتماد الدفعة.');
+      onError(financialMutationError(err, 'تعذر اعتماد الدفعة.'));
     } finally {
       endAction();
     }
@@ -324,7 +325,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
       const res = await comptaApi.cancelPromoterBatch(selectedBatch.id);
       onUpdated(res.snapshot, 'تم إلغاء مسودة الدفعة.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر إلغاء المسودة.');
+      onError(financialMutationError(err, 'تعذر إلغاء المسودة.'));
     } finally {
       endAction();
     }
@@ -342,7 +343,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
       setPcNumber('');
       onUpdated(res.snapshot, 'تم إصدار شيك المرقي الوحيد من حساب SDC بنجاح.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر إصدار شيك المرقي.');
+      onError(financialMutationError(err, 'تعذر إصدار شيك المرقي.'));
     } finally {
       endAction();
     }
@@ -362,7 +363,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
       setPcNotes('');
       onUpdated(res.snapshot, `تم تحديث دورة شيك المرقي إلى: ${LABELS.chequeLifecycle[eventType]}`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر تحديث دورة شيك المرقي.');
+      onError(financialMutationError(err, 'تعذر تحديث دورة شيك المرقي.'));
     } finally {
       endAction();
     }

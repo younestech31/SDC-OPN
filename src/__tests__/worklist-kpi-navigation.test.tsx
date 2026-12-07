@@ -73,6 +73,16 @@ describe('deposit and promoter worklist navigation', () => {
     await act(async () => resolve({ snapshot }));
   });
 
+  it('warns that a rejected approval response does not prove the operation failed', async () => {
+    vi.spyOn(comptaApi, 'approvePromoterBatch').mockRejectedValue(new Error('تعذر الاتصال'));
+    await act(async () => [...container.querySelectorAll('button')].find(b => b.textContent?.includes('مسودات المرقّين:'))!.click());
+    await act(async () => [...container.querySelectorAll('button')].find(b => b.textContent?.includes('SYN-DRAFT'))!.click());
+    await act(async () => [...container.querySelectorAll('button')].find(b => b.textContent?.includes('اعتماد الدفعة وحجز المبالغ'))!.click());
+    expect(container.textContent).toContain('لم يتأكد تنفيذ العملية أو عدم تنفيذها');
+    expect(container.textContent).toContain('لا تكرر الطلب قبل تحديث البيانات');
+    expect(container.textContent).toContain('تعذر الاتصال');
+  });
+
   it('removes actions when the selected deposit becomes settled on refresh', async () => {
     await act(async () => [...container.querySelectorAll('button')].find(b => b.textContent?.includes('الودائع غير المسوّاة:'))!.click());
     await act(async () => (container.querySelector('[aria-label="اختيار الوديعة SYN-OPEN"]') as HTMLButtonElement).click());

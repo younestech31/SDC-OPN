@@ -1,3 +1,4 @@
+import { financialMutationError } from '../../utils/financialMutationError.js';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { comptaApi } from '../../api/client.js';
 import type {
@@ -200,7 +201,7 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
       setLedgerEntryId('');
       onUpdated(res.snapshot, `تم تحديث دورة حياة الشيك المحدد (${KIND_LABELS[selectedRow.kind]}).`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر تنفيذ الحدث على الشيك.');
+      onError(financialMutationError(err, 'تعذر تنفيذ الحدث على الشيك.'));
     } finally {
       actionInFlight.current = false;
       setBusy(false);
