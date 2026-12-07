@@ -150,6 +150,29 @@ describe('restore file selection races', () => {
     expect((container.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it.each(['open', 'locked'] as const)('does not submit duplicate %s restores in the same event turn', async mode => {
+    type RestoreResult = Awaited<ReturnType<typeof comptaApi.restoreBackup>>;
+    let resolve!: (result: RestoreResult) => void;
+    const restore = vi.spyOn(comptaApi, 'restoreBackup').mockReturnValue(new Promise<RestoreResult>(done => { resolve = done; }));
+    await act(async () => root.render(mode === 'open'
+      ? <BackupRestoreModal onClose={vi.fn()} onRestored={vi.fn()} onRestoreUncertain={vi.fn()} />
+      : <PassphraseModal databaseExists onUnlocked={vi.fn()} />));
+    const reader = await selectFile(container, 'SYN.db');
+    await act(async () => reader.succeed('U1lO'));
+    await enterPassphrase(container);
+    if (mode === 'open') await submit(container);
+    const form = container.querySelector('form')!;
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(restore).toHaveBeenCalledTimes(1);
+    await act(async () => resolve({
+      token: 'SYN-TOKEN', restoreInfo: { preservedPreviousPath: null, sizeBytes: 1, sha256: 'SYN', restoredAtUtc: 'SYN' },
+      snapshot: {} as WorkspaceSnapshotDto,
+    }));
+  });
+
   it.each(['open', 'locked'] as const)('prevents file changes and cancellation during %s restore submission', async mode => {
     type RestoreResult = Awaited<ReturnType<typeof comptaApi.restoreBackup>>;
     let resolve!: (result: RestoreResult) => void;
