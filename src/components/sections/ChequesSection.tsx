@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { comptaApi } from '../../api/client.js';
 import type {
   ChequeLifecycleEventType,
@@ -6,16 +6,16 @@ import type {
   WorkspaceSnapshotDto,
 } from '../../types/compta.js';
 import { formatDateFr, formatDzdCurrency, isolateLtr, todayIso } from '../../utils/format.js';
-import { AmountInput, CodeValue, DateValue, DzdAmount } from '../BidiPrimitives.js';
+import { AmountInput, CodeValue, DateValue, DzdAmount, TimestampValue } from '../BidiPrimitives.js';
 import { SubledgerAndLoansSection } from './SubledgerAndLoansSection.js';
+import { allowedChequeEvents, sortChequeHistory, type ChequeHistoryEvent, type ChequeKind } from '../../utils/chequeLifecycle.js';
+import { incomingChequeStatusLabels, outgoingChequeStatusLabels, settlementChequeStatusLabels, statusLabel } from '../../utils/workspaceIndicators.js';
 
 interface Props {
   snapshot: WorkspaceSnapshotDto;
   onUpdated: (snapshot: WorkspaceSnapshotDto, msg: string) => void;
   onError: (err: string) => void;
 }
-
-type ChequeKind = 'incoming' | 'settlement' | 'promoter';
 
 interface ChequeRow {
   key: string;
@@ -27,6 +27,7 @@ interface ChequeRow {
   status: string;
   statusLabel: string;
   accountCode: 'OPN' | 'SDC';
+  events: ChequeHistoryEvent[];
 }
 
 const KIND_LABELS: Record<ChequeKind, string> = {
@@ -45,7 +46,7 @@ const STATUS_OPTIONS = [
 ];
 
 function statusCategory(status: string): string {
-  if (status === 'Received' || status === 'Deposited' || status === 'PendingCollection' || status === 'Prepared')
+  if (status === 'Received' || status === 'Deposited' || status === 'PendingCollection' || status === 'Draft')
     return 'pending';
   if (status === 'Issued') return 'issued';
   if (status === 'Delivered') return 'delivered';
@@ -77,8 +78,9 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
       amountCentimes: c.chequeAmountCentimes,
       party: c.borrowerName,
       status: c.currentStatus,
-      statusLabel: c.currentStatus,
+      statusLabel: statusLabel(incomingChequeStatusLabels, c.currentStatus) ?? c.currentStatus,
       accountCode: 'SDC' as const,
+      events: sortChequeHistory(c.events),
     }));
 
     const settlement: ChequeRow[] = snapshot.officeDeposits.flatMap((d) =>
@@ -90,8 +92,9 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
         amountCentimes: c.amountCentimes,
         party: c.payeeName,
         status: c.currentStatus,
-        statusLabel: `${c.chequeType === 'Tax' ? 'ضريبة' : 'صافي'} · ${c.currentStatus}`,
-        accountCode: (c.accountCode === 'OPN' ? 'OPN' : 'SDC') as 'OPN' | 'SDC',
+        statusLabel: `${c.chequeType === 'Tax' ? 'ضريبة' : 'صافي'} · ${statusLabel(settlementChequeStatusLabels, c.currentStatus) ?? c.currentStatus}`,
+        accountCode: c.accountCode,
+        events: sortChequeHistory([...c.events, ...c.batchEvents]),
       }))
     );
 
@@ -105,8 +108,9 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
         amountCentimes: b.cheque!.amountCentimes,
         party: b.cheque!.payeeName,
         status: b.cheque!.currentStatus,
-        statusLabel: b.cheque!.currentStatus,
+        statusLabel: statusLabel(outgoingChequeStatusLabels, b.cheque!.currentStatus) ?? b.cheque!.currentStatus,
         accountCode: 'SDC' as const,
+        events: sortChequeHistory(b.cheque!.events),
       }));
 
     return [...incoming, ...settlement, ...promoter];
@@ -123,9 +127,17 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
   );
 
   const selectedRow = useMemo(
-    () => rows.find((row) => row.key === selectedKey) ?? null,
-    [rows, selectedKey]
+    () => filteredRows.find((row) => row.key === selectedKey) ?? null,
+    [filteredRows, selectedKey]
   );
+
+  // Do not carry a pending action across a server-side status change or a
+  // cheque disappearing from the filtered snapshot.
+  useEffect(() => {
+    setEventType(''); setActionRef(''); setActionNotes(''); setActionEvidence('');
+    setChequeNumber(''); setLedgerEntryId('');
+    if (!selectedRow) setSelectedKey('');
+  }, [selectedRow?.key, selectedRow?.status]);
 
   const selectedDisbursementCandidates = useMemo(() => {
     if (!selectedRow) return [];
@@ -151,7 +163,7 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
 
   const handleAction = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedRow || !eventType) return;
+    if (!selectedRow || !eventType || !allowedChequeEvents(selectedRow.kind, selectedRow.status).includes(eventType)) return;
     setBusy(true);
     try {
       let res: { snapshot: WorkspaceSnapshotDto };
@@ -192,10 +204,14 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
     }
   };
 
-  const eventOptions: string[] =
-    selectedRow?.kind === 'incoming'
-      ? ['Deposited', 'PendingCollection', 'Collected', 'Returned', 'Rejected', 'Cancelled']
-      : ['Issued', 'Delivered', 'Cleared', 'Returned', 'Rejected', 'Cancelled'];
+  const eventOptions = selectedRow ? allowedChequeEvents(selectedRow.kind, selectedRow.status) : [];
+  const resetSelection = (key = '') => {
+    setSelectedKey(key);
+    setEventType(''); setActionRef(''); setActionNotes(''); setActionEvidence('');
+    setChequeNumber(''); setLedgerEntryId('');
+  };
+  const eventLabels = selectedRow?.kind === 'incoming' ? incomingChequeStatusLabels
+    : selectedRow?.kind === 'settlement' ? settlementChequeStatusLabels : outgoingChequeStatusLabels;
 
   return (
     <div className="space-y-6">
@@ -210,10 +226,11 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
 
         <div className="flex flex-wrap items-end gap-3">
           <div>
-            <label className="block text-xs font-semibold text-[#475569] mb-1">النوع</label>
+            <label htmlFor="cheque-kind-filter" className="block text-xs font-semibold text-[#475569] mb-1">النوع</label>
             <select
+              id="cheque-kind-filter"
               value={kindFilter}
-              onChange={(e) => setKindFilter(e.target.value as 'all' | ChequeKind)}
+              onChange={(e) => { setKindFilter(e.target.value as 'all' | ChequeKind); resetSelection(); }}
               className="h-9 px-3 border border-[#CBD5E1] rounded-lg text-xs bg-white"
             >
               <option value="all">كل الشيكات</option>
@@ -223,10 +240,11 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#475569] mb-1">الحالة</label>
+            <label htmlFor="cheque-status-filter" className="block text-xs font-semibold text-[#475569] mb-1">الحالة</label>
             <select
+              id="cheque-status-filter"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => { setStatusFilter(e.target.value); resetSelection(); }}
               className="h-9 px-3 border border-[#CBD5E1] rounded-lg text-xs bg-white"
             >
               {STATUS_OPTIONS.map((opt) => (
@@ -245,12 +263,12 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
           <table className="w-full text-xs text-right border-collapse">
             <thead className="bg-slate-50 text-[#475569] border-b border-[#E2E8F0] sticky top-0">
               <tr>
-                <th className="p-2.5 font-semibold">النوع</th>
-                <th className="p-2.5 font-semibold">رقم الشيك</th>
-                <th className="p-2.5 font-semibold">التاريخ</th>
-                <th className="p-2.5 font-semibold">المبلغ (دج)</th>
-                <th className="p-2.5 font-semibold">الطرف</th>
-                <th className="p-2.5 font-semibold">الحالة</th>
+                <th scope="col" className="p-2.5 font-semibold">النوع</th>
+                <th scope="col" className="p-2.5 font-semibold">رقم الشيك</th>
+                <th scope="col" className="p-2.5 font-semibold">التاريخ</th>
+                <th scope="col" className="p-2.5 font-semibold">المبلغ (دج)</th>
+                <th scope="col" className="p-2.5 font-semibold">الطرف</th>
+                <th scope="col" className="p-2.5 font-semibold">الحالة</th>
               </tr>
             </thead>
             <tbody>
@@ -264,13 +282,16 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
                 filteredRows.map((row) => (
                   <tr
                     key={row.key}
-                    onClick={() => setSelectedKey(row.key)}
+                    onClick={() => resetSelection(row.key)}
                     className={`border-b border-slate-100 cursor-pointer hover:bg-slate-50 ${
                       selectedKey === row.key ? 'bg-blue-50/70' : ''
                     }`}
                   >
                     <td className="p-2.5 font-medium whitespace-nowrap">{KIND_LABELS[row.kind]}</td>
-                    <td className="p-2.5"><CodeValue value={row.number} /></td>
+                    <td className="p-2.5"><button type="button" onClick={() => resetSelection(row.key)}
+                      aria-label={`اختيار شيك ${KIND_LABELS[row.kind]} ${row.number}`} aria-pressed={selectedKey === row.key}
+                      className="underline rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#203A5C]">
+                      <CodeValue value={row.number} /></button></td>
                     <td className="p-2.5 tabular-nums whitespace-nowrap">
                       {row.date ? <DateValue isoDate={row.date} /> : '—'}
                     </td>
@@ -284,6 +305,22 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
           </table>
         </div>
 
+        {selectedRow && (
+          <section aria-label="سجل أحداث الشيك" className="border border-[#E2E8F0] rounded-lg p-3 text-xs space-y-2">
+            <h4 className="font-bold text-[#203A5C]">سجل أحداث الشيك — {selectedRow.statusLabel}</h4>
+            {selectedRow.events.length === 0 ? <p>لا توجد أحداث مسجلة في السجل المعروض.</p> : (
+              <ol className="space-y-1 list-decimal list-inside">
+                {selectedRow.events.map((event) => (
+                  <li key={event.id}>
+                    <span className="font-semibold">{statusLabel(eventLabels, event.eventType) ?? event.eventType}</span>
+                    {' — '}<TimestampValue unixMs={event.occurredAtUtcUnixMs} />
+                  </li>
+                ))}
+              </ol>
+            )}
+            <p className="text-[#475569]">الأحداث المسجلة لا تعني الترحيل أو الدفع إلا وفق القيود والإثباتات المرتبطة بها.</p>
+          </section>
+        )}
         {/* Lifecycle action form for the selected cheque */}
         <form onSubmit={handleAction} className="pt-3 border-t border-slate-100 space-y-2.5">
           <div className="text-xs font-semibold text-[#475569]">
@@ -294,8 +331,10 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
                 : 'اختر شيكاً من الجدول أعلاه'}
             </span>
           </div>
+          {selectedRow && eventOptions.length === 0 && <p className="text-xs text-[#64748B]">لا توجد أحداث متاحة لهذه الحالة في الواجهة؛ تحقّق من حالة الشيك قبل أي إجراء.</p>}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 items-end">
             <select
+              aria-label="حدث الشيك"
               value={eventType}
               onChange={(e) => setEventType(e.target.value)}
               disabled={!selectedRow}
@@ -304,7 +343,7 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
               <option value="">حدث الشيك...</option>
               {eventOptions.map((ev) => (
                 <option key={ev} value={ev}>
-                  {ev}
+                  {statusLabel(eventLabels, ev) ?? ev}
                 </option>
               ))}
             </select>
@@ -401,7 +440,7 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
 
             <button
               type="submit"
-              disabled={busy || !selectedRow || !eventType}
+              disabled={busy || !selectedRow || !eventType || !eventOptions.includes(eventType)}
               className="h-9 px-4 rounded-lg bg-[#203A5C] hover:bg-[#172B45] text-white text-xs font-semibold disabled:opacity-40 whitespace-nowrap shrink-0"
             >
               تنفيذ الحدث
