@@ -230,6 +230,11 @@ public static class SqliteBackupRestoreService
             ("TR_ledger_entries_no_delete", "ledger_entries"),
             ("TR_ledger_entries_immutable_core", "ledger_entries"),
             ("TR_attachments_immutable", "attachments"),
+            ("TR_document_events_no_update", "document_events"),
+            ("TR_document_events_no_delete", "document_events"),
+            ("TR_issued_documents_no_delete", "issued_documents"),
+            ("TR_issued_documents_immutable_except_supersede", "issued_documents"),
+            ("TR_document_template_versions_approved_immutable", "document_template_versions"),
         ];
 
         // Ask SQLite itself to serialize the canonical migration definitions;
@@ -242,6 +247,18 @@ public static class SqliteBackupRestoreService
                 CREATE TABLE audit_log (id TEXT, detail TEXT);
                 CREATE TABLE ledger_entries (id TEXT, treasury_account_id TEXT, direction TEXT, amount_centimes INTEGER, occurred_on TEXT);
                 CREATE TABLE attachments (id TEXT, linked_type TEXT, linked_id TEXT, sha256 TEXT, content BLOB);
+                CREATE TABLE document_events (id TEXT, issued_document_id TEXT, template_version_id TEXT, event_type TEXT, detail TEXT, occurred_at_utc_unix_ms INTEGER);
+                CREATE TABLE issued_documents (
+                    id TEXT, document_number TEXT, document_type TEXT, template_id TEXT, template_version_id TEXT,
+                    source_entity_type TEXT, source_entity_id TEXT, account_code TEXT, idempotency_key TEXT,
+                    pdf_bytes BLOB, size_bytes INTEGER, sha256 TEXT, data_snapshot_json TEXT, status TEXT,
+                    revises_document_id TEXT, revision_reason TEXT, issued_at_utc_unix_ms INTEGER
+                );
+                CREATE TABLE document_template_versions (
+                    id TEXT, template_id TEXT, version_number INTEGER, status TEXT, document_type TEXT,
+                    title TEXT, paper_size TEXT, orientation TEXT, components_json TEXT, notes TEXT,
+                    created_at_utc_unix_ms INTEGER, approved_at_utc_unix_ms INTEGER
+                );
                 """;
             create.ExecuteNonQuery();
             foreach (var item in required)

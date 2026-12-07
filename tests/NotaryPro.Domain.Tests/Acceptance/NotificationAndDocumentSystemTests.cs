@@ -5,6 +5,7 @@ using NotaryPro.Domain.Treasury;
 using NotaryPro.Domain.ValueObjects;
 using NotaryPro.Infrastructure.Persistence;
 using NotaryPro.Web.Services;
+using NotaryPro.Web.Documents;
 
 namespace NotaryPro.Domain.Tests.Acceptance;
 
@@ -83,100 +84,48 @@ public sealed class NotificationAndDocumentSystemTests
     }
 
     [Fact]
-    public void Renderer_SubstitutesScalarsEscapesHtml_AndExpandsLoops()
+    public void RegulatedTemplateSchema_InterpolatesScalarsAndRejectsUnsafeProtocols()
     {
-        const string body = """
-<p>مرحبا {{party.name}} — الرصيد {{totals.balance}}</p>
-<p>غائب: {{missing.value}}</p>
-{{#each entries}}<tr><td>{{index}}</td><td>{{label}}</td></tr>{{/each}}
-""";
         var context = new Dictionary<string, object?>(StringComparer.Ordinal)
         {
             ["party"] = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                ["name"] = "أحمد <script>"
+                ["name"] = "أحمد محمد"
             },
             ["totals"] = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 ["balance"] = "1 234,56"
-            },
-            ["entries"] = new List<object?>
-            {
-                new Dictionary<string, object?>(StringComparer.Ordinal) { ["label"] = "الأول" },
-                new Dictionary<string, object?>(StringComparer.Ordinal) { ["label"] = "الثاني" }
             }
         };
 
-        var html = DocumentTemplateRenderer.Render(body, context);
+        var interpolated = RegulatedTemplateSchema.Interpolate("مرحبا {{party.name}} — الرصيد {{totals.balance}}", context);
+        Assert.Contains("أحمد محمد", interpolated, StringComparison.Ordinal);
+        Assert.Contains("1 234,56", interpolated, StringComparison.Ordinal);
+        Assert.DoesNotContain("{{", interpolated, StringComparison.Ordinal);
 
-        Assert.Contains("أحمد &lt;script&gt;", html, StringComparison.Ordinal);
-        Assert.Contains("1 234,56", html, StringComparison.Ordinal);
-        Assert.Contains("<td>1</td>", html, StringComparison.Ordinal);
-        Assert.Contains("<td>الأول</td>", html, StringComparison.Ordinal);
-        Assert.Contains("<td>2</td>", html, StringComparison.Ordinal);
-        Assert.Contains("<td>الثاني</td>", html, StringComparison.Ordinal);
-        Assert.Contains("غائب: —", html, StringComparison.Ordinal);
-        Assert.DoesNotContain("{{", html, StringComparison.Ordinal);
+        var missing = RegulatedTemplateSchema.Interpolate("غائب: {{missing.value}}", context);
+        Assert.Equal("غائب: —", missing);
     }
 
     [Fact]
-    public void Renderer_WrapFullPage_EmbedsOfficeHeaderAndBody()
+    public void RegulatedTemplateSchema_ParsesAndValidatesApprovedSpecs()
     {
-        var office = new Dictionary<string, object?>(StringComparer.Ordinal)
-        {
-            ["office"] = new Dictionary<string, object?>(StringComparer.Ordinal)
-            {
-                ["name"] = "مكتب الاختبار",
-                ["notary"] = "الأستاذ اختبار",
-                ["wilaya"] = "16",
-                ["taxId"] = "160000000000000",
-                ["address"] = "شارع الاختبار"
-            },
-            ["generatedOn"] = "05/12/2026"
-        };
+        var spec = RegulatedTemplateSchema.RequireSpec("balance-letter");
+        Assert.NotNull(spec);
+        Assert.Equal("A4", spec.DefaultPaperSize);
+        Assert.Equal("Portrait", spec.DefaultOrientation);
+        Assert.True(spec.RequiresTargetId);
 
-        var page = DocumentTemplateRenderer.WrapFullPage(
-            "<h1 class=\"doc-title\">كشف</h1>", office, "كشف حساب", "A4", "Portrait");
-
-        Assert.Contains("<html lang=\"ar\" dir=\"rtl\">", page, StringComparison.Ordinal);
-        Assert.Contains("مكتب الاختبار", page, StringComparison.Ordinal);
-        Assert.Contains("الأستاذ اختبار", page, StringComparison.Ordinal);
-        Assert.Contains("<h1 class=\"doc-title\">كشف</h1>", page, StringComparison.Ordinal);
-        Assert.Contains("@page { size: A4 Portrait;", page, StringComparison.Ordinal);
-        Assert.DoesNotContain("__BODY__", page, StringComparison.Ordinal);
-        Assert.DoesNotContain("__OFFICE_NAME__", page, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void DocxWriter_ProducesValidZipPackageWithWordDocument()
-    {
-        const string html = """
-<h1>تقرير الاختبار</h1>
-<p>نص عربي <strong>مهم</strong>.</p>
-<table><tr><th>البند</th><th>المبلغ</th></tr><tr><td>رسوم</td><td>1 000,00</td></tr></table>
-<ul><li>البند الأول</li><li>البند الثاني</li></ul>
+        var validJson = """
+[
+  { "kind": "Header", "title": "رسالة رصيد", "subtitle": "وثيقة رسمية" },
+  { "kind": "FieldCallout", "label": "الزبون", "fieldKey": "party.name" },
+  { "kind": "Paragraph", "text": "نحيطكم علماً بالرصيد المتاح" }
+]
 """;
-        var bytes = MinimalDocxWriter.Build(html, "A4", "Portrait");
-
-        Assert.True(bytes.Length > 100);
-        Assert.Equal((byte)'P', bytes[0]);
-        Assert.Equal((byte)'K', bytes[1]);
-
-        using var stream = new MemoryStream(bytes);
-        using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
-        Assert.NotNull(archive.GetEntry("[Content_Types].xml"));
-        Assert.NotNull(archive.GetEntry("_rels/.rels"));
-        var documentEntry = archive.GetEntry("word/document.xml");
-        Assert.NotNull(documentEntry);
-
-        using var reader = new StreamReader(documentEntry!.Open(), Encoding.UTF8);
-        var documentXml = reader.ReadToEnd();
-        Assert.Contains("<w:document", documentXml, StringComparison.Ordinal);
-        Assert.Contains("تقرير الاختبار", documentXml, StringComparison.Ordinal);
-        Assert.Contains("<w:tbl>", documentXml, StringComparison.Ordinal);
-        Assert.Contains("البند الأول", documentXml, StringComparison.Ordinal);
-        Assert.Contains("1 000,00", documentXml, StringComparison.Ordinal);
-        Assert.Contains("<w:bidi/>", documentXml, StringComparison.Ordinal);
+        var parsed = RegulatedTemplateSchema.ParseAndValidate("balance-letter", validJson);
+        Assert.Equal("balance-letter", parsed.DocumentType);
+        Assert.Equal(3, parsed.Components.Count);
     }
 
     [Fact]

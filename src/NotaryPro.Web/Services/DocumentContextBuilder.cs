@@ -3,6 +3,7 @@ using NotaryPro.Application.Workspace;
 using NotaryPro.Domain.Files;
 using NotaryPro.Domain.Parties;
 using NotaryPro.Domain.Treasury;
+using NotaryPro.Web.Documents;
 
 namespace NotaryPro.Web.Services;
 
@@ -13,6 +14,121 @@ namespace NotaryPro.Web.Services;
 /// </summary>
 public static class DocumentContextBuilder
 {
+    public static async Task<DocumentBuildPayload> BuildRichAsync(
+        UnlockedWorkspaceRuntime runtime,
+        string documentType,
+        Guid? targetId,
+        string? accountCode,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(runtime);
+        var normType = documentType.Trim().ToLowerInvariant();
+        var context = await BuildAsync(runtime, normType, targetId, accountCode, cancellationToken);
+        var office = await runtime.OfficeProfiles.GetAsync(cancellationToken);
+
+        string? sourceEntityType = null;
+        Guid? sourceEntityId = targetId;
+        int rowCount = 0;
+        PromoterPaymentBatchStatus? batchStatus = null;
+        long batchTotalCentimes = 0;
+        long batchIncludedSumCentimes = 0;
+        string? promoterChequeNumber = null;
+        OfficeDepositStatus? depositStatus = null;
+        bool hasDepositSettlement = false;
+        long depositOriginalCentimes = 0;
+        long depositTaxCentimes = 0;
+        long depositNetCentimes = 0;
+
+        switch (normType)
+        {
+            case "promoter-report":
+                sourceEntityType = "promoter_batch";
+                if (targetId is Guid bId && bId != Guid.Empty)
+                {
+                    var batch = await runtime.PromoterBatches.GetAsync(bId, cancellationToken);
+                    if (batch is not null)
+                    {
+                        batchStatus = batch.Status;
+                        batchTotalCentimes = batch.TotalAmountCentimes;
+                        var includedLines = batch.Lines.Where(l => l.Decision == PromoterPaymentBatchLineDecision.Included).ToList();
+                        rowCount = includedLines.Count;
+                        batchIncludedSumCentimes = includedLines.Sum(l => l.ProposedAmountCentimes);
+                        var lifecycle = await runtime.PromoterCheques.GetLifecycleAsync(bId, cancellationToken);
+                        if (lifecycle is not null)
+                        {
+                            promoterChequeNumber = lifecycle.Cheque.ChequeNumber;
+                        }
+                    }
+                }
+                break;
+
+            case "deposit-notice":
+                sourceEntityType = "deposit";
+                if (targetId is Guid dId && dId != Guid.Empty)
+                {
+                    var deposit = await runtime.OfficeDeposits.GetAsync(dId, cancellationToken);
+                    if (deposit is not null)
+                    {
+                        depositStatus = deposit.Status;
+                        depositOriginalCentimes = deposit.OriginalAmount.Centimes;
+                    }
+                    var settlements = await runtime.DepositSettlements.ListAsync(cancellationToken);
+                    var settlement = settlements.FirstOrDefault(s => s.Settlement.DepositId == dId);
+                    if (settlement is not null)
+                    {
+                        hasDepositSettlement = true;
+                        depositTaxCentimes = settlement.Settlement.TaxAmount.Centimes;
+                        depositNetCentimes = settlement.Settlement.NetAmount.Centimes;
+                    }
+                }
+                break;
+
+            case "client-statement":
+            case "balance-letter":
+                sourceEntityType = "party";
+                if (context.TryGetValue("entries", out var cEntries) && cEntries is System.Collections.IEnumerable list)
+                {
+                    foreach (var _ in list) rowCount++;
+                }
+                break;
+
+            case "file-statement":
+                sourceEntityType = "file";
+                if (context.TryGetValue("entries", out var fEntries) && fEntries is System.Collections.IEnumerable fList)
+                {
+                    foreach (var _ in fList) rowCount++;
+                }
+                break;
+
+            case "treasury-statement":
+                sourceEntityType = "treasury_account";
+                if (context.TryGetValue("entries", out var tEntries) && tEntries is System.Collections.IEnumerable tList)
+                {
+                    foreach (var _ in tList) rowCount++;
+                }
+                break;
+        }
+
+        return new DocumentBuildPayload(
+            DocumentType: normType,
+            Context: context,
+            OfficeName: office?.OfficeName,
+            OfficeNotary: office?.NotaryName,
+            SourceEntityType: sourceEntityType,
+            SourceEntityId: sourceEntityId,
+            AccountCode: accountCode,
+            RowCount: rowCount,
+            BatchStatus: batchStatus,
+            BatchTotalCentimes: batchTotalCentimes,
+            BatchIncludedSumCentimes: batchIncludedSumCentimes,
+            PromoterChequeNumber: promoterChequeNumber,
+            DepositStatus: depositStatus,
+            HasDepositSettlement: hasDepositSettlement,
+            DepositOriginalCentimes: depositOriginalCentimes,
+            DepositTaxCentimes: depositTaxCentimes,
+            DepositNetCentimes: depositNetCentimes);
+    }
+
     public static async Task<IReadOnlyDictionary<string, object?>> BuildAsync(
         UnlockedWorkspaceRuntime runtime,
         string contextType,
@@ -283,16 +399,15 @@ public static class DocumentContextBuilder
 
         var lines = new List<object?>();
         var index = 1;
-        foreach (var line in batch.Lines)
+        foreach (var line in batch.Lines.Where(l => l.Decision == PromoterPaymentBatchLineDecision.Included))
         {
-            var amount = line.ReservedAtApprovalCentimes
-                ?? line.CorrectedAtApprovalCentimes
-                ?? line.ProposedAmountCentimes;
             lines.Add(D(
                 ("index", index),
                 ("file", line.OfficeFileReference),
                 ("client", line.ClientName ?? "—"),
-                ("amount", NotificationEngine.FormatCentimes(amount))));
+                ("source", line.SourceReference),
+                ("date", line.SourceDate.ToString("dd/MM/yyyy")),
+                ("amount", NotificationEngine.FormatCentimes(line.ProposedAmountCentimes))));
             index++;
         }
 

@@ -10,7 +10,7 @@ namespace NotaryPro.Infrastructure.Persistence;
 /// </summary>
 public sealed class SqliteOfficeDatabase : IDisposable
 {
-    public const int CurrentSchemaVersion = 20;
+    public const int CurrentSchemaVersion = 21;
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _passphrase;
@@ -2266,6 +2266,271 @@ internal static class SqliteSchemaMigrator
                     SELECT RAISE(ABORT, 'Attachment identity, link and content are immutable.');
                 END;
                 """,
+            ]),
+        new(
+            21,
+            "20261206_0020_regulated_document_engine_v21",
+            [
+                """
+                CREATE TABLE IF NOT EXISTS document_template_versions (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    template_id TEXT NOT NULL,
+                    version_number INTEGER NOT NULL CHECK (version_number > 0),
+                    status TEXT NOT NULL CHECK (status IN ('Draft', 'Approved', 'Retired')),
+                    document_type TEXT NOT NULL CHECK (document_type IN ('client-statement', 'file-statement', 'treasury-statement', 'balance-letter', 'promoter-report', 'deposit-notice')),
+                    title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+                    paper_size TEXT NOT NULL CHECK (paper_size IN ('A4', 'A5')),
+                    orientation TEXT NOT NULL CHECK (orientation IN ('Portrait', 'Landscape')),
+                    components_json TEXT NOT NULL CHECK (length(trim(components_json)) > 2),
+                    notes TEXT NULL,
+                    created_at_utc_unix_ms INTEGER NOT NULL CHECK (created_at_utc_unix_ms > 0),
+                    approved_at_utc_unix_ms INTEGER NULL,
+                    FOREIGN KEY (template_id) REFERENCES document_templates(id) ON DELETE RESTRICT
+                );
+                """,
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS UX_document_template_versions_template_ver
+                    ON document_template_versions(template_id, version_number);
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS issued_documents (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    document_number TEXT NOT NULL UNIQUE CHECK (length(trim(document_number)) > 0),
+                    document_type TEXT NOT NULL CHECK (document_type IN ('client-statement', 'file-statement', 'treasury-statement', 'balance-letter', 'promoter-report', 'deposit-notice')),
+                    template_id TEXT NOT NULL,
+                    template_version_id TEXT NOT NULL,
+                    source_entity_type TEXT NOT NULL,
+                    source_entity_id TEXT NOT NULL,
+                    account_code TEXT NULL,
+                    idempotency_key TEXT NULL,
+                    pdf_bytes BLOB NOT NULL,
+                    size_bytes INTEGER NOT NULL CHECK (size_bytes > 0),
+                    sha256 TEXT NOT NULL CHECK (length(sha256) = 64),
+                    data_snapshot_json TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK (status IN ('Issued', 'Superseded')),
+                    revises_document_id TEXT NULL,
+                    revision_reason TEXT NULL CHECK (revises_document_id IS NULL OR COALESCE(length(trim(revision_reason)), 0) >= 3),
+                    issued_at_utc_unix_ms INTEGER NOT NULL CHECK (issued_at_utc_unix_ms > 0),
+                    FOREIGN KEY (template_id) REFERENCES document_templates(id) ON DELETE RESTRICT,
+                    FOREIGN KEY (template_version_id) REFERENCES document_template_versions(id) ON DELETE RESTRICT,
+                    FOREIGN KEY (revises_document_id) REFERENCES issued_documents(id) ON DELETE RESTRICT
+                );
+                """,
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS UX_issued_documents_number
+                    ON issued_documents(document_number);
+                """,
+                """
+                CREATE UNIQUE INDEX IF NOT EXISTS UX_issued_documents_idempotency_key
+                    ON issued_documents(idempotency_key)
+                    WHERE idempotency_key IS NOT NULL;
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS IX_issued_documents_type_issued_at
+                    ON issued_documents(document_type, issued_at_utc_unix_ms);
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS document_events (
+                    id TEXT NOT NULL PRIMARY KEY,
+                    issued_document_id TEXT NULL,
+                    template_version_id TEXT NULL,
+                    event_type TEXT NOT NULL CHECK (length(trim(event_type)) > 0),
+                    detail TEXT NULL,
+                    occurred_at_utc_unix_ms INTEGER NOT NULL CHECK (occurred_at_utc_unix_ms > 0),
+                    FOREIGN KEY (issued_document_id) REFERENCES issued_documents(id) ON DELETE RESTRICT,
+                    FOREIGN KEY (template_version_id) REFERENCES document_template_versions(id) ON DELETE RESTRICT
+                );
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS IX_document_events_issued_doc
+                    ON document_events(issued_document_id, occurred_at_utc_unix_ms);
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_document_events_no_update
+                BEFORE UPDATE ON document_events
+                BEGIN
+                    SELECT RAISE(ABORT, 'Document audit events are append-only and cannot be updated.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_document_events_no_delete
+                BEFORE DELETE ON document_events
+                BEGIN
+                    SELECT RAISE(ABORT, 'Document audit events are append-only and cannot be deleted.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_issued_documents_no_delete
+                BEFORE DELETE ON issued_documents
+                BEGIN
+                    SELECT RAISE(ABORT, 'Issued official documents are permanently archived and cannot be deleted.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_issued_documents_immutable_except_supersede
+                BEFORE UPDATE ON issued_documents
+                WHEN NOT (
+                    OLD.status = 'Issued'
+                    AND NEW.status = 'Superseded'
+                    AND NEW.id = OLD.id
+                    AND NEW.document_number = OLD.document_number
+                    AND NEW.document_type = OLD.document_type
+                    AND NEW.template_id = OLD.template_id
+                    AND NEW.template_version_id = OLD.template_version_id
+                    AND NEW.source_entity_type = OLD.source_entity_type
+                    AND NEW.source_entity_id = OLD.source_entity_id
+                    AND NEW.account_code IS OLD.account_code
+                    AND NEW.idempotency_key IS OLD.idempotency_key
+                    AND NEW.pdf_bytes = OLD.pdf_bytes
+                    AND NEW.size_bytes = OLD.size_bytes
+                    AND NEW.sha256 = OLD.sha256
+                    AND NEW.data_snapshot_json = OLD.data_snapshot_json
+                    AND NEW.revises_document_id IS OLD.revises_document_id
+                    AND NEW.revision_reason IS OLD.revision_reason
+                    AND NEW.issued_at_utc_unix_ms = OLD.issued_at_utc_unix_ms
+                )
+                BEGIN
+                    SELECT RAISE(ABORT, 'Issued official documents are immutable; only status transition from Issued to Superseded is permitted.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_document_template_versions_approved_immutable
+                BEFORE UPDATE ON document_template_versions
+                WHEN OLD.status = 'Approved'
+                AND NOT (
+                    NEW.status = 'Retired'
+                    AND NEW.id = OLD.id
+                    AND NEW.template_id = OLD.template_id
+                    AND NEW.version_number = OLD.version_number
+                    AND NEW.document_type = OLD.document_type
+                    AND NEW.title = OLD.title
+                    AND NEW.paper_size = OLD.paper_size
+                    AND NEW.orientation = OLD.orientation
+                    AND NEW.components_json = OLD.components_json
+                    AND NEW.notes IS OLD.notes
+                    AND NEW.created_at_utc_unix_ms = OLD.created_at_utc_unix_ms
+                    AND NEW.approved_at_utc_unix_ms IS OLD.approved_at_utc_unix_ms
+                )
+                BEGIN
+                    SELECT RAISE(ABORT, 'Approved template versions are immutable.');
+                END;
+                """,
+                """
+                CREATE TRIGGER IF NOT EXISTS TR_document_template_versions_no_delete
+                BEFORE DELETE ON document_template_versions
+                WHEN OLD.status <> 'Draft'
+                BEGIN
+                    SELECT RAISE(ABORT, 'Approved or retired template versions cannot be deleted.');
+                END;
+                """,
+                """
+                INSERT OR IGNORE INTO document_template_versions
+                    (id, template_id, version_number, status, document_type, title, paper_size, orientation, components_json, notes, created_at_utc_unix_ms, approved_at_utc_unix_ms)
+                SELECT
+                    '22222222-2222-4222-8222-222222222201',
+                    '11111111-1111-1111-1111-111111111101',
+                    1,
+                    'Approved',
+                    'client-statement',
+                    'كشف حساب زبون — النسخة المعتمدة',
+                    'A4',
+                    'Portrait',
+                    '[{"kind":"Header","title":"كشف حساب زبون","subtitle":"الزبون: {{party.name}} ({{party.type}})","showOfficeMeta":true,"showIssueMeta":true},{"kind":"Field","label":"اسم الزبون","fieldKey":"party.name"},{"kind":"Field","label":"إجمالي التخصيصات (دج)","fieldKey":"totals.allocations"},{"kind":"Field","label":"إجمالي الدفعات (دج)","fieldKey":"totals.payments"},{"kind":"Field","label":"الرصيد المستحق (دج)","fieldKey":"totals.balance"},{"kind":"Table","title":"سجل القيود المحاسبية للزبون","datasetKey":"entries","columns":[{"header":"#","fieldKey":"index","isNumeric":true},{"header":"التاريخ","fieldKey":"date","isNumeric":true},{"header":"النوع","fieldKey":"type","isNumeric":false},{"header":"المبلغ (دج)","fieldKey":"amount","isNumeric":true},{"header":"المرجع","fieldKey":"reference","isNumeric":false},{"header":"الملف","fieldKey":"file","isNumeric":false}]},{"kind":"Footer","text":"صدر هذا الكشف آلياً من النظام المعتمد بتاريخ {{generatedOn}}."}]',
+                    'نسخة مهيّأة أولياً للمخطط v21',
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                WHERE EXISTS (SELECT 1 FROM document_templates WHERE id = '11111111-1111-1111-1111-111111111101');
+                """,
+                """
+                INSERT OR IGNORE INTO document_template_versions
+                    (id, template_id, version_number, status, document_type, title, paper_size, orientation, components_json, notes, created_at_utc_unix_ms, approved_at_utc_unix_ms)
+                SELECT
+                    '22222222-2222-4222-8222-222222222202',
+                    '11111111-1111-1111-1111-111111111102',
+                    1,
+                    'Approved',
+                    'file-statement',
+                    'كشف حساب ملف توثيق — النسخة المعتمدة',
+                    'A4',
+                    'Portrait',
+                    '[{"kind":"Header","title":"كشف حساب ملف توثيق","subtitle":"الملف: {{file.reference}} — {{file.title}}","showOfficeMeta":true,"showIssueMeta":true},{"kind":"Field","label":"مرجع الملف","fieldKey":"file.reference"},{"kind":"Field","label":"تاريخ الفتح","fieldKey":"file.openedOn"},{"kind":"Field","label":"حالة الملف","fieldKey":"file.status"},{"kind":"Field","label":"الرصيد المستحق (دج)","fieldKey":"totals.balance"},{"kind":"Table","title":"العمليات المسجّلة على الملف","datasetKey":"entries","columns":[{"header":"#","fieldKey":"index","isNumeric":true},{"header":"التاريخ","fieldKey":"date","isNumeric":true},{"header":"الزبون","fieldKey":"party","isNumeric":false},{"header":"النوع","fieldKey":"type","isNumeric":false},{"header":"المبلغ (دج)","fieldKey":"amount","isNumeric":true},{"header":"المرجع","fieldKey":"reference","isNumeric":false}]},{"kind":"Footer","text":"إجمالي التخصيصات: {{totals.allocations}} دج — إجمالي الدفعات: {{totals.payments}} دج — الرصيد: {{totals.balance}} دج"}]',
+                    'نسخة مهيّأة أولياً للمخطط v21',
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                WHERE EXISTS (SELECT 1 FROM document_templates WHERE id = '11111111-1111-1111-1111-111111111102');
+                """,
+                """
+                INSERT OR IGNORE INTO document_template_versions
+                    (id, template_id, version_number, status, document_type, title, paper_size, orientation, components_json, notes, created_at_utc_unix_ms, approved_at_utc_unix_ms)
+                SELECT
+                    '22222222-2222-4222-8222-222222222203',
+                    '11111111-1111-1111-1111-111111111103',
+                    1,
+                    'Approved',
+                    'treasury-statement',
+                    'كشف حساب الخزينة — النسخة المعتمدة',
+                    'A4',
+                    'Landscape',
+                    '[{"kind":"Header","title":"كشف حساب الخزينة — {{account.label}}","subtitle":"الرصيد المرحّل الحالي: {{account.balance}} دج","showOfficeMeta":true,"showIssueMeta":true},{"kind":"Field","label":"رمز الحساب","fieldKey":"account.code"},{"kind":"Field","label":"الرصيد المرحّل (دج)","fieldKey":"account.balance"},{"kind":"Table","title":"سجل القيود المرحّلة","datasetKey":"entries","columns":[{"header":"#","fieldKey":"index","isNumeric":true},{"header":"التاريخ","fieldKey":"date","isNumeric":true},{"header":"الاتجاه","fieldKey":"direction","isNumeric":false},{"header":"المبلغ (دج)","fieldKey":"amount","isNumeric":true},{"header":"الرصيد الجاري (دج)","fieldKey":"balance","isNumeric":true},{"header":"وسيلة الدفع","fieldKey":"paymentMethod","isNumeric":false},{"header":"المرجع","fieldKey":"reference","isNumeric":false},{"header":"الإثبات","fieldKey":"evidence","isNumeric":false}]},{"kind":"Footer","text":"يعرض هذا الكشف القيود المرحّلة فقط ضمن حساب {{account.code}} المستقل."}]',
+                    'نسخة مهيّأة أولياً للمخطط v21',
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                WHERE EXISTS (SELECT 1 FROM document_templates WHERE id = '11111111-1111-1111-1111-111111111103');
+                """,
+                """
+                INSERT OR IGNORE INTO document_template_versions
+                    (id, template_id, version_number, status, document_type, title, paper_size, orientation, components_json, notes, created_at_utc_unix_ms, approved_at_utc_unix_ms)
+                SELECT
+                    '22222222-2222-4222-8222-222222222204',
+                    '11111111-1111-1111-1111-111111111104',
+                    1,
+                    'Approved',
+                    'balance-letter',
+                    'خطاب تأكيد رصيد — النسخة المعتمدة',
+                    'A4',
+                    'Portrait',
+                    '[{"kind":"Header","title":"خطاب تأكيد رصيد","subtitle":"مكتب التوثيق — ولاية {{office.wilaya}}","showOfficeMeta":true,"showIssueMeta":true},{"kind":"Paragraph","text":"نشهد نحن {{office.notary}}، الموثّق ب{{office.wilaya}}، أن السيد(ة) {{party.name}} لديه(لها) لدى حسابات مكتبنا الرصيد المفصّل أدناه حتى تاريخ {{generatedOn}}."},{"kind":"Field","label":"إجمالي التخصيصات (دج)","fieldKey":"totals.allocations"},{"kind":"Field","label":"إجمالي الدفعات (دج)","fieldKey":"totals.payments"},{"kind":"Field","label":"تصحيحات عكسية (دج)","fieldKey":"totals.corrections"},{"kind":"Field","label":"الرصيد المستحق (دج)","fieldKey":"totals.balance"},{"kind":"SignatureBlock","rightLabel":"الموثّق وختم المكتب","leftLabel":"تأشيرة المعني","showNotaryName":true},{"kind":"Footer","text":"حُرّر هذا الخطاب بناءً على طلب المعني بتاريخ {{generatedOn}} للاستعمال الرسمي."}]',
+                    'نسخة مهيّأة أولياً للمخطط v21',
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                WHERE EXISTS (SELECT 1 FROM document_templates WHERE id = '11111111-1111-1111-1111-111111111104');
+                """,
+                """
+                INSERT OR IGNORE INTO document_template_versions
+                    (id, template_id, version_number, status, document_type, title, paper_size, orientation, components_json, notes, created_at_utc_unix_ms, approved_at_utc_unix_ms)
+                SELECT
+                    '22222222-2222-4222-8222-222222222205',
+                    '11111111-1111-1111-1111-111111111105',
+                    1,
+                    'Approved',
+                    'promoter-report',
+                    'تقرير دفعة المرقي العقاري — النسخة المعتمدة',
+                    'A4',
+                    'Portrait',
+                    '[{"kind":"Header","title":"تقرير دفعة المرقي العقاري","subtitle":"المرقي: {{batch.promoter}} — الفترة: {{batch.period}}","showOfficeMeta":true,"showIssueMeta":true},{"kind":"Field","label":"حالة الدفعة","fieldKey":"batch.status"},{"kind":"Field","label":"الإجمالي المعتمد للدفعة (دج)","fieldKey":"batch.total"},{"kind":"Field","label":"رقم الشيك","fieldKey":"cheque.number"},{"kind":"Field","label":"تاريخ الشيك","fieldKey":"cheque.date"},{"kind":"Field","label":"حالة الشيك","fieldKey":"cheque.status"},{"kind":"Table","title":"البنود المعتمدة ضمن الدفعة","datasetKey":"lines","columns":[{"header":"#","fieldKey":"index","isNumeric":true},{"header":"الملف","fieldKey":"file","isNumeric":false},{"header":"الزبون","fieldKey":"client","isNumeric":false},{"header":"المصدر","fieldKey":"source","isNumeric":false},{"header":"التاريخ","fieldKey":"date","isNumeric":true},{"header":"المبلغ المعتمد (دج)","fieldKey":"amount","isNumeric":true}]},{"kind":"SignatureBlock","rightLabel":"الموثّق وختم المكتب","leftLabel":"توقيع المرقي المستفيد","showNotaryName":true},{"kind":"Footer","text":"الإجمالي المعتمد للدفعة: {{batch.total}} دج — شيك رقم {{cheque.number}}."}]',
+                    'نسخة مهيّأة أولياً للمخطط v21',
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                WHERE EXISTS (SELECT 1 FROM document_templates WHERE id = '11111111-1111-1111-1111-111111111105');
+                """,
+                """
+                INSERT OR IGNORE INTO document_template_versions
+                    (id, template_id, version_number, status, document_type, title, paper_size, orientation, components_json, notes, created_at_utc_unix_ms, approved_at_utc_unix_ms)
+                SELECT
+                    '22222222-2222-4222-8222-222222222206',
+                    '11111111-1111-1111-1111-111111111106',
+                    1,
+                    'Approved',
+                    'deposit-notice',
+                    'إشعار وديعة خزينة — النسخة المعتمدة',
+                    'A5',
+                    'Portrait',
+                    '[{"kind":"Header","title":"إشعار وديعة خزينة","subtitle":"مرجع الوديعة: {{deposit.reference}}","showOfficeMeta":true,"showIssueMeta":true},{"kind":"Field","label":"مرجع الوديعة","fieldKey":"deposit.reference"},{"kind":"Field","label":"ملف التوثيق","fieldKey":"deposit.file"},{"kind":"Field","label":"المودع","fieldKey":"deposit.depositor"},{"kind":"Field","label":"المبلغ الأصلي (دج)","fieldKey":"deposit.original"},{"kind":"Field","label":"الضريبة الموثّقة (دج)","fieldKey":"deposit.tax"},{"kind":"Field","label":"المبلغ الصافي (دج)","fieldKey":"deposit.net"},{"kind":"Field","label":"حالة الوديعة","fieldKey":"deposit.status"},{"kind":"SignatureBlock","rightLabel":"الموثّق وختم المكتب","leftLabel":"تأشيرة المودع","showNotaryName":true},{"kind":"Footer","text":"أُعدّ هذا الإشعار رسمياً بتاريخ {{generatedOn}} في حدود الصلاحيات القانونية للمكتب."}]',
+                    'نسخة مهيّأة أولياً للمخطط v21',
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000,
+                    CAST(strftime('%s', 'now') AS INTEGER) * 1000
+                WHERE EXISTS (SELECT 1 FROM document_templates WHERE id = '11111111-1111-1111-1111-111111111106');
+                """
             ]),
     ];
 

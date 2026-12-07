@@ -57,8 +57,9 @@ public sealed class SqlitePromoterPaymentEligibilityRepository(
                 ? new HashSet<Guid>()
                 : (await context.SdcClientLedgerEntries.AsNoTracking()
                     .Where(item => item.EntryType == SdcClientLedgerEntryType.Allocation
-                        && depositSourceLedgerEntryIds.Contains(item.SourceLedgerEntryId))
-                    .Select(item => item.SourceLedgerEntryId)
+                        && item.SourceLedgerEntryId.HasValue
+                        && depositSourceLedgerEntryIds.Contains(item.SourceLedgerEntryId.Value))
+                    .Select(item => item.SourceLedgerEntryId!.Value)
                     .Distinct()
                     .ToArrayAsync(token))
                     .ToHashSet();
@@ -72,8 +73,9 @@ public sealed class SqlitePromoterPaymentEligibilityRepository(
                         && item.Direction == LedgerDirection.Receipt
                         && item.Context != null
                         && item.Context.PromoterPartyId == promoterPartyId
-                        && sourceIds.Contains(item.SourceLedgerEntryId)
-                        && !depositSourceLedgerEntryIds.Contains(item.SourceLedgerEntryId)
+                        && item.SourceLedgerEntryId.HasValue
+                        && sourceIds.Contains(item.SourceLedgerEntryId.Value)
+                        && !depositSourceLedgerEntryIds.Contains(item.SourceLedgerEntryId.Value)
                         && item.OccurredOn >= periodStart
                         && item.OccurredOn <= periodEnd)
                     .OrderBy(item => item.OccurredOn)
@@ -117,7 +119,7 @@ public sealed class SqlitePromoterPaymentEligibilityRepository(
             var clientIds = allocationRecords.Select(item => item.PartyId).Distinct().ToArray();
             var fileIds = allocationRecords
                 .Where(item => item.Context?.OfficeFileId is not null)
-                .Select(item => item.Context!.OfficeFileId!.Value)
+                .Select(item => item.Context!.OfficeFileId)
                 .Distinct()
                 .ToArray();
 
@@ -136,13 +138,19 @@ public sealed class SqlitePromoterPaymentEligibilityRepository(
             var incomingCheques = sourceIds.Length == 0
                 ? []
                 : await context.IncomingLoanCheques.AsNoTracking()
-                    .Include(item => item.BankParty)
                     .Include(item => item.Events)
                     .Where(item => item.Events.Any(loanEvent =>
                         loanEvent.EventType == IncomingLoanChequeEventType.Collected
                         && loanEvent.SdcLedgerEntryId.HasValue
                         && sourceIds.Contains(loanEvent.SdcLedgerEntryId.Value)))
                     .ToListAsync(token);
+
+            var bankPartyIds = incomingCheques.Select(item => item.BankPartyId).Distinct().ToArray();
+            var bankParties = bankPartyIds.Length == 0
+                ? new Dictionary<Guid, PartyRecord>()
+                : await context.Parties.AsNoTracking()
+                    .Where(item => bankPartyIds.Contains(item.Id))
+                    .ToDictionaryAsync(item => item.Id, token);
 
             var incomingChequeBySource = new Dictionary<Guid, IncomingLoanChequeRecord>();
             foreach (var cheque in incomingCheques)
@@ -163,7 +171,7 @@ public sealed class SqlitePromoterPaymentEligibilityRepository(
 
             foreach (var allocation in allocationRecords)
             {
-                if (!sourceById.TryGetValue(allocation.SourceLedgerEntryId, out var source))
+                if (!allocation.SourceLedgerEntryId.HasValue || !sourceById.TryGetValue(allocation.SourceLedgerEntryId.Value, out var source))
                     continue;
 
                 var correctedCentimes = correctionsByAllocation.TryGetValue(allocation.Id, out var corrected)
@@ -243,7 +251,9 @@ public sealed class SqlitePromoterPaymentEligibilityRepository(
                     loanCheque is null
                         ? null
                         : $"{loanCheque.ChequeNumber} | {loanCheque.LoanReference}",
-                    loanCheque?.BankParty?.DisplayName,
+                    loanCheque is not null && bankParties.TryGetValue(loanCheque.BankPartyId, out var bankParty)
+                        ? bankParty.DisplayName
+                        : null,
                     Money.FromCentimes(source.AmountCentimes),
                     Money.FromCentimes(allocation.AmountCentimes),
                     Money.FromCentimes(correctedCentimes),
@@ -256,13 +266,6 @@ public sealed class SqlitePromoterPaymentEligibilityRepository(
 
             var matchingDeposits = await context.OfficeDeposits.AsNoTracking()
                 .Include(item => item.OfficeFile)
-                .Include(item => item.TaxVerification)
-                .Include(item => item.Settlement)!
-                    .ThenInclude(item => item!.Cheques)
-                        .ThenInclude(item => item.Events)
-                .Include(item => item.Settlement)!
-                    .ThenInclude(item => item!.Cheques)
-                        .ThenInclude(item => item.BatchEvents)
                 .Where(item => item.TreasuryAccountId == sdcAccountId
                     && item.OccurredOn >= periodStart
                     && item.OccurredOn <= periodEnd
@@ -272,6 +275,23 @@ public sealed class SqlitePromoterPaymentEligibilityRepository(
                 .OrderBy(item => item.OccurredOn)
                 .ThenBy(item => item.Reference)
                 .ToListAsync(token);
+
+            var matchingDepositIds = matchingDeposits.Select(item => item.Id).ToArray();
+            var taxVerificationsByDeposit = matchingDepositIds.Length == 0
+                ? new Dictionary<Guid, TaxVerificationRecord>()
+                : await context.TaxVerifications.AsNoTracking()
+                    .Where(item => matchingDepositIds.Contains(item.DepositId))
+                    .ToDictionaryAsync(item => item.DepositId, token);
+
+            var settlementsByDeposit = matchingDepositIds.Length == 0
+                ? new Dictionary<Guid, DepositSettlementRecord>()
+                : await context.DepositSettlements.AsNoTracking()
+                    .Include(item => item.Cheques)
+                        .ThenInclude(item => item.Events)
+                    .Include(item => item.Cheques)
+                        .ThenInclude(item => item.BatchEvents)
+                    .Where(item => matchingDepositIds.Contains(item.DepositId))
+                    .ToDictionaryAsync(item => item.DepositId, token);
 
             var depositSourceIds = matchingDeposits
                 .Where(item => item.SourceLedgerEntryId.HasValue)
@@ -286,6 +306,9 @@ public sealed class SqlitePromoterPaymentEligibilityRepository(
 
             foreach (var deposit in matchingDeposits)
             {
+                taxVerificationsByDeposit.TryGetValue(deposit.Id, out var taxVerification);
+                settlementsByDeposit.TryGetValue(deposit.Id, out var settlement);
+
                 if (deposit.Status == OfficeDepositStatus.PendingTaxVerification)
                 {
                     blocked.Add(new PromoterPaymentBlockedItem(
@@ -300,15 +323,15 @@ public sealed class SqlitePromoterPaymentEligibilityRepository(
                     continue;
                 }
 
-                var netAmountCentimes = deposit.Settlement?.NetAmountCentimes
-                    ?? (deposit.TaxVerification is null
+                var netAmountCentimes = settlement?.NetAmountCentimes
+                    ?? (taxVerification is null
                         ? 0L
-                        : checked(deposit.OriginalAmountCentimes - deposit.TaxVerification.DocumentedDebtAmountCentimes));
+                        : checked(deposit.OriginalAmountCentimes - taxVerification.DocumentedDebtAmountCentimes));
 
                 if (netAmountCentimes <= 0)
                     continue;
 
-                var netCheque = deposit.Settlement?.Cheques
+                var netCheque = settlement?.Cheques
                     .SingleOrDefault(item => item.ChequeType == DepositSettlementChequeType.Net);
 
                 string? blockedReason = deposit.Status switch
@@ -378,7 +401,7 @@ public sealed class SqlitePromoterPaymentEligibilityRepository(
                             null,
                             Money.FromCentimes(deposit.OriginalAmountCentimes),
                             Money.FromCentimes(deposit.OriginalAmountCentimes),
-                            Money.FromCentimes(deposit.Settlement!.TaxAmountCentimes),
+                            Money.FromCentimes(settlement!.TaxAmountCentimes),
                             Money.Zero,
                             Money.FromCentimes(netAmountCentimes),
                             source.Id,

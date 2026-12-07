@@ -48,9 +48,10 @@ public sealed class IntermediateSchemaRestoreTests
             // This assertion alone does not prove the exact swap timing.
             using (var restored = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabaseReadOnly(target, Key))
             {
-                Assert.Equal(20, ScalarLong(restored, "PRAGMA user_version;"));
-                Assert.Equal(19, ScalarLong(restored, "SELECT COUNT(*) FROM schema_migrations;"));
+                Assert.Equal(SqliteOfficeDatabase.CurrentSchemaVersion, ScalarLong(restored, "PRAGMA user_version;"));
+                Assert.Equal(SqliteOfficeDatabase.CurrentSchemaVersion - 1, ScalarLong(restored, "SELECT COUNT(*) FROM schema_migrations;"));
                 Assert.Equal(1, ScalarLong(restored, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'TR_attachments_immutable';"));
+                Assert.Equal(1, ScalarLong(restored, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'TR_issued_documents_no_delete';"));
                 Assert.Equal(1, ScalarLong(restored, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'TR_audit_log_no_delete';"));
                 if (version >= 18)
                     Assert.Equal(1, ScalarLong(restored, "SELECT COUNT(*) FROM office_profile WHERE office_name = 'SYN-LEGACY';"));
@@ -173,7 +174,7 @@ public sealed class IntermediateSchemaRestoreTests
             insert.ExecuteNonQuery();
 
             using var downgrade = connection.CreateCommand();
-            downgrade.CommandText = "DROP TABLE attachments;";
+            downgrade.CommandText = "DROP TABLE IF EXISTS document_events; DROP TABLE IF EXISTS issued_documents; DROP TABLE IF EXISTS document_template_versions; DROP TABLE IF EXISTS document_number_sequences; DROP TABLE attachments;";
             if (version < 19)
                 downgrade.CommandText += " DROP TABLE notifications; DROP TABLE document_templates;";
             if (version < 18)

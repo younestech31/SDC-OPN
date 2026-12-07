@@ -36,6 +36,7 @@ public sealed record UnlockedWorkspaceRuntime(
     IAuditLogRepository AuditLog,
     INotificationRepository Notifications,
     IDocumentTemplateRepository DocumentTemplates,
+    IDocumentArchiveRepository DocumentArchive,
     IAttachmentRepository Attachments);
 
 public sealed class WorkspaceVaultManager : IDisposable
@@ -453,6 +454,7 @@ public sealed class WorkspaceVaultManager : IDisposable
         var auditLogRepo = new SqliteAuditLogRepository(database);
         var notificationRepo = new SqliteNotificationRepository(database);
         var documentTemplateRepo = new SqliteDocumentTemplateRepository(database);
+        var documentArchiveRepo = new SqliteDocumentArchiveRepository(database);
         var attachmentRepo = new SqliteAttachmentRepository(database);
 
         var workspace = new OfficeWorkspaceService(fileRepo, movementRepo, clock);
@@ -496,6 +498,7 @@ public sealed class WorkspaceVaultManager : IDisposable
             auditLogRepo,
             notificationRepo,
             documentTemplateRepo,
+            documentArchiveRepo,
             attachmentRepo);
     }
 

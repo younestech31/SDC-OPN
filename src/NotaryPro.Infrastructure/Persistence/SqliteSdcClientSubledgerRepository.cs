@@ -585,7 +585,7 @@ public sealed class SqliteSdcClientSubledgerRepository(
         SdcAllocationHold.Rehydrate(
             record.Id,
             record.TreasuryAccountId,
-            record.SourceLedgerEntryId,
+            record.SourceLedgerEntryId ?? Guid.Empty,
             Money.FromCentimes(record.AmountCentimes),
             record.Reason,
             DateTimeOffset.FromUnixTimeMilliseconds(record.CreatedAtUtcUnixMs));
@@ -750,7 +750,7 @@ public sealed class SqliteSdcClientSubledgerRepository(
             record.Id,
             record.PartyId,
             record.TreasuryAccountId,
-            record.SourceLedgerEntryId,
+            record.SourceLedgerEntryId ?? Guid.Empty,
             record.EntryType,
             record.Direction,
             Money.FromCentimes(record.AmountCentimes),

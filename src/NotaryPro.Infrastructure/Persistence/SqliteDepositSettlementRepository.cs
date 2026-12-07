@@ -167,8 +167,8 @@ public sealed class SqliteDepositSettlementRepository(
                 item.EventType,
                 DateTimeOffset.FromUnixTimeMilliseconds(item.OccurredAtUtcUnixMs),
                 DateTimeOffset.FromUnixTimeMilliseconds(item.RecordedAtUtcUnixMs),
-                item.PromoterPaymentBatchId,
-                item.PromoterPaymentBatchLineId,
+                item.PromoterPaymentBatchId ?? Guid.Empty,
+                item.PromoterPaymentBatchLineId ?? Guid.Empty,
                 item.PromoterPaymentChequeId,
                 item.EvidenceReference)).ToArray();
         }, cancellationToken);

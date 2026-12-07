@@ -16,10 +16,10 @@
 | MVP-01..12 | P0 | ميثاق MVP: وحدات سبع + ضوابط API + Schema v18 | واجهة + خلفية | **12/12 قبول** | مكتمل | PR #3 / `d2a67e5` |
 | NOTIF-01 | P1 | إشعارات تشغيلية: جدول v19 + محرّك 12 قاعدة + جرس | `NotificationEngine`, `notifications` | 7 حقائق | مكتمل | PR #4 / `ef3cff6` |
 | DOCST-01 | P1 | استوديو وثائق: قوالب v19 + mustache + 6 قوالب + سياقات | `DocumentTemplateRenderer`, `DocumentContextBuilder` | ضمن الـ7 | مكتمل | PR #4 / `ef3cff6` |
-| DOCST-02 | P2 | معاينة A4/A5 + طباعة + DOCX انتقالي (يُزال لاحقًا) | `MinimalDocxWriter` | صلاحية ZIP | مكتمل (انتقالي) | PR #4 / `ef3cff6` |
-| TOAST-01 | P1 | إشعارات تفاعلية: مخزن + مضيف + ربط API تلقائي | `toastStore.ts`, `ToastHost.tsx`, `client.ts` | 6 حقائق (13/13) | مكتمل | PR #5 / `2679d29` |
-| DOC-ENG-01 | P0 | توثيق مواصفة محرك الوثائق وسياسة الترحيل | `docs/DOCUMENT-ENGINE.md` | — (توثيقي) | مكتمل | PR #6 |
-| DOCS-01 | P0 | توحيد الوثائق: خط أساس + معمارية + أمن + ثوابت + استراتيجية + خريطة + متتبع | `docs/*.md` + README + implementation-status | مطابقة v19 وقت PR #6؛ المخطط الحالي v20 | مكتمل | PR #6 |
+| DOCST-02 | P2 | معاينة A4/A5 + طباعة + DOCX انتقالي (**أُزيل وأوقف عبر `410 Gone` واستُبدل بـ PDF المؤرشف**) | `DocumentGenerationService`, `QuestPdfDocumentRenderer` | `DocumentEngineAndArchiveTests` | مستبدل (DOC-06) | المخطط v21 |
+| TOAST-01 | P1 | إشعارات تفاعلية: مخزن + مضيف + ربط API تلقائي | `toastStore.ts`, `ToastHost.tsx`, `client.ts` | 6 حقائق | مكتمل | PR #5 / `2679d29` |
+| DOC-ENG-01 | P0 | توثيق مواصفة محرك الوثائق وسياسة الترحيل | `docs/DOCUMENT-ENGINE.md` | متزامن مع v21 | مكتمل | PR #6 + v21 |
+| DOCS-01 | P0 | توحيد الوثائق: خط أساس + معمارية + أمن + ثوابت + استراتيجية + خريطة + متتبع | `docs/*.md` + README + implementation-status | محدث لمخطط v21 وFIN-R01 وDOC-02..07 | مكتمل | PR #6 + v21 |
 
 ## ب. المتطلبات المفتوحة (مرتبة بالأولوية)
 
@@ -38,7 +38,7 @@
 | SEC-06b | واجهة رفع/تنزيل المرفقات (وحدة الملفات — لوحات بقية الوحدات تالية) | `AttachmentPanel.tsx` + client | 5 حقائق vitest | مكتمل (واجهة الملفات) | PR #11 / `ec19fb9` |
 | SEC-08 | فحص تسرّب عبارات ومحتوى في عينة نسخة مشفرة | `SqliteBackupRestoreService` | فحص بايتات اصطناعية محدودة، ليس برهاناً شاملاً | جزئي | PR #9 / `a5cb0af` |
 | SEC-03 / SEC-04 / SEC-07 / SEC-09 | إعادة المفتاح والانقطاع وثبات التدقيق وعدم تسريب الأخطاء | `VaultRekeySecurityTests`, `AuditOutcomeTests`, `ApiExceptionMiddlewareTests` | عينات محدودة؛ إلغاء/تعطل وSHM والتدقيق الذري والسجلات الكاملة مفتوحة | جزئي | PR #12، #15، #17، #18 |
-| FIN-R01 | حزمة تراجع مالية تكاملية عابرة للمسارات | `tests/Acceptance` | تغطية FIN-01..17 | مفتوح | `quality/financial-regression-suite` |
+| FIN-R01 | حزمة تراجع مالية تكاملية عابرة للمسارات | `tests/NotaryPro.Domain.Tests/Acceptance/FinR01CrossWorkflowRegressionTests.cs` | تغطية شاملة لـ FIN-01..17 (عزل OPN/SDC، الترحيل، الشيكات، التخصيص والحجز، الوديعة والتصفية، المرقّين، المطابقة، وحدود `Money`) | مكتمل (تحقق محلي) | `quality/financial-regression-suite` |
 | FIN-R02 | فحص التكرار على كامل سجل الحساب في مسار تسجيل Web | `TreasuryOperationGuard`, مستودع الخزينة | اختبار ما بعد 500 وUnicode والفارغ والحالات والحسابين؛ ضمان عابر للعمليات والأداء مفتوحان | قيد التنفيذ | PR #19 / `ce35042` |
 | FIN-R03 | أرصدة حركات الخزينة المعروضة تشمل التاريخ الأقدم | `WorkspaceSnapshotBuilder`, مستودع الخزينة | اختبار حسابين وتساوي الطوابع وحركة معلقة؛ تزامن الكاتب المستقل مفتوح | قيد التنفيذ | PR #19 / `b2bed0d` |
 | FIN-R04 | ملخصات كشوف المطابقة تشمل كامل الفترة لا نافذة العرض | `WorkspaceSnapshotBuilder`, مستودع المطابقة | اختبار كشف قديم للحسابين مع قيود مرحلة ومعلقة وربط؛ أداء التاريخ الكبير مفتوح | قيد التنفيذ | PR #19 / `e998264` |
@@ -53,13 +53,13 @@
 
 | ID | الوصف | اختبارات القبول | الحالة | الفرع المقترح |
 | --- | --- | --- | --- | --- |
-| DOC-01 | Spike QuestPDF (عربي/RTL/جداول/خطوط/ترقيم/رخصة) | تجربة معزولة ومراجعة بصرية (`QuestPdfSpikeTests`, `DOC-01-QUESTPDF-SPIKE.md`) — بانتظار اعتماد بوابة الترخيص | قيد المراجعة | `feature/questpdf-foundation` |
-| DOC-02 | تأسيس `IDocumentGenerationService` + `QuestPdfRenderer` | بناء + اختبار توليد | مفتوح | `feature/questpdf-foundation` |
-| DOC-03 | محرّر قوالب مكوّنات مقنّن + إصدارات (لا HTML مفتوح) | إصدار بلا تنفيذ برمجي | مفتوح | `feature/document-template-designer` |
-| DOC-04 | أرشفة الصادرين: PDF + SHA-256 + لقطة + تدقيق + تصحيحات مرتبطة | بصمة + سلسلة تصحيح | مفتوح | `feature/issued-document-archive` |
-| DOC-05 | نقل القوالب 6 إلى PDF تدريجيًا مع مقارنة | مطابقة بصرية+حسابية لكل قالب | مفتوح | `feature/document-migration-v19` |
-| DOC-06 | إيقاف DOCX والطباعة كمسار إصدار + تنظيف الميت | لا زر DOCX نهائي | مفتوح | `feature/document-migration-v19` |
-| DOC-07 | اختبارات PDF البصرية والحسابية (بيانات §TEST-STRATEGY-3) | قائمة التحقق كاملة | مفتوح | `quality/document-pdf-validation` |
+| DOC-01 | Spike QuestPDF (عربي/RTL/جداول/خطوط/ترقيم/رخصة) | تجربة معزولة (`QuestPdfSpikeTests`, `DOC-01-QUESTPDF-SPIKE.md`)؛ المراجعة القانونية/التجارية للترخيص تبقى بوابة توزيع | منجز تقنياً (اعتماد الترخيص للتوزيع مفتوح) | `feature/questpdf-foundation` |
+| DOC-02 | تأسيس `DocumentGenerationService` + `QuestPdfDocumentRenderer` + `DocumentValidator` | توليد PDF دون اتصال مع الخطوط المضمّنة وفصل البيانات وبوابات التحقق (`DocumentEngineAndArchiveTests`) | مكتمل (تحقق محلي) | `feature/questpdf-foundation` |
+| DOC-03 | محرّر قوالب مكوّنات مقنّن AST + إصدارات (`Draft`/`Approved`/`Retired`) بدون HTML مفتوح | فحص allowlist ورفض XSS واعتماد وتقاعد الإصدارات في واجهة وخلفية (`DocumentEngineAndArchiveTests`) | مكتمل (تحقق محلي) | `feature/document-template-designer` |
+| DOC-04 | أرشفة الصادرين (`issued_documents`, `document_events` v21): PDF + SHA-256 + لقطة + تصحيحات مرتبطة | عدم التكرار، محفّزات الثبات SQLite، سلسلة التصحيح، والنسخ الاحتياطي/الاستعادة | مكتمل (تحقق محلي) | `feature/issued-document-archive` |
+| DOC-05 | تفعيل القوالب الـ6 الرسمية في QuestPDF مع التوافق البصري والاتجاهي A4/A5 | معاينة وإصدار القوالب الستة وتعدد الصفحات وA5 عرضي (`DocumentEngineAndArchiveTests`) | مكتمل (تحقق محلي) | `feature/document-migration-v19` |
+| DOC-06 | إيقاف DOCX والطباعة كمسار إصدار + حذف `DocumentTemplateRenderer` و`MinimalDocxWriter` | استبدال `DocumentStudioSection` بمسار PDF وإرجاع `410 Gone` على `/api/templates/{id}/render` | مكتمل (تحقق محلي) | `feature/document-migration-v19` |
+| DOC-07 | اختبارات PDF والشبكة والترقية للوثائق (`DocumentEngineAndArchiveTests`, `SqliteSchemaMigrationTests`) | اختبار وحدة + SQLite v21 + Kestrel HTTP + UI Vitest | مكتمل (تحقق محلي) | `quality/document-pdf-validation` |
 
 ### P2 — التجربة والجودة
 

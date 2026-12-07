@@ -10,7 +10,7 @@
     "dev": "node scripts/run-dotnet.mjs dev",
     "start": "node scripts/run-dotnet.mjs serve",
     "build": "node scripts/run-dotnet.mjs build",
-    "build:ui": "vite build",
+    "build:ui": "vite build --bypass-lock",
     "build:dotnet": "node scripts/run-dotnet.mjs build:dotnet",
     "preview": "vite preview --host 0.0.0.0",
     "lint": "tsc --noEmit",

@@ -134,10 +134,31 @@ describe('API client auto-toast wiring (mutations speak, reads stay quiet)', () 
     expect(items[0].message).toBe('الرمز مستخدم من قبل');
   });
 
-  it('stays silent for GETs, bell endpoints, document render, and unlock', async () => {
+  it('shows official issue toast on document issue and keeps preview silent', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.includes('/render')) return jsonResponse({ html: '<p>x</p>', title: 't', fileName: 'f.html' });
+      if (url.includes('/api/documents/preview')) {
+        return jsonResponse({
+          pdfBase64: 'JVBERi0=',
+          contentType: 'application/pdf',
+          fileName: 'preview-client-statement.pdf',
+          documentType: 'client-statement',
+          templateVersionNumber: 1,
+          paperSize: 'A4',
+          orientation: 'Portrait',
+          warnings: [],
+        });
+      }
+      if (url.includes('/api/documents/issue')) {
+        return jsonResponse({
+          id: 'doc-1',
+          documentNumber: 'DOC-2026-000001',
+          documentType: 'client-statement',
+          sha256: 'abc',
+          status: 'Issued',
+          revisesDocumentId: null,
+        });
+      }
       if (url.includes('/notifications')) return jsonResponse({ notifications: [], unreadCount: 0 });
       if (url.includes('/auth/unlock')) return jsonResponse({ token: 't', snapshot: {} });
       return jsonResponse({ templates: [] });
@@ -147,10 +168,20 @@ describe('API client auto-toast wiring (mutations speak, reads stay quiet)', () 
     await comptaApi.listTemplates();
     await comptaApi.getNotifications();
     await comptaApi.refreshNotifications();
-    await comptaApi.renderTemplate('tpl-1', { contextType: 'client-statement' });
+    await comptaApi.previewDocument({ documentType: 'client-statement' });
     await comptaApi.unlockDatabase('pass');
 
     expect(getToastSnapshot()).toHaveLength(0);
-    expect(fetchMock).toHaveBeenCalledTimes(5);
+
+    await comptaApi.issueDocument({
+      documentType: 'client-statement',
+      idempotencyKey: 'key-12345678',
+    });
+
+    const items = getToastSnapshot();
+    expect(items).toHaveLength(1);
+    expect(items[0].kind).toBe('success');
+    expect(items[0].title).toBe('تم إصدار الوثيقة الرسمية وأرشفتها');
+    expect(fetchMock).toHaveBeenCalledTimes(6);
   });
 });

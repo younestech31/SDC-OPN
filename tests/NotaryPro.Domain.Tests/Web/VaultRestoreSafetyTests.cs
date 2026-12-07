@@ -95,6 +95,7 @@ public sealed class VaultRestoreSafetyTests
     [Theory]
     [InlineData(1)]
     [InlineData(20)]
+    [InlineData(21)]
     public async Task IncompleteApplicationSchema_IsRejectedBeforeReplacingDestination(int schemaVersion)
     {
         var root = CreateRoot();

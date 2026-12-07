@@ -22,7 +22,7 @@ public sealed class SqliteSchemaMigrationTests
             await database.InitializeAsync(CancellationToken);
 
             using var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(path, Key);
-            Assert.Equal(20, ReadUserVersion(connection));
+            Assert.Equal(21, ReadUserVersion(connection));
             Assert.Equal(1L, ExecuteScalarLong(
                 connection,
                 "SELECT COUNT(*) FROM schema_migrations WHERE version = 17 AND migration_id = '20261205_0016_cross_workflow_accounting_invariants';"));
@@ -168,6 +168,16 @@ public sealed class SqliteSchemaMigrationTests
                 WHERE type = 'trigger'
                     AND name = 'TR_promoter_payment_batches_cancelled_immutable';
                 """));
+            Assert.Equal(1L, ExecuteScalarLong(
+                connection,
+                "SELECT COUNT(*) FROM schema_migrations WHERE version = 21 AND migration_id = '20261206_0020_regulated_document_engine_v21';"));
+            Assert.Equal(1L, ExecuteScalarLong(connection, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'document_template_versions';"));
+            Assert.Equal(1L, ExecuteScalarLong(connection, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'issued_documents';"));
+            Assert.Equal(1L, ExecuteScalarLong(connection, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'document_events';"));
+            Assert.Equal(6L, ExecuteScalarLong(connection, "SELECT COUNT(*) FROM document_template_versions WHERE status = 'Approved';"));
+            Assert.Equal(1L, ExecuteScalarLong(connection, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'TR_issued_documents_no_delete';"));
+            Assert.Equal(1L, ExecuteScalarLong(connection, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'TR_issued_documents_immutable_except_supersede';"));
+            Assert.Equal(1L, ExecuteScalarLong(connection, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'TR_document_events_no_update';"));
         }
         finally
         {
@@ -197,7 +207,7 @@ public sealed class SqliteSchemaMigrationTests
             }
 
             using var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(path, Key);
-            Assert.Equal(20, ReadUserVersion(connection));
+            Assert.Equal(21, ReadUserVersion(connection));
             Assert.Equal(1L, ExecuteScalarLong(connection, "SELECT COUNT(*) FROM office_files;"));
             Assert.Equal(1L, ExecuteScalarLong(connection, "SELECT COUNT(*) FROM schema_migrations WHERE version = 2;"));
         }
@@ -252,8 +262,8 @@ public sealed class SqliteSchemaMigrationTests
                 Assert.Equal("SYN-V1-PRESERVE", existing.Reference);
             }
             using var upgraded = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabaseReadOnly(path, Key);
-            Assert.Equal(20, ReadUserVersion(upgraded));
-            Assert.Equal(19L, ExecuteScalarLong(upgraded, "SELECT COUNT(*) FROM schema_migrations;"));
+            Assert.Equal(21, ReadUserVersion(upgraded));
+            Assert.Equal(20L, ExecuteScalarLong(upgraded, "SELECT COUNT(*) FROM schema_migrations;"));
         }
         finally
         {
@@ -290,7 +300,7 @@ public sealed class SqliteSchemaMigrationTests
             Assert.Null(restore.PreservedPreviousDatabasePath);
 
             using (var stagedResult = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabaseReadOnly(restoredPath, Key))
-                Assert.Equal(20, ReadUserVersion(stagedResult));
+                Assert.Equal(21, ReadUserVersion(stagedResult));
 
             using (var database = new SqliteOfficeDatabase(restoredPath, Key))
             {
@@ -302,7 +312,7 @@ public sealed class SqliteSchemaMigrationTests
             }
 
             using var verification = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(restoredPath, Key);
-            Assert.Equal(20, ReadUserVersion(verification));
+            Assert.Equal(21, ReadUserVersion(verification));
         }
         finally
         {
@@ -349,7 +359,7 @@ public sealed class SqliteSchemaMigrationTests
             Assert.Empty(Directory.GetFiles(directory, "destination.db.pre-restore-*"));
             Assert.Empty(Directory.GetFiles(directory, ".*.restore-partial*"));
             using var verification = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabaseReadOnly(destinationPath, Key);
-            Assert.Equal(20, ReadUserVersion(verification));
+            Assert.Equal(21, ReadUserVersion(verification));
         }
         finally { Directory.Delete(directory, recursive: true); }
     }

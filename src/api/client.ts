@@ -3,8 +3,13 @@ import type {
   AttachmentDto,
   AttachmentListDto,
   AuditLogEntryDto,
-  DocumentRenderResultDto,
+  DocumentCatalogTypeDto,
+  DocumentEventDto,
+  DocumentPreviewResultDto,
   DocumentTemplateDto,
+  DocumentTemplateVersionDto,
+  IssuedDocumentResultDto,
+  IssuedDocumentSummaryDto,
   NotificationListDto,
   OfficeProfileDto,
   PromoterEligibilityResultDto,
@@ -53,7 +58,7 @@ function isSilentUrl(url: string): boolean {
     url.startsWith('/api/auth/init') ||
     url.startsWith('/api/auth/unlock') ||
     url.includes('/notifications') ||
-    url.endsWith('/render')
+    url.includes('/api/documents/preview')
   );
 }
 
@@ -64,6 +69,8 @@ function mutationSuccessTitle(url: string, method: string): string {
   if (url.includes('/backup/export')) return 'تم تصدير النسخة الاحتياطية';
   if (url.includes('/backup/restore')) return 'تمت الاستعادة بنجاح';
   if (url.includes('/seed-synthetic')) return 'تم توليد المعطى التجريبي';
+  if (url.includes('/documents/issue')) return 'تم إصدار الوثيقة الرسمية وأرشفتها';
+  if (url.includes('/documents/') && url.includes('/revise')) return 'تم إصدار النسخة المصححة وأرشفتها';
   if (url.includes('/approve')) return 'تم الاعتماد بنجاح';
   if (url.includes('/cancel')) return 'تم الإلغاء بنجاح';
   if (method === 'PUT') return 'تم التحديث بنجاح';
@@ -345,7 +352,7 @@ export const comptaApi = {
   markAllNotificationsRead: () =>
     request<{ count: number }>('/api/notifications/read-all', { method: 'POST' }),
 
-  // Document studio (templates + render)
+  // Document studio (regulated QuestPDF engine, versioned AST templates, immutable archive)
   listTemplates: () => request<{ templates: DocumentTemplateDto[] }>('/api/templates'),
   getTemplate: (id: string) => request<DocumentTemplateDto>(`/api/templates/${id}`),
   saveTemplate: (body: {
@@ -360,13 +367,78 @@ export const comptaApi = {
   }) => request<DocumentTemplateDto>('/api/templates', { method: 'POST', body: JSON.stringify(body) }),
   deleteTemplate: (id: string) =>
     request<{ deleted: boolean }>(`/api/templates/${id}`, { method: 'DELETE' }),
-  renderTemplate: (
+  listTemplateVersions: (id: string) =>
+    request<{ versions: DocumentTemplateVersionDto[] }>(`/api/templates/${id}/versions`),
+  createTemplateVersion: (
     id: string,
-    body: { contextType: string; targetId?: string; accountCode?: string; format?: 'html' | 'docx' }
-  ) => request<DocumentRenderResultDto>(`/api/templates/${id}/render`, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  }),
+    body: {
+      documentType: string;
+      title: string;
+      paperSize: string;
+      orientation: string;
+      componentsJson: string;
+      notes?: string;
+    }
+  ) =>
+    request<DocumentTemplateVersionDto>(`/api/templates/${id}/versions`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  approveTemplateVersion: (versionId: string) =>
+    request<DocumentTemplateVersionDto>(`/api/templates/versions/${versionId}/approve`, {
+      method: 'POST',
+    }),
+  getDocumentCatalog: () =>
+    request<{ documentTypes: DocumentCatalogTypeDto[] }>('/api/documents/catalog'),
+  previewDocument: (body: {
+    documentType: string;
+    templateId?: string;
+    templateVersionId?: string;
+    draftComponentsJson?: string;
+    paperSize?: string;
+    orientation?: string;
+    targetId?: string;
+    accountCode?: string;
+  }) =>
+    request<DocumentPreviewResultDto>('/api/documents/preview', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  issueDocument: (body: {
+    documentType: string;
+    templateId?: string;
+    templateVersionId?: string;
+    targetId?: string;
+    accountCode?: string;
+    idempotencyKey: string;
+  }) =>
+    request<IssuedDocumentResultDto>('/api/documents/issue', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  listDocuments: (filters?: {
+    documentType?: string;
+    sourceEntityType?: string;
+    sourceEntityId?: string;
+  }) => {
+    const params = new URLSearchParams();
+    if (filters?.documentType) params.set('documentType', filters.documentType);
+    if (filters?.sourceEntityType) params.set('sourceEntityType', filters.sourceEntityType);
+    if (filters?.sourceEntityId) params.set('sourceEntityId', filters.sourceEntityId);
+    const qs = params.toString();
+    return request<{ documents: IssuedDocumentSummaryDto[] }>(`/api/documents${qs ? `?${qs}` : ''}`);
+  },
+  getDocumentPdf: (id: string) => requestBlob(`/api/documents/${id}/pdf`),
+  reviseDocument: (
+    id: string,
+    body: { templateVersionId?: string; revisionReason: string; idempotencyKey: string }
+  ) =>
+    request<IssuedDocumentResultDto>(`/api/documents/${id}/revise`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  listDocumentEvents: (id: string) =>
+    request<{ events: DocumentEventDto[] }>(`/api/documents/${id}/events`),
 
   // Attachments (schema v20, SEC-06)
   listAttachments: (linkedType: string, linkedId: string) =>

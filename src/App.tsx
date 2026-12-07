@@ -375,7 +375,7 @@ export function App() {
           <ReportsSection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
         )}
 
-        {/* الوحدة 8: استوديو الوثائق — قوالب قابلة للضبط، معاينة، طباعة، تصدير DOCX */}
+        {/* الوحدة 8: استوديو الوثائق الرسمي — محرك QuestPDF المحلي وأرشيف الوثائق غير القابلة للتعديل */}
         {activeTab === 'docs' && (
           <DocumentStudioSection snapshot={snapshot} onError={handleError} />
         )}

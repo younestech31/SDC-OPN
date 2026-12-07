@@ -12,6 +12,7 @@ using NotaryPro.Infrastructure.Persistence;
 using NotaryPro.Web.Contracts;
 using NotaryPro.Web.Hosting;
 using NotaryPro.Web.Services;
+using NotaryPro.Web.Documents;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -457,7 +458,7 @@ api.MapPost("/notifications/read-all", async (SessionBoundWorkspace vault, Cance
     return Results.Ok(new { count });
 });
 
-// Document studio: template CRUD + render (HTML preview / DOCX export).
+// Document studio: template headers, AST versions & approval + regulated PDF engine (DOC-02..DOC-07).
 api.MapGet("/templates", async (SessionBoundWorkspace vault, CancellationToken ct) =>
 {
     var templates = await vault.ExecuteWithRuntimeAsync(
@@ -555,58 +556,310 @@ api.MapDelete("/templates/{id:guid}", async (
         : Results.NotFound(new ApiErrorResponse("القالب غير موجود."));
 });
 
-api.MapPost("/templates/{id:guid}/render", async (
+api.MapGet("/templates/{id:guid}/versions", async (
     Guid id,
-    DocumentRenderWebRequest req,
     SessionBoundWorkspace vault,
     CancellationToken ct) =>
 {
-    var contextType = (req.ContextType ?? string.Empty).Trim();
-    if (contextType.Length is 0 or > 60)
-        throw new InvalidOperationException("نوع الوثيقة مطلوب.");
-
-    Guid? targetId = null;
-    if (!string.IsNullOrWhiteSpace(req.TargetId))
+    var versions = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
     {
-        if (!Guid.TryParse(req.TargetId, out var parsed) || parsed == Guid.Empty)
-            throw new InvalidOperationException("معرّف الهدف غير صالح.");
-        targetId = parsed;
-    }
-
-    var result = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
-    {
-        var template = await runtime.DocumentTemplates.GetByIdAsync(id, token)
-            ?? throw new InvalidOperationException("القالب غير موجود.");
-        if (!template.IsActive)
-            throw new InvalidOperationException("القالب معطّل — فعّله قبل التوليد.");
-
-        var context = await DocumentContextBuilder.BuildAsync(
-            runtime, contextType, targetId, req.AccountCode, token);
-        var rendered = DocumentTemplateRenderer.Render(template.BodyHtml, context);
-
-        var format = (req.Format ?? "html").Trim().ToLowerInvariant();
-        if (format == "docx")
-        {
-            var bytes = MinimalDocxWriter.Build(rendered, template.PaperSize, template.Orientation);
-            return (Kind: "file", Html: string.Empty,
-                FileName: SanitizeFileName(template.Code) + ".docx",
-                Base64: Convert.ToBase64String(bytes),
-                ContentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                Template: template);
-        }
-
-        var page = DocumentTemplateRenderer.WrapFullPage(
-            rendered, context, template.Name, template.PaperSize, template.Orientation);
-        return (Kind: "html", Html: page,
-            FileName: SanitizeFileName(template.Code) + ".html",
-            Base64: string.Empty,
-            ContentType: "text/html; charset=utf-8",
-            Template: template);
+        var header = await runtime.DocumentTemplates.GetByIdAsync(id, token)
+            ?? throw new KeyNotFoundException("القالب غير موجود.");
+        return await runtime.DocumentArchive.ListTemplateVersionsAsync(header.Id, token);
     }, ct);
 
-    return result.Kind == "file"
-        ? Results.Ok(new DocumentRenderFileResponse(result.FileName, result.Base64, result.ContentType))
-        : Results.Ok(new DocumentRenderHtmlResponse(result.Html, result.Template.Name, result.FileName));
+    return Results.Ok(new
+    {
+        versions = versions.Select(v => new
+        {
+            id = v.Id.ToString("D"),
+            templateId = v.TemplateId.ToString("D"),
+            versionNumber = v.VersionNumber,
+            status = v.Status,
+            documentType = v.DocumentType,
+            title = v.Title,
+            paperSize = v.PaperSize,
+            orientation = v.Orientation,
+            componentsJson = v.ComponentsJson,
+            notes = v.Notes,
+            createdAtUtcUnixMs = v.CreatedAtUtcUnixMs,
+            approvedAtUtcUnixMs = v.ApprovedAtUtcUnixMs
+        }).ToArray()
+    });
+});
+
+api.MapPost("/templates/{id:guid}/versions", async (
+    Guid id,
+    CreateTemplateVersionWebRequest req,
+    SessionBoundWorkspace vault,
+    CancellationToken ct) =>
+{
+    var docType = (req.DocumentType ?? string.Empty).Trim().ToLowerInvariant();
+    var title = (req.Title ?? string.Empty).Trim();
+    var paper = (req.PaperSize ?? "A4").Trim();
+    var orientation = (req.Orientation ?? "Portrait").Trim();
+    var componentsJson = req.ComponentsJson ?? string.Empty;
+
+    if (title.Length is < 2 or > 160)
+        throw new InvalidOperationException("عنوان نسخة القالب مطلوب (2 إلى 160 حرفاً).");
+    if (paper is not ("A4" or "A5"))
+        throw new InvalidOperationException("مقاس الورق غير صالح (A4 أو A5).");
+    if (orientation is not ("Portrait" or "Landscape"))
+        throw new InvalidOperationException("اتجاه الورق غير صالح (Portrait أو Landscape).");
+
+    var parsed = RegulatedTemplateSchema.ParseAndValidate(docType, componentsJson);
+
+    var created = await vault.ExecuteWithRuntimeAsync((runtime, token) =>
+        runtime.DocumentArchive.CreateDraftVersionAsync(
+            id,
+            parsed.DocumentType,
+            title,
+            paper,
+            orientation,
+            parsed.NormalizedJson,
+            req.Notes,
+            runtime.Clock.UtcNow.ToUnixTimeMilliseconds(),
+            token), ct);
+
+    return Results.Ok(new
+    {
+        id = created.Id.ToString("D"),
+        templateId = created.TemplateId.ToString("D"),
+        versionNumber = created.VersionNumber,
+        status = created.Status,
+        documentType = created.DocumentType,
+        title = created.Title,
+        paperSize = created.PaperSize,
+        orientation = created.Orientation,
+        componentsJson = created.ComponentsJson,
+        notes = created.Notes,
+        createdAtUtcUnixMs = created.CreatedAtUtcUnixMs,
+        approvedAtUtcUnixMs = created.ApprovedAtUtcUnixMs
+    });
+});
+
+api.MapPost("/templates/versions/{versionId:guid}/approve", async (
+    Guid versionId,
+    SessionBoundWorkspace vault,
+    CancellationToken ct) =>
+{
+    var approved = await vault.ExecuteWithRuntimeAsync((runtime, token) =>
+        runtime.DocumentArchive.ApproveTemplateVersionAsync(
+            versionId,
+            runtime.Clock.UtcNow.ToUnixTimeMilliseconds(),
+            token), ct);
+
+    return Results.Ok(new
+    {
+        id = approved.Id.ToString("D"),
+        templateId = approved.TemplateId.ToString("D"),
+        versionNumber = approved.VersionNumber,
+        status = approved.Status,
+        documentType = approved.DocumentType,
+        title = approved.Title,
+        paperSize = approved.PaperSize,
+        orientation = approved.Orientation,
+        componentsJson = approved.ComponentsJson,
+        notes = approved.Notes,
+        createdAtUtcUnixMs = approved.CreatedAtUtcUnixMs,
+        approvedAtUtcUnixMs = approved.ApprovedAtUtcUnixMs
+    });
+});
+
+// Legacy render route is permanently retired with 410 Gone (DOC-02..DOC-07).
+api.MapPost("/templates/{id:guid}/render", () => Results.StatusCode(StatusCodes.Status410Gone));
+
+// Modern Regulated Document Engine Endpoints (DOC-02..DOC-07)
+api.MapGet("/documents/catalog", () =>
+{
+    var documentTypes = RegulatedTemplateSchema.AllSpecs.Select(s => new
+    {
+        documentType = s.DocumentType,
+        title = s.DisplayName,
+        displayName = s.DisplayName,
+        defaultCategory = s.DefaultCategory,
+        defaultPaperSize = s.DefaultPaperSize,
+        defaultOrientation = s.DefaultOrientation,
+        requiresTargetId = s.RequiresTargetId,
+        targetKind = s.SourceEntityType,
+        sourceEntityType = s.SourceEntityType,
+        requiresAccountCode = s.RequiresAccountCode,
+        defaultComponentsJson = RegulatedTemplateSchema.GetDefaultComponentsJson(s.DocumentType),
+        allowedFields = s.AllowedFields.Select(f => new { key = f.Key, label = f.Label }).ToArray(),
+        allowedDatasets = s.AllowedDatasets.Select(d => new
+        {
+            datasetKey = d.DatasetKey,
+            label = d.Label,
+            columns = d.Columns.Select(c => new
+            {
+                key = c.Key,
+                header = c.Header,
+                isNumeric = c.IsNumeric
+            }).ToArray()
+        }).ToArray()
+    }).ToArray();
+
+    return Results.Ok(new { documentTypes });
+});
+
+api.MapPost("/documents/preview", async (
+    PreviewDocumentWebRequest req,
+    SessionBoundWorkspace vault,
+    CancellationToken ct) =>
+{
+    var docType = (req.DocumentType ?? string.Empty).Trim();
+    if (string.IsNullOrWhiteSpace(docType))
+        throw new InvalidOperationException("نوع الوثيقة مطلوب.");
+
+    var preview = await vault.ExecuteWithRuntimeAsync((runtime, token) =>
+        DocumentGenerationService.PreviewAsync(
+            runtime,
+            docType,
+            req.TemplateId,
+            req.TemplateVersionId,
+            req.DraftComponentsJson,
+            req.PaperSize,
+            req.Orientation,
+            req.TargetId,
+            req.AccountCode,
+            token), ct);
+
+    return Results.Ok(new
+    {
+        pdfBase64 = Convert.ToBase64String(preview.PdfBytes),
+        contentType = "application/pdf",
+        fileName = preview.FileName,
+        documentType = preview.DocumentType,
+        templateId = preview.TemplateId?.ToString("D"),
+        templateVersionId = preview.TemplateVersionId?.ToString("D"),
+        templateVersionNumber = preview.TemplateVersionNumber,
+        paperSize = preview.PaperSize,
+        orientation = preview.Orientation,
+        warnings = preview.Warnings
+    });
+});
+
+api.MapPost("/documents/issue", async (
+    IssueDocumentWebRequest req,
+    SessionBoundWorkspace vault,
+    CancellationToken ct) =>
+{
+    var docType = (req.DocumentType ?? string.Empty).Trim();
+    if (string.IsNullOrWhiteSpace(docType))
+        throw new InvalidOperationException("نوع الوثيقة مطلوب.");
+    var key = (req.IdempotencyKey ?? string.Empty).Trim();
+    if (string.IsNullOrWhiteSpace(key))
+        throw new InvalidOperationException("مفتاح منع التكرار مطلوب.");
+
+    var issued = await vault.ExecuteWithRuntimeAsync((runtime, token) =>
+        DocumentGenerationService.IssueOfficialAsync(
+            runtime,
+            new IssueDocumentCommand(
+                docType,
+                req.TemplateId,
+                req.TemplateVersionId,
+                req.TargetId,
+                req.AccountCode,
+                key),
+            token), ct);
+
+    return Results.Ok(new
+    {
+        id = issued.Id.ToString("D"),
+        documentNumber = issued.DocumentNumber,
+        documentType = issued.DocumentType,
+        templateId = issued.TemplateId.ToString("D"),
+        templateVersionId = issued.TemplateVersionId.ToString("D"),
+        sha256 = issued.Sha256,
+        sizeBytes = issued.SizeBytes,
+        status = issued.Status,
+        issuedAtUtcUnixMs = issued.IssuedAtUtcUnixMs,
+        revisesDocumentId = issued.RevisesDocumentId?.ToString("D")
+    });
+});
+
+api.MapGet("/documents/{id:guid}/pdf", async (
+    Guid id,
+    SessionBoundWorkspace vault,
+    CancellationToken ct) =>
+{
+    var doc = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
+    {
+        var item = await runtime.DocumentArchive.GetIssuedDocumentByIdAsync(id, token)
+            ?? throw new KeyNotFoundException("الوثيقة غير موجودة.");
+
+        await runtime.DocumentArchive.AppendEventAsync(new DocumentEventData(
+            Guid.NewGuid(),
+            id,
+            null,
+            DocumentEventTypes.PdfDownloaded,
+            null,
+            runtime.Clock.UtcNow.ToUnixTimeMilliseconds()), token);
+
+        return item;
+    }, ct);
+
+    return Results.File(doc.PdfBytes, "application/pdf", $"{doc.DocumentNumber}.pdf");
+});
+
+api.MapPost("/documents/{id:guid}/revise", async (
+    Guid id,
+    ReviseDocumentWebRequest req,
+    SessionBoundWorkspace vault,
+    CancellationToken ct) =>
+{
+    var reason = (req.RevisionReason ?? string.Empty).Trim();
+    if (string.IsNullOrWhiteSpace(reason))
+        throw new InvalidOperationException("سبب التصحيح مطلوب.");
+    var key = (req.IdempotencyKey ?? string.Empty).Trim();
+    if (string.IsNullOrWhiteSpace(key))
+        throw new InvalidOperationException("مفتاح منع التكرار مطلوب.");
+
+    var revised = await vault.ExecuteWithRuntimeAsync((runtime, token) =>
+        DocumentGenerationService.ReviseOfficialAsync(
+            runtime,
+            new ReviseDocumentCommand(
+                id,
+                req.TemplateVersionId,
+                reason,
+                key),
+            token), ct);
+
+    return Results.Ok(new
+    {
+        id = revised.Id.ToString("D"),
+        documentNumber = revised.DocumentNumber,
+        documentType = revised.DocumentType,
+        sha256 = revised.Sha256,
+        revisesDocumentId = revised.RevisesDocumentId?.ToString("D"),
+        revisionReason = revised.RevisionReason,
+        status = revised.Status
+    });
+});
+
+api.MapGet("/documents/{id:guid}/events", async (
+    Guid id,
+    SessionBoundWorkspace vault,
+    CancellationToken ct) =>
+{
+    var events = await vault.ExecuteWithRuntimeAsync(
+        (runtime, token) => runtime.DocumentArchive.ListEventsForDocumentAsync(id, token), ct);
+
+    return Results.Ok(new { events });
+});
+
+api.MapGet("/documents", async (
+    string? documentType,
+    string? sourceEntityType,
+    string? sourceEntityId,
+    SessionBoundWorkspace vault,
+    CancellationToken ct) =>
+{
+    var docs = await vault.ExecuteWithRuntimeAsync(
+        (runtime, token) => runtime.DocumentArchive.ListIssuedDocumentsAsync(
+            documentType, sourceEntityType, sourceEntityId, token), ct);
+
+    return Results.Ok(new { documents = docs });
 });
 
 // Attachments (schema v20, SEC-06): validated at the API layer; content lives

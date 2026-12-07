@@ -51,12 +51,13 @@ public sealed class SqlitePromoterPaymentChequeRepository(
                 var netLineIds = includedDepositNetLines.Select(item => item.Id).ToArray();
                 var reservedRows = await context.DepositSettlementChequeBatchEvents.AsNoTracking()
                     .Where(item => item.PromoterPaymentBatchId == batch.Id
-                        && netLineIds.Contains(item.PromoterPaymentBatchLineId)
+                        && item.PromoterPaymentBatchLineId.HasValue
+                        && netLineIds.Contains(item.PromoterPaymentBatchLineId.Value)
                         && item.EventType == DepositSettlementChequeBatchEventType.ConsolidatedIntoPromoterBatch)
                     .ToListAsync(token);
                 if (reservedRows.Count != includedDepositNetLines.Length
                     || reservedRows.Select(item => item.PromoterPaymentBatchLineId).Distinct().Count() != includedDepositNetLines.Length
-                    || reservedRows.Any(item => item.PromoterPaymentChequeId is not null))
+                    || reservedRows.Any(item => item.PromoterPaymentChequeId.HasValue))
                     throw new InvalidDataException("Every included net-deposit line must have exactly one valid batch reservation before cheque issue.");
 
                 foreach (var line in includedDepositNetLines)
@@ -280,9 +281,10 @@ public sealed class SqlitePromoterPaymentChequeRepository(
                     var expectedLineIds = approvedNetLines.Select(item => item.Id).ToArray();
                     var reservationEvents = await context.DepositSettlementChequeBatchEvents.AsNoTracking()
                         .Where(item => item.PromoterPaymentBatchId == cheque.BatchId
-                            && expectedLineIds.Contains(item.PromoterPaymentBatchLineId)
+                            && item.PromoterPaymentBatchLineId.HasValue
+                            && expectedLineIds.Contains(item.PromoterPaymentBatchLineId.Value)
                             && item.EventType == DepositSettlementChequeBatchEventType.ConsolidatedIntoPromoterBatch)
-                        .ToDictionaryAsync(item => item.PromoterPaymentBatchLineId, token);
+                        .ToDictionaryAsync(item => item.PromoterPaymentBatchLineId!.Value, token);
 
                     if (reservationEvents.Count != approvedNetLines.Count)
                         throw new InvalidDataException("A cleared promoter cheque has missing or duplicate net-deposit reservation evidence.");

@@ -109,12 +109,110 @@ export interface DocumentTemplateDto {
   updatedAtUtcUnixMs: number;
 }
 
-export interface DocumentRenderResultDto {
-  html?: string;
-  title?: string;
-  fileName?: string;
-  base64Content?: string;
-  contentType?: string;
+export interface DocumentCatalogFieldDto {
+  key: string;
+  label: string;
+}
+
+export interface DocumentCatalogDatasetColumnDto {
+  key: string;
+  header: string;
+  isNumeric: boolean;
+}
+
+export interface DocumentCatalogDatasetDto {
+  datasetKey: string;
+  label: string;
+  columns: DocumentCatalogDatasetColumnDto[];
+}
+
+export interface DocumentCatalogTypeDto {
+  documentType: string;
+  title: string;
+  displayName: string;
+  defaultCategory: DocumentTemplateCategory;
+  defaultPaperSize: 'A4' | 'A5';
+  defaultOrientation: 'Portrait' | 'Landscape';
+  requiresTargetId: boolean;
+  targetKind: string;
+  sourceEntityType: string;
+  requiresAccountCode: boolean;
+  defaultComponentsJson: string;
+  allowedFields: DocumentCatalogFieldDto[];
+  allowedDatasets: DocumentCatalogDatasetDto[];
+}
+
+export type TemplateVersionStatus = 'Draft' | 'Approved' | 'Retired';
+
+export interface DocumentTemplateVersionDto {
+  id: string;
+  templateId: string;
+  versionNumber: number;
+  status: TemplateVersionStatus;
+  documentType: string;
+  title: string;
+  paperSize: 'A4' | 'A5';
+  orientation: 'Portrait' | 'Landscape';
+  componentsJson: string;
+  notes: string | null;
+  createdAtUtcUnixMs: number;
+  approvedAtUtcUnixMs: number | null;
+}
+
+export interface DocumentPreviewResultDto {
+  pdfBase64: string;
+  contentType: string;
+  fileName: string;
+  documentType: string;
+  templateId: string | null;
+  templateVersionId: string | null;
+  templateVersionNumber: number;
+  paperSize: 'A4' | 'A5';
+  orientation: 'Portrait' | 'Landscape';
+  warnings: string[];
+}
+
+export type IssuedDocumentStatus = 'Issued' | 'Superseded';
+
+export interface IssuedDocumentSummaryDto {
+  id: string;
+  documentNumber: string;
+  documentType: string;
+  templateId: string;
+  templateVersionId: string;
+  templateVersionNumber: number;
+  sourceEntityType: string;
+  sourceEntityId: string;
+  accountCode: string | null;
+  sizeBytes: number;
+  sha256: string;
+  status: IssuedDocumentStatus;
+  revisesDocumentId: string | null;
+  revisionReason: string | null;
+  issuedAtUtcUnixMs: number;
+}
+
+export interface IssuedDocumentResultDto {
+  id: string;
+  documentNumber: string;
+  documentType: string;
+  templateId?: string;
+  templateVersionId?: string;
+  sha256: string;
+  sizeBytes?: number;
+  status: IssuedDocumentStatus;
+  issuedAtUtcUnixMs?: number;
+  revisesDocumentId: string | null;
+  revisionReason?: string | null;
+}
+
+export interface DocumentEventDto {
+  id: string;
+  issuedDocumentId: string | null;
+  templateVersionId: string | null;
+  eventType: string;
+  detail: string | null;
+  occurredAtUtcUnixMs: number;
 }
 
 export interface TreasuryStatementLineDto {

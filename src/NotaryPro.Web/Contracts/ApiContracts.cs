@@ -324,21 +324,36 @@ public sealed record UpdateDocumentTemplateWebRequest(
     string? BodyHtml,
     bool? IsActive);
 
-public sealed record DocumentRenderWebRequest(
-    string? ContextType,
-    string? TargetId,
+public sealed record CreateTemplateVersionWebRequest(
+    string? DocumentType,
+    string? Title,
+    string? PaperSize,
+    string? Orientation,
+    string? ComponentsJson,
+    string? Notes);
+
+public sealed record PreviewDocumentWebRequest(
+    string? DocumentType,
+    Guid? TemplateId,
+    Guid? TemplateVersionId,
+    string? DraftComponentsJson,
+    string? PaperSize,
+    string? Orientation,
+    Guid? TargetId,
+    string? AccountCode);
+
+public sealed record IssueDocumentWebRequest(
+    string? DocumentType,
+    Guid? TemplateId,
+    Guid? TemplateVersionId,
+    Guid? TargetId,
     string? AccountCode,
-    string? Format);
+    string? IdempotencyKey);
 
-public sealed record DocumentRenderHtmlResponse(
-    string Html,
-    string Title,
-    string FileName);
-
-public sealed record DocumentRenderFileResponse(
-    string FileName,
-    string Base64Content,
-    string ContentType);
+public sealed record ReviseDocumentWebRequest(
+    Guid? TemplateVersionId,
+    string? RevisionReason,
+    string? IdempotencyKey);
 
 public sealed record TreasuryStatementLineDto(
     string Id,

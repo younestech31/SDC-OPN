@@ -9,6 +9,14 @@
     <InternalsVisibleTo Include="NotaryPro.Domain.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="QuestPDF" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="Documents\Fonts\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\NotaryPro.Domain\NotaryPro.Domain.csproj" />
     <ProjectReference Include="..\NotaryPro.Application\NotaryPro.Application.csproj" />
     <ProjectReference Include="..\NotaryPro.Infrastructure\NotaryPro.Infrastructure.csproj" />

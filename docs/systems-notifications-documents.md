@@ -85,15 +85,13 @@ NuGet خارجية.
 **6 قوالب مبذورة**: `client-statement`, `file-statement`, `treasury-statement`,
 `balance-letter`, `promoter-report`, `deposit-notice`.
 
-### لغة القوالب (`DocumentTemplateRenderer`)
-- `{{path.to.value}}` — قيمة نصية مُهرَّبة HTML (الغياب → `—`).
-- `{{#each entries}} … {{/each}}` — حلقة على قائمة؛ داخلها `{{index}}` ترقيم
-  تصاعدي ومتغيرات الصف.
-- لا تُنفَّذ أي أكواد — القوالب بيانات فقط (آمنة).
+#### مخطط المكوّنات المقنّن وإصداراتها (`RegulatedTemplateSchema` — v21)
+- استُبدل تحرير HTML المفتوح وتصدير DOCX (`MinimalDocxWriter` و`DocumentTemplateRenderer` محذوفان) بمخطط مكوّنات مقنّن (AST JSON: `Header`, `Paragraph`, `Field`, `Dataset` / `Table`, `List`, `Divider`, `SignatureBlock`, `Footer`) مع قوائم بيضاء للحقول ومجموعات البيانات ورفض أي `<script>` أو `<iframe>` أو معالجات حدث.
+- كل قالب يحفظ إصداراته في `document_template_versions` بحالات `Draft` / `Approved` / `Retired` مع حماية الإصدارات المعتمدة بمحفّزات SQLite.
 
 ### سياقات البيانات (`DocumentContextBuilder`)
 القالب **ينسّق فقط**؛ كل القيم (مبالغ مفصولة، تواريخ `dd/MM/yyyy`, تسميات عربية)
-تُبنى في الخادم من البيانات الحيّة — أي قالب يقبل أي سياق:
+تُبنى في الخادم من البيانات الحيّة — مع ربط كل نوع وثيقة بسياقه المحدّد:
 
 | السياق | الهدف | المحتوى |
 |---|---|---|
@@ -104,54 +102,45 @@ NuGet خارجية.
 | `promoter-report` | دفعة | بنود + بيانات الشيك |
 | `deposit-notice` | وديعة | أصل/ضريبة/صافي + حالة |
 
-ترويسة كل وثيقة: اسم المكتب والموثق والنواة والعنوان من **إعدادات المكتب** (MVP-01).
+ترويسة كل وثيقة: اسم المكتب والموثق والولاية والعنوان والرقم الجبائي من **إعدادات المكتب** (مطلوب للإصدار الرسمي عبر `DocumentValidator`).
 
-### التصدير DOCX (`MinimalDocxWriter`)
-- محوّل HTML مُتحكَّم به → WordprocessingML داخل ZIP (BCL فقط: `System.IO.Compression`).
-- يدعم: عناوين، فقرات، **جداول بتظليل رأس**, قوائم نقطية، تمييز/مائل/تسطير،
-  **اتجاه RTL (`w:bidi`/`w:rtl`)** لكل فقرة، مقاسات A4/A5 طولي/عرضي.
-- الحزمة تبدأ بـ `PK` وتحتوي `[Content_Types].xml`, `_rels/.rels`, `word/document.xml`.
+### محرّك التوليد والأرشفة (`QuestPdfDocumentRenderer` + `DocumentGenerationService`)
+- توليد PDF محلي دون اتصال عبر `QuestPDF 2026.9.2` وخطوط `IBM Plex Sans Arabic / Mono` المضمّنة (`OFL-1.1`).
+- عزل BiDi (`\u2066...\u2069`)، مقاسات `A4`/`A5` طولي وعرضي، وتكرار رؤوس الجداول متعددة الصفحات.
+- كل إصدار رسمي يحفظ في `issued_documents` كـ BLOB مع بصمة `SHA-256`، `data_snapshot_json`، `idempotency_key` فريد، وسلسلة تصحيحات مرتبطة (`Superseded` + `revises_document_id`) وسجل `document_events`.
 
 ### الواجهة البرمجية
 | Endpoint | الوصف |
 |---|---|
-| `GET /api/templates` | كل القوالب |
-| `GET /api/templates/{id}` | قالب واحد |
-| `POST /api/templates` | إنشاء/تعديل (ترميز فريد، إصدار +1) |
-| `DELETE /api/templates/{id}` | حذف |
-| `POST /api/templates/{id}/render` | `{contextType, targetId?, accountCode?, format: html\|docx}` |
+| `GET /api/documents/catalog` | كتالوج القوالب الـ6 والحقول المسموحة في AST |
+| `GET /api/templates` و`GET/POST /api/templates/{id}/versions` و`POST /api/templates/versions/{versionId}/approve` | استعراض القوالب وإدارة مسودات AST واعتمادها |
+| `POST /api/documents/preview` | معاينة PDF حية غير رسمية (`pdfBase64`) |
+| `POST /api/documents/issue` | إصدار PDF رسمي ذري مع `idempotencyKey` وأرشفة |
+| `GET /api/documents` و`GET /api/documents/{id}/pdf` و`GET /api/documents/{id}/events` | الأرشيف، تنزيل PDF الرسمي، وسجل الأحداث |
+| `POST /api/documents/{id}/revise` | إصدار نسخة مصحّحة مرتبطة بالسابقة مع سبب إلزامي |
+| `POST /api/templates/{id}/render` | متوقفة — تعيد `410 Gone` |
 
 ### الواجهة الرسومية — الوحدة الثامنة «الوثائق»
 `src/components/sections/DocumentStudioSection.tsx`:
-- مكتبة قوالب (فئة، رمز، إصدار، مقاس، حالة) + إنشاء/حذف/تفعيل.
-- محرّر HTML مع **لوحة إدراج المتغيرات** حسب السياق.
-- اختيار سياق + هدف (زبون/ملف/حساب/دفعة/وديعة) من لقطة المساحة.
-- معاينة A4 حيّة داخل iframe، **طباعة/PDF** عبر المتصفح، **تنزيل DOCX**.
+- مكتبة القوالب الستة + محرر AST مقنّن مع أزرار إدراج المكوّنات والحقول والبيانات وإدارة مسودات/اعتماد الإصدارات.
+- اختيار نوع الوثيقة والهدف من لقطة المساحة.
+- معاينة PDF رسمية/مسودة داخل `iframe` عبر Blob URL، إصدار رسمي غير قابل للتعديل مع `idempotencyKey`، وجدول أرشيف الصادرين مع تنزيل PDF وعرض الأحداث وإصدار تصحيح مرتبط.
 
 ---
 
 ## 3. الاختبارات
 
-`tests/NotaryPro.Domain.Tests/Acceptance/NotificationAndDocumentSystemTests.cs`
-(7 حقائق):
-1. قاعدة جديدة تُبذور بـ6 قوالب.
-2. CRUD + بحث بالرمز (case-insensitive) على مستودع القوالب.
-3. محرّك القوالب: تعويض + هروب HTML + حلقات + غياب → `—`.
-4. تغليف الصفحة A4: ترويسة المكتب + لا مرسلات متبقية.
-5. DOCX: حزمة ZIP صالحة + `word/document.xml` + جداول RTL.
-6. محرك الإشعارات: مساحة جديدة صامتة + رصيد سالب → إشعار `Critical`.
-7. المواءمة: تكرار مستحيل، ثبات زمن الإنشاء، بقاء القراءة، تنقية المحلول.
-
-الأرقام: `SqliteSchemaMigrationTests` و`SqliteOpnLedgerRepositoryTests`
-مثبّتة على **19** مع كائنات v19 (جدولان + محفّز + 6 قوالب).
+- `tests/NotaryPro.Domain.Tests/Acceptance/NotificationAndDocumentSystemTests.cs`: محرك الإشعارات الـ12 وبذر القوالب الستة وإصداراتها الأولية.
+- `tests/NotaryPro.Domain.Tests/Documents/DocumentEngineAndArchiveTests.cs`: أمان AST، التوليد المضمّن لجميع الأنواع الستة، المقاسات وتعدد الصفحات، بوابات المدقّق، عدم التكرار، التصحيحات، محفّزات الثبات، النسخ/الاستعادة، واختبارات HTTP الكاملة متضمنة `410 Gone`.
+- `tests/NotaryPro.Domain.Tests/Acceptance/FinR01CrossWorkflowRegressionTests.cs`: حزمة التراجع المالية العابرة للمسارات (`FIN-01..17`).
+- `SqliteSchemaMigrationTests` مثبتة على المخطط **v21** (متضمنة جداول ومحفّزات الوثائق والمرفقات والترقيات).
 
 ---
 
 ## 4. حدود معروفة (مقصودة)
 
-- القواعد ثابتة في الكود (`NotificationEngine`) — لا واجهة تحرير قواعد بعد.
-- التصدير PDF يتم عبر متصفح الجهاز (طباعة)، لا مولّد PDF خادمي.
-- محرّر القوالب HTML مبسّط (لا معاينات WYSIWYG) — للمحترفين عبر لوحة المتغيرات.
+- قواعد الإشعارات ثابتة في الكود (`NotificationEngine`) — لا واجهة تحرير قواعد بعد.
+- بصمة `SHA-256` تثبت تطابق ملف PDF ولا تغني عن التوقيع الرقمي بشهادة قانونية مستقلة.
 - إشعارات الجلسة (اقتراب الانتهاء) مسؤولية العميل ولم تُربط بعد بالجرس.
 
 ---
@@ -169,12 +158,12 @@ NuGet خارجية.
   أيقونة + عنوان + رسالة + زر إغلاق، `aria-live` (`alert` للأخطاء)، دخول متحرك CSS.
 - **الربط التلقائي** في `src/api/client.ts` (`request`):
   - كل **mutation ناجح** (POST/PUT/DELETE) → toast نجاح بعنوان مشتق من الطرفية
-    (`تم الحفظ/الحذف/التحديث/الاعتماد/الإلغاء…`).
+    (`تم الحفظ/الحذف/التحديث/الاعتماد/الإصدار/إصدار التصحيح…`).
   - كل **فشل mutation** → `toast.error('تعذّرت العملية', رسالة الخادم)` ثم يُرمى الاستثناء
     كسابق (معالجات `onError` في الأقسام تعمل كما كانت).
   - **كتم** (`isSilentUrl`): `auth/init` و`auth/unlock` (النوافذ تعرض أخطاءها)،
-    كل `/notifications` (الجرس يعرض نتيجته)، وأي طلب ينتهي بـ `/render` (معاينة حية).
+    كل `/notifications` (الجرس يعرض نتيجته)، وطلب `/api/documents/preview` (معاينة PDF حية).
   - الاستعلامات GET صامتة دائمًا.
 - **API برمجي** للأزرار: `toast.success/error/warning/info(title, message?)`.
-- **الاختبارات** `src/__tests__/interactive-toasts.test.ts` (6 حقائق): الطابور + حد 4،
-  الانتهاء/التوقف-الترجيع، نجاح الحفظ، عنوان الحذف، خطأ الخادم، وصمت GET/الجرس/render/unlock.
+- **الاختبارات** `src/__tests__/interactive-toasts.test.ts`: الطابور + حد 4،
+  الانتهاء/التوقف-الترجيع، نجاح الحفظ والإصدار، عنوان الحذف، خطأ الخادم، وصمت GET/الجرس/`/api/documents/preview`/unlock.

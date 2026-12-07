@@ -51,9 +51,9 @@ public sealed class HistoricalReleaseRestoreTests
             using (var command = direct.CreateCommand())
             {
                 command.CommandText = "PRAGMA user_version;";
-                Assert.Equal(20, Convert.ToInt32(command.ExecuteScalar()));
+                Assert.Equal(SqliteOfficeDatabase.CurrentSchemaVersion, Convert.ToInt32(command.ExecuteScalar()));
                 command.CommandText = "SELECT COUNT(*) FROM schema_migrations;";
-                Assert.Equal(19L, Convert.ToInt64(command.ExecuteScalar()));
+                Assert.Equal((long)(SqliteOfficeDatabase.CurrentSchemaVersion - 1), Convert.ToInt64(command.ExecuteScalar()));
             }
 
             var target = Path.Combine(root, "office.db");
@@ -77,7 +77,7 @@ public sealed class HistoricalReleaseRestoreTests
             using (var command = connection.CreateCommand())
             {
                 command.CommandText = "PRAGMA user_version;";
-                Assert.Equal(20, Convert.ToInt32(command.ExecuteScalar()));
+                Assert.Equal(SqliteOfficeDatabase.CurrentSchemaVersion, Convert.ToInt32(command.ExecuteScalar()));
                 if (version >= 19)
                 {
                     command.CommandText = "SELECT COUNT(*) FROM document_templates WHERE code = 'client-statement' AND name = 'SYN-HIST-CUSTOM';";
