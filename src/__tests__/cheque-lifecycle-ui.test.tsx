@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkspaceSnapshotDto } from '../types/compta.js';
 import { comptaApi } from '../api/client.js';
+import { clearToasts, getToastSnapshot } from '../toast/toastStore.js';
 
 vi.mock('../components/sections/SubledgerAndLoansSection.js', () => ({ SubledgerAndLoansSection: () => null }));
 import { ChequesSection } from '../components/sections/ChequesSection.js';
@@ -31,7 +32,7 @@ describe('cheque lifecycle UI', () => {
     container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
     await act(async () => root.render(<ChequesSection snapshot={snapshot} onUpdated={onUpdated} onError={onError} />));
   });
-  afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); });
+  afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals(); clearToasts(); });
   const choose = async (label: string) => {
     await act(async () => (container.querySelector(`button[aria-label="${label}"]`) as HTMLButtonElement).click());
   };
@@ -90,6 +91,18 @@ describe('cheque lifecycle UI', () => {
     await act(async () => eventSelect().closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
     expect(onError).toHaveBeenCalledWith(expect.stringContaining('لا تكرر الطلب قبل تحديث البيانات'));
     expect(onError).toHaveBeenCalledWith(expect.stringContaining('استجابة مفقودة'));
+  });
+
+  it('does not announce success or clear inputs after a malformed success response', async () => {
+    onError.mockClear(); onUpdated.mockClear(); clearToasts();
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 200 })));
+    await choose('اختيار شيك قرض وارد SYN-INC-1');
+    await act(async () => { const select = eventSelect(); select.value = 'Deposited'; select.dispatchEvent(new Event('change', { bubbles: true })); });
+    await act(async () => eventSelect().closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(onUpdated).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledWith(expect.stringContaining('لا تكرر الطلب'));
+    expect(eventSelect().value).toBe('Deposited');
+    expect(getToastSnapshot()).toHaveLength(0);
   });
 
   it('blocks a previously selected event after a snapshot changes its current status', async () => {

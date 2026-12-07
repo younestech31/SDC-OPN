@@ -112,6 +112,33 @@ async function request<T>(url: string, options: RequestInit & { silent?: boolean
   }
 }
 
+// These financial screens report their result inline. Validate the envelope
+// before they clear forms or announce success; a malformed reply remains an
+// unknown outcome, not evidence that the server rolled back the operation.
+const workspaceArrays: (keyof WorkspaceSnapshotDto)[] = [
+  'accounts', 'opnLedgerEntries', 'sdcLedgerEntries', 'statements', 'parties',
+  'partyFileRoles', 'sdcSourceReceipts', 'sdcAllocationHolds', 'sdcClientEntries',
+  'clientBalances', 'incomingLoanCheques', 'officeDeposits', 'promoterBatches',
+  'officeFiles', 'cashMovements', 'officeParties',
+];
+
+function requestFinancialSnapshot(url: string, options: RequestInit, requireId: true): Promise<{ id: string; snapshot: WorkspaceSnapshotDto }>;
+function requestFinancialSnapshot(url: string, options: RequestInit, requireId: false): Promise<{ snapshot: WorkspaceSnapshotDto }>;
+async function requestFinancialSnapshot(url: string, options: RequestInit, requireId: boolean): Promise<{ id?: string; snapshot: WorkspaceSnapshotDto }> {
+  const result = await request<unknown>(url, { ...options, silent: true });
+  const envelope = result && typeof result === 'object' ? result as Record<string, unknown> : null;
+  const snapshot = envelope?.snapshot && typeof envelope.snapshot === 'object'
+    ? envelope.snapshot as Record<string, unknown> : null;
+  const kpis = snapshot?.kpis && typeof snapshot.kpis === 'object' ? snapshot.kpis as Record<string, unknown> : null;
+  if (!snapshot || workspaceArrays.some(key => !Array.isArray(snapshot[key])) ||
+      !kpis || !['totalFiles', 'openFiles', 'totalMovements'].every(key => Number.isSafeInteger(kpis[key])) ||
+      !snapshot.officeProfile || typeof snapshot.officeProfile !== 'object' || Array.isArray(snapshot.officeProfile) ||
+      (requireId && (typeof envelope?.id !== 'string' || !envelope.id.trim()))) {
+    throw new Error('تعذر تأكيد استجابة العملية المالية.');
+  }
+  return result as { id?: string; snapshot: WorkspaceSnapshotDto };
+}
+
 export interface BackupDownloadResult {
   fileName: string;
   sizeBytes: number;
@@ -251,26 +278,26 @@ export const comptaApi = {
     chequeId: string,
     body: { eventType: string; reference?: string; notes?: string; sdcLedgerEntryId?: string }
   ) =>
-    request<{ id: string; snapshot: WorkspaceSnapshotDto }>(`/api/loan-cheques/${chequeId}/events`, {
+    requestFinancialSnapshot(`/api/loan-cheques/${chequeId}/events`, {
       method: 'POST',
       body: JSON.stringify(body),
-    }),
+    }, true),
 
   // Deposits & Tax & Settlements
   recordDeposit: (body: Record<string, string>) =>
-    request<{ id: string; snapshot: WorkspaceSnapshotDto }>('/api/deposits', { method: 'POST', body: JSON.stringify(body) }),
+    requestFinancialSnapshot('/api/deposits', { method: 'POST', body: JSON.stringify(body) }, true),
   verifyDepositTax: (depositId: string, body: Record<string, string>) =>
-    request<{ id: string; snapshot: WorkspaceSnapshotDto }>(`/api/deposits/${depositId}/verify-tax`, {
+    requestFinancialSnapshot(`/api/deposits/${depositId}/verify-tax`, {
       method: 'POST',
       body: JSON.stringify(body),
-    }),
+    }, true),
   prepareSettlement: (depositId: string) =>
-    request<{ id: string; snapshot: WorkspaceSnapshotDto }>(`/api/deposits/${depositId}/prepare-settlement`, { method: 'POST' }),
+    requestFinancialSnapshot(`/api/deposits/${depositId}/prepare-settlement`, { method: 'POST' }, true),
   recordSettlementChequeEvent: (chequeId: string, body: Record<string, string>) =>
-    request<{ id: string; snapshot: WorkspaceSnapshotDto }>(`/api/settlement-cheques/${chequeId}/events`, {
+    requestFinancialSnapshot(`/api/settlement-cheques/${chequeId}/events`, {
       method: 'POST',
       body: JSON.stringify(body),
-    }),
+    }, true),
 
   // Promoter Eligibility, Batches, Cheques & Report
   extractPromoterEligibility: (body: { promoterPartyId: string; periodStart: string; periodEnd: string }) =>
@@ -279,32 +306,32 @@ export const comptaApi = {
       body: JSON.stringify(body),
     }),
   createPromoterBatch: (body: { promoterPartyId: string; periodStart: string; periodEnd: string; selectedCandidateKeys: string[] }) =>
-    request<{ id: string; snapshot: WorkspaceSnapshotDto }>('/api/promoter/batches', { method: 'POST', body: JSON.stringify(body) }),
+    requestFinancialSnapshot('/api/promoter/batches', { method: 'POST', body: JSON.stringify(body) }, true),
   reviewPromoterBatchLine: (
     batchId: string,
     body: { lineId: string; lineKind: 'Allocation' | 'DepositNet'; decision: 'Included' | 'Excluded' | 'Deferred'; proposedAmount?: string; reason?: string }
   ) =>
-    request<{ snapshot: WorkspaceSnapshotDto }>(`/api/promoter/batches/${batchId}/review-line`, {
+    requestFinancialSnapshot(`/api/promoter/batches/${batchId}/review-line`, {
       method: 'POST',
       body: JSON.stringify(body),
-    }),
+    }, false),
   approvePromoterBatch: (batchId: string) =>
-    request<{ snapshot: WorkspaceSnapshotDto }>(`/api/promoter/batches/${batchId}/approve`, { method: 'POST' }),
+    requestFinancialSnapshot(`/api/promoter/batches/${batchId}/approve`, { method: 'POST' }, false),
   cancelPromoterBatch: (batchId: string) =>
-    request<{ snapshot: WorkspaceSnapshotDto }>(`/api/promoter/batches/${batchId}/cancel`, { method: 'POST' }),
+    requestFinancialSnapshot(`/api/promoter/batches/${batchId}/cancel`, { method: 'POST' }, false),
   issuePromoterCheque: (batchId: string, body: { chequeNumber: string; chequeDate: string }) =>
-    request<{ id: string; snapshot: WorkspaceSnapshotDto }>(`/api/promoter/batches/${batchId}/issue-cheque`, {
+    requestFinancialSnapshot(`/api/promoter/batches/${batchId}/issue-cheque`, {
       method: 'POST',
       body: JSON.stringify(body),
-    }),
+    }, true),
   recordPromoterChequeEvent: (
     chequeId: string,
     body: { eventType: string; evidenceReference?: string; notes?: string; treasuryLedgerEntryId?: string }
   ) =>
-    request<{ id: string; snapshot: WorkspaceSnapshotDto }>(`/api/promoter/cheques/${chequeId}/events`, {
+    requestFinancialSnapshot(`/api/promoter/cheques/${chequeId}/events`, {
       method: 'POST',
       body: JSON.stringify(body),
-    }),
+    }, true),
   getPromoterReport: (batchId: string) =>
     request<{ report: PromoterReportSnapshotDto }>(`/api/promoter/batches/${batchId}/report`),
 

@@ -1,3 +1,4 @@
+import { financialMutationError } from '../../utils/financialMutationError.js';
 import React, { useMemo, useState } from 'react';
 import { comptaApi } from '../../api/client.js';
 import type { LoanChequeEventType, PartyType, WorkspaceSnapshotDto } from '../../types/compta.js';
@@ -238,7 +239,7 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, mode = 'cl
       setCollectSdcReceiptId('');
       onUpdated(res.snapshot, `تم تحديث دورة شيك القرض إلى: ${LABELS.loanEvent[eventType]}`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر تنفيذ الانتقال في دورة الشيك.');
+      onError(financialMutationError(err, 'تعذر تنفيذ الانتقال في دورة الشيك.'));
     } finally {
       setBusy(false);
     }
