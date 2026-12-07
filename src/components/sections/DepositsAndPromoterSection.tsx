@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { comptaApi } from '../../api/client.js';
 import type {
@@ -12,15 +12,19 @@ import type {
 import { LABELS, formatDateFr, formatDzdCurrency, formatInteger, isolateLtr, monthStartIso, todayIso } from '../../utils/format.js';
 import { AmountInput, CodeValue, DateValue, DzdAmount } from '../BidiPrimitives.js';
 import { PromoterReportModal } from '../PromoterReportModal.js';
+import { isUnsettledDepositStatus } from '../../utils/workspaceIndicators.js';
 
 interface Props {
   snapshot: WorkspaceSnapshotDto;
   mode: 'deposits' | 'promoter';
+  navigation?: { mode: 'deposits' | 'promoter'; sequence: number } | null;
   onUpdated: (snapshot: WorkspaceSnapshotDto, msg: string) => void;
   onError: (err: string) => void;
 }
 
-export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, onUpdated, onError }) => {
+export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, navigation, onUpdated, onError }) => {
+  const [worklistFilter, setWorklistFilter] = useState<'all' | 'actionable'>(navigation?.mode === mode ? 'actionable' : 'all');
+  const worklistRef = useRef<HTMLSelectElement>(null);
   // --- Deposits & Tax & Settlement state ---
   const [depAccount, setDepAccount] = useState<AccountCode>('SDC');
   const [depFileId, setDepFileId] = useState('');
@@ -71,6 +75,19 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
   const [printReport, setPrintReport] = useState<PromoterReportSnapshotDto | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    if (!navigation || navigation.mode !== mode) return;
+    setWorklistFilter('actionable');
+    setSelectedDepositId(''); setSelectedSettlementChequeId('');
+    setSelectedBatchId(''); setSelectedLineId('');
+    worklistRef.current?.focus();
+  }, [navigation, mode]);
+
+  const visibleDeposits = useMemo(() => worklistFilter === 'all' ? snapshot.officeDeposits
+    : snapshot.officeDeposits.filter((deposit) => isUnsettledDepositStatus(deposit.status)), [snapshot.officeDeposits, worklistFilter]);
+  const visibleBatches = useMemo(() => worklistFilter === 'all' ? snapshot.promoterBatches
+    : snapshot.promoterBatches.filter((batch) => batch.status === 'Draft'), [snapshot.promoterBatches, worklistFilter]);
+
   // Available SDC source receipts for deposit (unallocated, unheld, not linked to loan cheque or another deposit)
   const unusedSdcReceiptsForDeposit = useMemo(
     () =>
@@ -85,8 +102,8 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
   );
 
   const selectedDeposit = useMemo(
-    () => snapshot.officeDeposits.find((d) => d.id === selectedDepositId) ?? snapshot.officeDeposits[0] ?? null,
-    [snapshot.officeDeposits, selectedDepositId]
+    () => visibleDeposits.find((d) => d.id === selectedDepositId) ?? (worklistFilter === 'all' ? visibleDeposits[0] : null) ?? null,
+    [visibleDeposits, selectedDepositId, worklistFilter]
   );
 
   const selectedSettlementCheque = useMemo(
@@ -110,8 +127,8 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
   }, [selectedSettlementCheque, snapshot]);
 
   const selectedBatch = useMemo(
-    () => snapshot.promoterBatches.find((b) => b.id === selectedBatchId) ?? snapshot.promoterBatches[0] ?? null,
-    [snapshot.promoterBatches, selectedBatchId]
+    () => visibleBatches.find((b) => b.id === selectedBatchId) ?? (worklistFilter === 'all' ? visibleBatches[0] : null) ?? null,
+    [visibleBatches, selectedBatchId, worklistFilter]
   );
 
   const selectedBatchLine = useMemo(
@@ -485,6 +502,17 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
             </button>
           </form>
 
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#475569]">
+            تصفية الودائع
+            <select ref={worklistRef} value={worklistFilter} onChange={(event) => {
+              setWorklistFilter(event.target.value as 'all' | 'actionable');
+              setSelectedDepositId(''); setSelectedSettlementChequeId('');
+            }} className="h-8 px-2 border border-[#CBD5E1] rounded-lg bg-white">
+              <option value="all">كل الودائع</option>
+              <option value="actionable">غير المسوّاة</option>
+            </select>
+          </label>
+          {worklistFilter === 'actionable' && <p className="text-xs text-[#475569]">اختر وديعة من النتائج لعرض إجراءاتها.</p>}
           <div className="overflow-x-auto border border-[#E2E8F0] rounded-lg max-h-52 overflow-y-auto">
             <table className="w-full text-xs text-right border-collapse">
               <thead className="bg-slate-50 text-[#475569] border-b border-[#E2E8F0] sticky top-0">
@@ -500,7 +528,8 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                 </tr>
               </thead>
               <tbody>
-                {snapshot.officeDeposits.map((d) => (
+                {visibleDeposits.length === 0 && <tr><td colSpan={8} className="p-4 text-center text-[#64748B]">لا توجد ودائع مطابقة للمرشح.</td></tr>}
+                {visibleDeposits.map((d) => (
                   <tr
                     key={d.id}
                     onClick={() => setSelectedDepositId(d.id)}
@@ -508,7 +537,9 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                       selectedDeposit?.id === d.id ? 'bg-blue-50/70' : ''
                     }`}
                   >
-                    <td className="p-2 font-bold"><CodeValue value={d.reference} /></td>
+                    <td className="p-2 font-bold"><button type="button" onClick={() => { setSelectedDepositId(d.id); setSelectedSettlementChequeId(''); }}
+                      aria-label={`اختيار الوديعة ${d.reference}`} aria-pressed={selectedDeposit?.id === d.id}
+                      className="underline rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#203A5C]"><CodeValue value={d.reference} /></button></td>
                     <td className="p-2"><CodeValue value={d.accountCode} /></td>
                     <td className="p-2"><CodeValue value={d.officeFileReference} /></td>
                     <td className="p-2">{d.rightsHolderName}</td>
@@ -929,18 +960,31 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="border border-[#E2E8F0] rounded-lg overflow-hidden">
             <div className="px-3 py-2 bg-slate-50 border-b border-[#E2E8F0] text-xs font-bold">سجل دفعات المرقّين</div>
+            <label className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-[#475569]">
+              تصفية الدفعات
+              <select ref={worklistRef} value={worklistFilter} onChange={(event) => {
+                setWorklistFilter(event.target.value as 'all' | 'actionable');
+                setSelectedBatchId(''); setSelectedLineId('');
+              }} className="h-8 px-2 border border-[#CBD5E1] rounded-lg bg-white">
+                <option value="all">كل الدفعات</option>
+                <option value="actionable">المسودات فقط</option>
+              </select>
+            </label>
+            {worklistFilter === 'actionable' && <p className="px-3 pb-2 text-xs text-[#475569]">اختر مسودة من النتائج لعرض إجراءاتها.</p>}
             <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
-              {snapshot.promoterBatches.length === 0 ? (
-                <div className="p-4 text-xs text-center text-[#64748B]">لا توجد دفعات مسجلة بعد.</div>
+              {visibleBatches.length === 0 ? (
+                <div className="p-4 text-xs text-center text-[#64748B]">لا توجد دفعات مطابقة للمرشح.</div>
               ) : (
-                snapshot.promoterBatches.map((b) => (
-                  <div
+                visibleBatches.map((b) => (
+                  <button
                     key={b.id}
+                    type="button"
+                    aria-pressed={selectedBatch?.id === b.id}
                     onClick={() => {
                       setSelectedBatchId(b.id);
                       setSelectedLineId('');
                     }}
-                    className={`p-3 text-xs cursor-pointer hover:bg-slate-50 ${
+                    className={`w-full text-right p-3 text-xs cursor-pointer hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#203A5C] ${
                       selectedBatch?.id === b.id ? 'bg-blue-50/70' : ''
                     }`}
                   >
@@ -959,7 +1003,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                         شيك <CodeValue value={`#${b.cheque.chequeNumber}`} className="font-semibold" /> ({LABELS.chequeLifecycle[b.cheque.currentStatus]})
                       </div>
                     )}
-                  </div>
+                  </button>
                 ))
               )}
             </div>

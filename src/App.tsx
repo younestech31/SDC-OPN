@@ -15,7 +15,8 @@ import {
   WalletCards,
 } from 'lucide-react';
 import { comptaApi, hasSessionToken, setSessionToken } from './api/client.js';
-import type { WorkspaceSnapshotDto } from './types/compta.js';
+import type { AccountCode, WorkspaceSnapshotDto } from './types/compta.js';
+import { selectWorkspaceIndicators } from './utils/workspaceIndicators.js';
 import { formatInteger } from './utils/format.js';
 import { DzdAmount } from './components/BidiPrimitives.js';
 import { PassphraseModal } from './components/PassphraseModal.js';
@@ -40,6 +41,8 @@ export function App() {
   const [unlocked, setUnlocked] = useState(false);
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshotDto | null>(null);
   const [activeTab, setActiveTab] = useState<ActiveTab>('treasury');
+  const [worklistNavigation, setWorklistNavigation] = useState<{ mode: 'deposits' | 'promoter'; sequence: number } | null>(null);
+  const [treasuryNavigation, setTreasuryNavigation] = useState<{ account: AccountCode | 'all'; pendingOnly: boolean; sequence: number }>({ account: 'all', pendingOnly: false, sequence: 0 });
   const [showBackupModal, setShowBackupModal] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string>('جاهز للعمل.');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -157,8 +160,16 @@ export function App() {
     );
   }
 
-  const opnAccount = snapshot.accounts.find((a) => a.code === 'OPN');
-  const sdcAccount = snapshot.accounts.find((a) => a.code === 'SDC');
+  const indicators = selectWorkspaceIndicators(snapshot);
+  const openTreasury = (account: AccountCode, pendingOnly: boolean) => {
+    setTreasuryNavigation((previous) => ({ account, pendingOnly, sequence: previous.sequence + 1 }));
+    setActiveTab('treasury');
+  };
+
+  const openWorklist = (mode: 'deposits' | 'promoter') => {
+    setWorklistNavigation((previous) => ({ mode, sequence: (previous?.sequence ?? 0) + 1 }));
+    setActiveTab(mode === 'promoter' ? 'promoters' : 'deposits');
+  };
 
   const navTabs: Array<{ id: ActiveTab; label: string; icon: React.ReactNode }> = [
     { id: 'treasury', label: 'الخزينة والحسابات', icon: <Banknote className="w-4 h-4" /> },
@@ -253,6 +264,7 @@ export function App() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
+                aria-current={active ? 'page' : undefined}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   active
                     ? 'bg-[#203A5C] text-white'
@@ -279,25 +291,29 @@ export function App() {
 
         {/* Top KPI Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-          <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
-            <div className="text-xs text-[#64748B]">رصيد حساب المكتب (OPN)</div>
-            <div className="text-lg font-bold text-[#203A5C] tabular-nums mt-1">
-              <DzdAmount centimes={opnAccount?.balanceCentimes ?? 0} withCurrency />
-            </div>
-            <div className="text-[11px] text-[#64748B] mt-1 tabular-nums">
-              مرحّل: {formatInteger(opnAccount?.postedCount ?? 0)} | معلق: {formatInteger(opnAccount?.pendingCount ?? 0)}
-            </div>
-          </div>
-
-          <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
-            <div className="text-xs text-[#64748B]">رصيد حساب الزبائن (SDC)</div>
-            <div className="text-lg font-bold text-[#203A5C] tabular-nums mt-1">
-              <DzdAmount centimes={sdcAccount?.balanceCentimes ?? 0} withCurrency />
-            </div>
-            <div className="text-[11px] text-[#64748B] mt-1 tabular-nums">
-              مرحّل: {formatInteger(sdcAccount?.postedCount ?? 0)} | معلق: {formatInteger(sdcAccount?.pendingCount ?? 0)}
-            </div>
-          </div>
+          {(['OPN', 'SDC'] as const).map((code) => {
+            const account = indicators.accounts[code];
+            return (
+              <div key={code} className="bg-white border border-[#E2E8F0] rounded-xl p-4">
+                <button type="button" onClick={() => openTreasury(code, false)}
+                  className="w-full text-right rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#203A5C]"
+                  aria-label={`عرض دفتر حساب ${code}`}>
+                  <span className="block text-xs text-[#64748B]">{code === 'OPN' ? 'رصيد حساب المكتب (OPN)' : 'رصيد حساب الزبائن (SDC)'}</span>
+                  <span className="block text-lg font-bold text-[#203A5C] tabular-nums mt-1">
+                    {account ? <DzdAmount centimes={account.balanceCentimes} withCurrency /> : 'غير متاح'}
+                  </span>
+                </button>
+                <div className="text-[11px] text-[#64748B] mt-1 tabular-nums">
+                  مرحّل: {account ? formatInteger(account.postedCount) : 'غير متاح'} |{' '}
+                  <button type="button" onClick={() => openTreasury(code, true)}
+                    className="underline rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#203A5C]"
+                    aria-label={`عرض حركات ${code} بانتظار الإثبات من أحدث 500 حركة`}>
+                    بانتظار الإثبات: {account ? formatInteger(account.pendingCount) : 'غير متاح'}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
 
           <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
             <div className="text-xs text-[#64748B]">إجمالي الملفات</div>
@@ -317,6 +333,10 @@ export function App() {
               <bdi dir="ltr" className="num-ltr">{snapshot.incomingLoanCheques.length}</bdi>
             </div>
             <div className="text-[11px] text-[#64748B] mt-1">ودائع مكتب / شيكات قروض</div>
+            <button type="button" onClick={() => openWorklist('deposits')} disabled={indicators.unsettledDeposits === null}
+              className="text-[11px] text-[#203A5C] underline rounded disabled:text-[#64748B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#203A5C]">
+              الودائع غير المسوّاة: {indicators.unsettledDeposits === null ? 'غير متاح' : formatInteger(indicators.unsettledDeposits)}
+            </button>
           </div>
 
           <div className="bg-white border border-[#E2E8F0] rounded-xl p-4">
@@ -327,6 +347,10 @@ export function App() {
             <div className="text-[11px] text-[#64748B] mt-1 tabular-nums">
               معتمدة: {formatInteger(snapshot.promoterBatches.filter((b) => b.status === 'Approved').length)}
             </div>
+            <button type="button" onClick={() => openWorklist('promoter')} disabled={indicators.promoterDrafts === null}
+              className="text-[11px] text-[#203A5C] underline rounded disabled:text-[#64748B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#203A5C]">
+              مسودات المرقّين: {indicators.promoterDrafts === null ? 'غير متاح' : formatInteger(indicators.promoterDrafts)}
+            </button>
           </div>
         </div>
 
@@ -342,7 +366,7 @@ export function App() {
 
         {/* الوحدة 1: الخزينة والحسابات (MVP-03) */}
         {activeTab === 'treasury' && (
-          <LedgerAndReconciliationSection snapshot={snapshot} mode="treasury" onUpdated={handleUpdated} onError={handleError} />
+          <LedgerAndReconciliationSection snapshot={snapshot} mode="treasury" navigation={treasuryNavigation} onUpdated={handleUpdated} onError={handleError} />
         )}
 
         {/* الوحدة 2: الزبائن والملفات (MVP-02) */}
@@ -362,12 +386,12 @@ export function App() {
 
         {/* الوحدة 4: ودائع الخزينة (MVP-09) */}
         {activeTab === 'deposits' && (
-          <DepositsAndPromoterSection snapshot={snapshot} mode="deposits" onUpdated={handleUpdated} onError={handleError} />
+          <DepositsAndPromoterSection snapshot={snapshot} mode="deposits" navigation={worklistNavigation} onUpdated={handleUpdated} onError={handleError} />
         )}
 
         {/* الوحدة 5: دفعات المرقّين (MVP-10) */}
         {activeTab === 'promoters' && (
-          <DepositsAndPromoterSection snapshot={snapshot} mode="promoter" onUpdated={handleUpdated} onError={handleError} />
+          <DepositsAndPromoterSection snapshot={snapshot} mode="promoter" navigation={worklistNavigation} onUpdated={handleUpdated} onError={handleError} />
         )}
 
         {/* الوحدة 6: المطابقة والتقارير المطبوعة (MVP-11) */}
