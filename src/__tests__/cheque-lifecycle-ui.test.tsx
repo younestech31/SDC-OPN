@@ -3,6 +3,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkspaceSnapshotDto } from '../types/compta.js';
+import { comptaApi } from '../api/client.js';
 
 vi.mock('../components/sections/SubledgerAndLoansSection.js', () => ({ SubledgerAndLoansSection: () => null }));
 import { ChequesSection } from '../components/sections/ChequesSection.js';
@@ -65,6 +66,20 @@ describe('cheque lifecycle UI', () => {
     expect(container.querySelector('section[aria-label="سجل أحداث الشيك"]')?.textContent).toContain('مدمج في دفعة مرقّي');
     expect([...eventSelect().options].map(o => o.value)).toEqual(['']);
     expect(container.textContent).toContain('لا توجد أحداث متاحة لهذه الحالة');
+  });
+
+  it('does not send duplicate cheque events in the same event turn', async () => {
+    let resolve!: (value: { id: string; snapshot: WorkspaceSnapshotDto }) => void;
+    const record = vi.spyOn(comptaApi, 'recordLoanChequeEvent').mockReturnValue(new Promise(done => { resolve = done; }));
+    await choose('اختيار شيك قرض وارد SYN-INC-1');
+    await act(async () => { const select = eventSelect(); select.value = 'Deposited'; select.dispatchEvent(new Event('change', { bubbles: true })); });
+    const form = eventSelect().closest('form')!;
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(record).toHaveBeenCalledTimes(1);
+    await act(async () => resolve({ id: 'SYN', snapshot }));
   });
 
   it('blocks a previously selected event after a snapshot changes its current status', async () => {

@@ -74,6 +74,17 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
 
   const [printReport, setPrintReport] = useState<PromoterReportSnapshotDto | null>(null);
   const [busy, setBusy] = useState(false);
+  const actionInFlight = useRef(false);
+  const beginAction = () => {
+    if (actionInFlight.current) return false;
+    actionInFlight.current = true;
+    setBusy(true);
+    return true;
+  };
+  const endAction = () => {
+    actionInFlight.current = false;
+    setBusy(false);
+  };
 
   useEffect(() => {
     if (!navigation || navigation.mode !== mode) return;
@@ -147,7 +158,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
   // --- Handlers: Deposits ---
   const handleRecordDeposit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.recordDeposit({
         accountCode: depAccount,
@@ -170,14 +181,14 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
     } catch (err) {
       onError(err instanceof Error ? err.message : 'تعذر تسجيل الوديعة.');
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handleVerifyTax = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDeposit) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.verifyDepositTax(selectedDeposit.id, {
         taxOfficePartyId: taxOfficeId,
@@ -192,26 +203,26 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
     } catch (err) {
       onError(err instanceof Error ? err.message : 'تعذر توثيق التحقق الجبائي.');
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handlePrepareSettlement = async () => {
     if (!selectedDeposit) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.prepareSettlement(selectedDeposit.id);
       onUpdated(res.snapshot, 'تم تحضير تسوية الوديعة وتوليد شيكاتها المستحقة.');
     } catch (err) {
       onError(err instanceof Error ? err.message : 'تعذر تحضير تسوية الوديعة.');
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handleSettlementChequeEvent = async (eventType: ChequeLifecycleEventType) => {
     if (!selectedSettlementCheque) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.recordSettlementChequeEvent(selectedSettlementCheque.id, {
         eventType,
@@ -227,7 +238,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
     } catch (err) {
       onError(err instanceof Error ? err.message : 'تعذر تحديث دورة شيك التسوية.');
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
@@ -235,7 +246,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
   const handleExtractEligibility = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!eligPromoterId) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.extractPromoterEligibility({
         promoterPartyId: eligPromoterId,
@@ -247,13 +258,13 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
     } catch (err) {
       onError(err instanceof Error ? err.message : 'تعذر استخراج أهلية المرقي.');
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handleCreateDraftBatch = async () => {
     if (!eligibility || selectedCandidateKeys.length === 0) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.createPromoterBatch({
         promoterPartyId: eligibility.promoterPartyId,
@@ -268,14 +279,14 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
     } catch (err) {
       onError(err instanceof Error ? err.message : 'تعذر إنشاء مسودة الدفعة.');
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handleReviewLine = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedBatch || !selectedBatchLine) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.reviewPromoterBatchLine(selectedBatch.id, {
         lineId: selectedBatchLine.id,
@@ -289,40 +300,40 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
     } catch (err) {
       onError(err instanceof Error ? err.message : 'تعذر مراجعة السطر.');
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handleApproveBatch = async () => {
     if (!selectedBatch) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.approvePromoterBatch(selectedBatch.id);
       onUpdated(res.snapshot, 'تم اعتماد الدفعة وحجز المبالغ بشكل نهائي.');
     } catch (err) {
       onError(err instanceof Error ? err.message : 'تعذر اعتماد الدفعة.');
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handleCancelBatch = async () => {
     if (!selectedBatch) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.cancelPromoterBatch(selectedBatch.id);
       onUpdated(res.snapshot, 'تم إلغاء مسودة الدفعة.');
     } catch (err) {
       onError(err instanceof Error ? err.message : 'تعذر إلغاء المسودة.');
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handleIssuePromoterCheque = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedBatch) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.issuePromoterCheque(selectedBatch.id, {
         chequeNumber: pcNumber,
@@ -333,13 +344,13 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
     } catch (err) {
       onError(err instanceof Error ? err.message : 'تعذر إصدار شيك المرقي.');
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handlePromoterChequeEvent = async (eventType: Exclude<ChequeLifecycleEventType, 'Issued'>) => {
     if (!selectedBatch?.cheque) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.recordPromoterChequeEvent(selectedBatch.cheque.id, {
         eventType,
@@ -353,19 +364,19 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
     } catch (err) {
       onError(err instanceof Error ? err.message : 'تعذر تحديث دورة شيك المرقي.');
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handleOpenReport = async (batchId: string) => {
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.getPromoterReport(batchId);
       setPrintReport(res.report);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'تعذر تحميل التقرير المعتمد.');
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 

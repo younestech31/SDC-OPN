@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { comptaApi } from '../../api/client.js';
 import type {
   ChequeLifecycleEventType,
@@ -68,6 +68,7 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
   const [chequeDate, setChequeDate] = useState(todayIso());
   const [ledgerEntryId, setLedgerEntryId] = useState('');
   const [busy, setBusy] = useState(false);
+  const actionInFlight = useRef(false);
 
   const rows = useMemo<ChequeRow[]>(() => {
     const incoming: ChequeRow[] = snapshot.incomingLoanCheques.map((c) => ({
@@ -163,7 +164,8 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
 
   const handleAction = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedRow || !eventType || !allowedChequeEvents(selectedRow.kind, selectedRow.status).includes(eventType)) return;
+    if (actionInFlight.current || !selectedRow || !eventType || !allowedChequeEvents(selectedRow.kind, selectedRow.status).includes(eventType)) return;
+    actionInFlight.current = true;
     setBusy(true);
     try {
       let res: { snapshot: WorkspaceSnapshotDto };
@@ -200,6 +202,7 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
     } catch (err) {
       onError(err instanceof Error ? err.message : 'تعذر تنفيذ الحدث على الشيك.');
     } finally {
+      actionInFlight.current = false;
       setBusy(false);
     }
   };

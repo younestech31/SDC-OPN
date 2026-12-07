@@ -59,6 +59,20 @@ describe('deposit and promoter worklist navigation', () => {
     expect(draft.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('does not send duplicate or conflicting batch requests in the same event turn', async () => {
+    let resolve!: (value: { snapshot: WorkspaceSnapshotDto }) => void;
+    const approve = vi.spyOn(comptaApi, 'approvePromoterBatch').mockReturnValue(new Promise(done => { resolve = done; }));
+    const cancel = vi.spyOn(comptaApi, 'cancelPromoterBatch');
+    await act(async () => [...container.querySelectorAll('button')].find(b => b.textContent?.includes('مسودات المرقّين:'))!.click());
+    await act(async () => [...container.querySelectorAll('button')].find(b => b.textContent?.includes('SYN-DRAFT'))!.click());
+    const approveButton = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('اعتماد الدفعة وحجز المبالغ'))!;
+    const cancelButton = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('إلغاء المسودة'))!;
+    await act(async () => { approveButton.click(); approveButton.click(); cancelButton.click(); });
+    expect(approve).toHaveBeenCalledTimes(1);
+    expect(cancel).not.toHaveBeenCalled();
+    await act(async () => resolve({ snapshot }));
+  });
+
   it('removes actions when the selected deposit becomes settled on refresh', async () => {
     await act(async () => [...container.querySelectorAll('button')].find(b => b.textContent?.includes('الودائع غير المسوّاة:'))!.click());
     await act(async () => (container.querySelector('[aria-label="اختيار الوديعة SYN-OPEN"]') as HTMLButtonElement).click());
