@@ -6,6 +6,12 @@ import { formatTimestampFr } from '../utils/format.js';
 
 interface NotificationBellProps {
   onError: (message: string) => void;
+  /**
+   * PERF-01: opening the workspace no longer forces a full notification rule
+   * recomputation. The bell renders the stored set, and `refreshToken` (bumped
+   * by the app after a mutation) triggers recomputation only when data changed.
+   */
+  refreshToken?: number;
 }
 
 const SEVERITY_STYLES: Record<NotificationSeverity, { dot: string; badge: string; label: string }> = {
@@ -15,10 +21,11 @@ const SEVERITY_STYLES: Record<NotificationSeverity, { dot: string; badge: string
 };
 
 /**
- * Global operational notification bell: recomputes the rule-based active set on
- * mount, shows unread items with severity coding, and supports read/read-all.
+ * Global operational notification bell: shows stored notifications with
+ * severity coding, supports read/read-all, and recomputes the rule-based active
+ * set on demand (manual refresh) or after the app reports a data mutation.
  */
-export const NotificationBell: React.FC<NotificationBellProps> = ({ onError }) => {
+export const NotificationBell: React.FC<NotificationBellProps> = ({ onError, refreshToken = 0 }) => {
   const [notifications, setNotifications] = useState<NotificationDto[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [open, setOpen] = useState(false);
@@ -29,6 +36,18 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onError }) =
     setNotifications(list);
     setUnreadCount(unread);
   }, []);
+
+  const loadStored = useCallback(async () => {
+    setBusy(true);
+    try {
+      const res = await comptaApi.getNotifications();
+      applyList(res.notifications, res.unreadCount);
+    } catch (err) {
+      onError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }, [applyList, onError]);
 
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -42,10 +61,22 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onError }) =
     }
   }, [applyList, onError]);
 
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+
+  // Initial load is a cheap read of the stored list. Rules are recomputed only
+  // when the app signals that workspace data changed after boot.
   useEffect(() => {
-    void refresh();
+    void loadStored();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const lastRefreshToken = useRef(refreshToken);
+  useEffect(() => {
+    if (refreshToken === lastRefreshToken.current) return;
+    lastRefreshToken.current = refreshToken;
+    void refreshRef.current();
+  }, [refreshToken]);
 
   useEffect(() => {
     if (!open) return;

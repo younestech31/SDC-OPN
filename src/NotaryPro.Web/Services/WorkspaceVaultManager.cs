@@ -338,6 +338,8 @@ public sealed class WorkspaceVaultManager : IDisposable
             }
 
             // 2. Cleanly checkpoint and close any active database & pooled connections so WAL sidecars are flushed.
+            // The warm query connection holds the WAL open; the disposal below
+            // closes it before the database file is replaced.
             var previousPassphrase = _activePassphrase;
             _activeRuntime?.Database.Dispose();
             _activeRuntime = null;

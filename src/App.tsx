@@ -75,6 +75,9 @@ export function App() {
   });
   const [pendingAction, setPendingAction] = useState<{ label: string; run: () => void } | null>(null);
   const [showSeedConfirm, setShowSeedConfirm] = useState(false);
+  // PERF-01: the notification bell recomputes its rules only after a mutation,
+  // not on every workspace load.
+  const [notificationsVersion, setNotificationsVersion] = useState(0);
 
   const setTabDirty = useCallback((tab: ActiveTab, dirty: boolean) => {
     setDirtyTabs((prev) => (prev[tab] === dirty ? prev : { ...prev, [tab]: dirty }));
@@ -127,6 +130,7 @@ export function App() {
     setSnapshot(nextSnapshot);
     setErrorMessage(null);
     setStatusMessage(message);
+    setNotificationsVersion((version) => version + 1);
   };
 
   const handleError = (message: string) => {
@@ -220,6 +224,8 @@ export function App() {
             setDatabaseExists(true);
             setStatusMessage(msg);
             setErrorMessage(null);
+            // Opening the database is a data change: let the bell recompute once.
+            setNotificationsVersion((version) => version + 1);
           }}
         />
       </>
@@ -319,7 +325,7 @@ export function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <NotificationBell onError={handleError} />
+            <NotificationBell onError={handleError} refreshToken={notificationsVersion} />
             {snapshot.kpis.totalFiles === 0 && (
               <button
                 type="button"

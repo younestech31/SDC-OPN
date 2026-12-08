@@ -6,6 +6,7 @@
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
+    <!-- PERF-01 regression tests read the SQLCipher connection counter on SqliteOfficeDatabase. -->
     <InternalsVisibleTo Include="NotaryPro.Domain.Tests" />
   </ItemGroup>
   <ItemGroup>
