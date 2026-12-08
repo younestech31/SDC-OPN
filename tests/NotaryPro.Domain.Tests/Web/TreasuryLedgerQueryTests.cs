@@ -69,35 +69,63 @@ public sealed class TreasuryLedgerQueryTests
             using var vault = new WorkspaceVaultManager(path, Path.Combine(root, "backups"));
             var (_, runtime) = await vault.InitOrUnlockAsync(Key, true, Ct);
             var repository = runtime.OpnLedgerRepository;
-            var ledger = runtime.OpnLedger;
 
-            var baseline = await ledger.RegisterPendingAsync(
-                LedgerDirection.Receipt, Money.FromDinars(100m), new DateOnly(2024, 1, 1), "SYN-BASELINE", null, Ct);
-            await ledger.PostAsync(baseline.Id, "SYN-EVIDENCE", Ct);
-
-            // 600 newer pending rows push the snapshot window past its cap.
-            for (var i = 0; i < 600; i++)
+            // Seeded in one transaction: the new state is equivalent to hundreds
+            // of separate registrations, without hundreds of gated round trips.
+            var ancientId = Guid.NewGuid();
+            using (var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(path, Key))
+            using (var transaction = connection.BeginTransaction())
+            using (var command = connection.CreateCommand())
             {
-                await ledger.RegisterPendingAsync(
-                    LedgerDirection.Receipt,
-                    Money.FromDinars(1m),
-                    new DateOnly(2026, 1, 31),
-                    $"SYN-RECENT-{i}",
-                    null,
-                    Ct);
+                command.Transaction = transaction;
+                command.CommandText = """
+                    INSERT INTO ledger_entries
+                    (id, treasury_account_id, direction, amount_centimes, occurred_on,
+                     recorded_at_utc_unix_ms, status, reference, evidence_reference, posted_at_utc_unix_ms)
+                    SELECT $id, id, 'Receipt', $amount, $date, $recorded, $status, $reference,
+                           $evidence, $posted FROM treasury_accounts WHERE code = 'OPN';
+                    """;
+                command.Parameters.AddWithValue("$id", Guid.Empty);
+                command.Parameters.AddWithValue("$amount", 1L);
+                command.Parameters.AddWithValue("$date", "2026-01-31");
+                command.Parameters.AddWithValue("$recorded", 0L);
+                command.Parameters.AddWithValue("$status", "PendingEvidence");
+                command.Parameters.AddWithValue("$reference", "SYN");
+                command.Parameters.AddWithValue("$evidence", DBNull.Value);
+                command.Parameters.AddWithValue("$posted", DBNull.Value);
+
+                void Insert(Guid id, string date, long recorded, long amount, bool posted, string reference)
+                {
+                    command.Parameters["$id"].Value = id;
+                    command.Parameters["$date"].Value = date;
+                    command.Parameters["$recorded"].Value = recorded;
+                    command.Parameters["$amount"].Value = amount;
+                    command.Parameters["$status"].Value = posted ? "Posted" : "PendingEvidence";
+                    command.Parameters["$reference"].Value = reference;
+                    command.Parameters["$evidence"].Value = posted ? "SYN-EVIDENCE" : DBNull.Value;
+                    command.Parameters["$posted"].Value = posted ? recorded + 1 : DBNull.Value;
+                    Assert.Equal(1, command.ExecuteNonQuery());
+                }
+
+                Insert(Guid.NewGuid(), "2024-01-01", 1_700_000_000_000L, 10_000L, posted: true, "SYN-BASELINE");
+                // 598 newer pending entries plus the ancient one are not enough to
+                // fill 500 rows: the window also holds the baseline and any other
+                // newest rows, so the ancient entry can never surface there.
+                for (var i = 0; i < 598; i++)
+                    Insert(Guid.NewGuid(), "2026-01-31", 1_800_000_000_000L + i, 1L, posted: false, $"SYN-RECENT-{i}");
+                Insert(ancientId, "2019-05-06", 1_600_000_000_000L, 5_000L, posted: false, "SYN-ANCIENT-PENDING");
+                transaction.Commit();
             }
 
-            var ancient = await ledger.RegisterPendingAsync(
-                LedgerDirection.Receipt, Money.FromDinars(50m), new DateOnly(2019, 5, 6), "SYN-ANCIENT-PENDING", null, Ct);
-
-            // This is the FIN-R05 defect: the counter reports 601 pending entries
-            // while the 500-row window can only display 600 recent ones, so the
-            // ancient entry is counted but unreachable from the UI.
+            // This is the FIN-R05 defect: the counter reports 599 pending entries
+            // while the 500-row window can only show 499 of them, so the ancient
+            // entry is counted but unreachable from the UI.
             var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, Ct);
-            Assert.DoesNotContain(snapshot.OpnLedgerEntries, entry => entry.Id == ancient.Id.ToString("D"));
+            Assert.DoesNotContain(snapshot.OpnLedgerEntries, entry => entry.Id == ancientId.ToString("D"));
             var opnAccount = Assert.Single(snapshot.Accounts, a => a.Code == "OPN");
-            Assert.Equal(601, opnAccount.PendingCount);
-            Assert.Equal(600, snapshot.OpnLedgerEntries.Count(entry => entry.Status == "PendingEvidence"));
+            Assert.Equal(599, opnAccount.PendingCount);
+            Assert.Equal(500, snapshot.OpnLedgerEntries.Count);
+            Assert.Equal(499, snapshot.OpnLedgerEntries.Count(entry => entry.Status == "PendingEvidence"));
 
             // The server query can: it pages the full account history.
             var seen = new List<Guid>();
@@ -106,8 +134,8 @@ public sealed class TreasuryLedgerQueryTests
                 var result = await repository.QueryAsync(
                     new TreasuryLedgerQuery(TreasuryAccountCode.OPN, Page: page, PageSize: 200), Ct);
                 Assert.Equal(page, result.Page);
-                Assert.Equal(602, result.TotalCount);
-                Assert.Equal(601, result.TotalPendingCount);
+                Assert.Equal(600, result.TotalCount);
+                Assert.Equal(599, result.TotalPendingCount);
                 Assert.Equal(1, result.TotalPostedCount);
                 Assert.Equal(10_000L, result.AccountPostedBalanceCentimes);
                 if (result.Entries.Count == 0)
@@ -115,14 +143,14 @@ public sealed class TreasuryLedgerQueryTests
                 seen.AddRange(result.Entries.Select(entry => entry.Entry.Id));
             }
 
-            Assert.Equal(602, seen.Count);
+            Assert.Equal(600, seen.Count);
             Assert.Equal(seen.Count, seen.Distinct().Count());
-            Assert.Contains(ancient.Id, seen);
+            Assert.Contains(ancientId, seen);
 
             var byReference = await repository.QueryAsync(
                 new TreasuryLedgerQuery(TreasuryAccountCode.OPN, Reference: "ANCIENT"), Ct);
             var match = Assert.Single(byReference.Entries);
-            Assert.Equal(ancient.Id, match.Entry.Id);
+            Assert.Equal(ancientId, match.Entry.Id);
             Assert.Equal(0L, byReference.MatchingPostedBalanceCentimes);
         }
         finally { DeleteDatabaseFiles(Path.Combine(root, "office.db")); }
