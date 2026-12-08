@@ -648,6 +648,21 @@ public static class WorkspaceSnapshotBuilder
         IReadOnlyDictionary<Guid, (long Previous, long New)> runningBalances)
     {
         runningBalances.TryGetValue(entry.Id, out var running);
+        return MapLedgerEntry(entry, accountCode, running.Previous, running.New);
+    }
+
+    /// <summary>
+    /// Single ledger-entry mapping used by the snapshot window and by the
+    /// server-side paged query (FIN-R05), so both surfaces format identically.
+    /// Running balances are null when a filtered page has no continuous context.
+    /// </summary>
+    public static LedgerEntryDto MapLedgerEntry(
+        LedgerEntry entry,
+        string accountCode,
+        long? previousBalanceCentimes,
+        long? newBalanceCentimes)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
         return new LedgerEntryDto(
             entry.Id.ToString("D"),
             entry.TreasuryAccountId.ToString("D"),
@@ -662,8 +677,8 @@ public static class WorkspaceSnapshotBuilder
             entry.Notes,
             entry.PostedAtUtc?.ToUnixTimeMilliseconds(),
             entry.PaymentMethod?.ToString(),
-            running.Previous,
-            running.New);
+            previousBalanceCentimes,
+            newBalanceCentimes);
     }
 
     private static Task<IReadOnlyList<LedgerEntry>> LoadStatementEntriesAsync(

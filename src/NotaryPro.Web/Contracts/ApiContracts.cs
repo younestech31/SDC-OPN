@@ -249,8 +249,25 @@ public sealed record LedgerEntryDto(
     string? Notes,
     long? PostedAtUtcUnixMs,
     string? PaymentMethod,
-    long PreviousBalanceCentimes,
-    long NewBalanceCentimes);
+    // Null means "no continuous running-balance context" (filtered/paged query,
+    // FIN-R05). The UI renders an em dash instead of a misleading 0.
+    long? PreviousBalanceCentimes,
+    long? NewBalanceCentimes);
+
+/// <summary>
+/// One page of the full treasury ledger (FIN-R05). Totals are whole-account or
+/// whole-match counts, so the UI can state what it is not showing.
+/// </summary>
+public sealed record LedgerEntryPageResponse(
+    string AccountCode,
+    int Page,
+    int PageSize,
+    int TotalCount,
+    int TotalPendingCount,
+    int TotalPostedCount,
+    long MatchingPostedBalanceCentimes,
+    long AccountPostedBalanceCentimes,
+    LedgerEntryDto[] Entries);
 
 public sealed record OfficeProfileDto(
     string OfficeName,

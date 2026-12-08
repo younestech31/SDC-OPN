@@ -1,5 +1,6 @@
 import { toast } from '../toast/toastStore.js';
 import type {
+  AccountCode,
   AttachmentDto,
   AttachmentListDto,
   AuditLogEntryDto,
@@ -10,6 +11,7 @@ import type {
   DocumentTemplateVersionDto,
   IssuedDocumentResultDto,
   IssuedDocumentSummaryDto,
+  LedgerEntryPageDto,
   NotificationListDto,
   OfficeProfileDto,
   PromoterEligibilityResultDto,
@@ -369,6 +371,31 @@ export const comptaApi = {
     taxId: string;
   }) => request<OfficeProfileDto>('/api/settings/office-profile', { method: 'POST', body: JSON.stringify(body) }),
   getAuditLog: (take = 200) => request<{ entries: AuditLogEntryDto[] }>(`/api/audit-log?take=${take}`),
+
+  // Server-side ledger search & paging over the full account history (FIN-R05).
+  // The snapshot window (latest 500 per account) cannot reach every pending entry.
+  queryLedgerEntries: (params: {
+    accountCode: AccountCode;
+    reference?: string;
+    status?: string;
+    direction?: string;
+    occurredFrom?: string;
+    occurredTo?: string;
+    amount?: string;
+    page?: number;
+    pageSize?: number;
+  }) => {
+    const query = new URLSearchParams({ accountCode: params.accountCode });
+    if (params.reference?.trim()) query.set('reference', params.reference.trim());
+    if (params.status) query.set('status', params.status);
+    if (params.direction) query.set('direction', params.direction);
+    if (params.occurredFrom) query.set('occurredFrom', params.occurredFrom);
+    if (params.occurredTo) query.set('occurredTo', params.occurredTo);
+    if (params.amount?.trim()) query.set('amount', params.amount.trim());
+    query.set('page', String(params.page ?? 1));
+    query.set('pageSize', String(params.pageSize ?? 50));
+    return request<LedgerEntryPageDto>(`/api/ledger/entries?${query.toString()}`);
+  },
 
   // Operational notifications (header bell)
   getNotifications: (unreadOnly = false, take = 100) =>
