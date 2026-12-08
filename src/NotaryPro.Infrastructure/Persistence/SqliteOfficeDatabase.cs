@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using NotaryPro.Application.Exceptions;
 
 namespace NotaryPro.Infrastructure.Persistence;
 
@@ -353,9 +354,12 @@ public sealed class SqliteOfficeDatabase : IDisposable
     /// </summary>
     public async Task<EncryptedDatabaseBackupInfo> CreateEncryptedBackupAsync(
         string backupPath,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        long? maximumSizeBytes = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(backupPath);
+        if (maximumSizeBytes is <= 0)
+            throw new ArgumentOutOfRangeException(nameof(maximumSizeBytes));
         ObjectDisposedException.ThrowIf(_disposed, this);
 
         var fullBackupPath = Path.GetFullPath(backupPath);
@@ -404,6 +408,14 @@ public sealed class SqliteOfficeDatabase : IDisposable
             var fileInfo = new FileInfo(temporaryPath);
             if (!fileInfo.Exists || fileInfo.Length == 0)
                 throw new InvalidDataException("The encrypted backup file is missing or empty.");
+
+            // Do not publish an API backup that the matching restore transport
+            // cannot accept. The temporary snapshot is cleaned in finally; no
+            // existing backup or live database is overwritten.
+            if (maximumSizeBytes is long maximum && fileInfo.Length > maximum)
+            {
+                throw new BackupExportSizeLimitExceededException(fileInfo.Length, maximum);
+            }
 
             string sha256;
             await using (var stream = File.OpenRead(temporaryPath))

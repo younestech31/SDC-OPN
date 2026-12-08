@@ -33,10 +33,12 @@ builder.Services.Configure<JsonOptions>(options =>
     options.SerializerOptions.PropertyNameCaseInsensitive = true;
 });
 
-// Raise max request body size to 75 MB exclusively for encrypted backup upload payloads.
+// Keep the default request limit bounded. Attachments are Base64 encoded in JSON
+// (25 MiB binary needs ~33.34 MiB on the wire); restore has a dedicated higher
+// endpoint limit because 64 MiB binary needs ~85.34 MiB before JSON overhead.
 builder.WebHost.ConfigureKestrel(kestrel =>
 {
-    kestrel.Limits.MaxRequestBodySize = 75 * 1024 * 1024;
+    kestrel.Limits.MaxRequestBodySize = RequestBodySizeLimitMiddleware.DefaultRequestBodyLimitBytes;
 });
 
 const string VaultAuthRateLimitPolicy = "vault-auth";
@@ -91,6 +93,9 @@ builder.Services.AddScoped(sp =>
 });
 
 var app = builder.Build();
+
+// Set explicit body limits before endpoint model binding reads JSON/form bodies.
+app.UseMiddleware<RequestBodySizeLimitMiddleware>();
 
 // Security headers (kept compatible with Google AI Studio & preview iframe embedding).
 app.Use(async (context, next) =>
