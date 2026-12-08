@@ -70,7 +70,7 @@
 
 أصبحت هذه الخمس `internal` في PR #37 (CI 3/3)، مع الاحتفاظ بها لاختبارات التجميعة عبر `InternalsVisibleTo`. يستمر HTTP في استخدام `SessionBoundWorkspace` والواجهات المقيدة بالجلسة. لا نحذف wrappers حتى لا نكسر اختبارات lifecycle/restore؛ يبقى فحص أي APIs أخرى عامة وتقييم التهديدات المنفصلة لـ rekey/restore.
 
-اختبارات Kestrel الحالية في `SessionLockHttpTests.cs`: جميع أنماط GET المحمية الـ15 مغطاة بحالات missing/forged/valid bearer token؛ ويظل الاختبار يشمل أيضاً PDF، attachment content/list، ledger OPN/SDC، وحالة 410 القديمة. بعض الموارد بمعرفات اصطناعية تعطي 404 مع جلسة صحيحة. PR #41 CI 3/3. لم تُغطَّ بعد 43 POST و2 DELETE كحزمة كاملة، ولا browser/network/WebView2 أو المراجعة المستقلة.
+اختبارات Kestrel الحالية في `SessionLockHttpTests.cs`: جميع أنماط GET المحمية الـ15 مغطاة بحالات missing/forged/valid bearer token؛ ويظل الاختبار يشمل أيضاً PDF، attachment content/list، ledger OPN/SDC، وحالة 410 القديمة. بعض الموارد بمعرفات اصطناعية تعطي 404 مع جلسة صحيحة. PR #41 CI 3/3. لم تُغطَّ POST handlers الـ43 تغطية منهجية؛ يوجد اختبار كامل لـbackup export وtemplate render (410)، واختبار missing/valid فقط لـoffice-profile؛ DELETE الاثنان لهما missing/forged/valid في PR #38. لا تغطي الاختبارات browser/network/WebView2 أو المراجعة المستقلة.
 
 ## 6. نقاط مراجعة مفتوحة
 

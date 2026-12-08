@@ -122,7 +122,7 @@
 5. **التوزيع والتشغيل:** مثبت Windows نهائي، وفحص المكتبات الأصلية وحماية ملفات التطبيق والقاعدة على جهاز النشر.
 6. **القبول المهني:** مطابقة أمثلة فعلية منزوعة الهوية ومراجعة المستخدم والمختصين قبل الاستخدام الواقعي.
 7. **محرك PDF (P1):** تحقق QuestPDF من العربية/RTL/الجداول/الخط/الترقيم، ثم بناء الإصدار PDF وأرشفة الصادرين وتعديل القوالب المكوّن وإيقاف DOCX — انظر `DOCUMENT-ENGINE.md` و`REQUIREMENTS-TRACKER.md` (DOC-01..07).
-8. **الأمن (P0) — منجز جزئياً:** في SEC-05 PR #32/#39 يثبت حدود Content-Length فقط؛ المتبقي body فعلي قرب 64 MiB وchunked Transfer-Encoding وstreaming/network/filesystem على Windows وقبول USB. في SEC-02 PR #41 مدمج ويغطي Kestrel أنماط GET المحمية الـ15 missing/forged/valid؛ المتبقي 43 POST و2 DELETE، expired/concurrency، browser/WebView2، وحسم rekey/restore ومراجعة مستقلة. تغطية SEC-03/04/07/08/09 جزئية.
+8. **الأمن (P0) — منجز جزئياً:** في SEC-05 PR #32/#39 يثبت حدود Content-Length فقط؛ المتبقي body فعلي قرب 64 MiB وchunked Transfer-Encoding وstreaming/network/filesystem على Windows وقبول USB. في SEC-02 PR #41 مدمج ويغطي Kestrel أنماط GET المحمية الـ15 missing/forged/valid؛ المتبقي استكمال تغطية POST الـ43 (تصدير النسخة و410 render مغطّيان، وملف المكتب ينقصه forged-token؛ بقية عمليات POST تحتاج مراجعة/اختبارات منهجية). مسارا DELETE مغطّيان في PR #38 بحالات missing/forged/valid. تبقى expired/concurrency وbrowser/WebView2 وحسم rekey/restore ومراجعة مستقلة. تغطية SEC-03/04/07/08/09 جزئية.
 
 ## 3.1 حالة مهام الواجهة (UX)
 
