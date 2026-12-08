@@ -237,11 +237,11 @@ public sealed class RequestBodySizeLimitKestrelTests
         await using var stream = client.GetStream();
 
         var requestHeaders = Encoding.ASCII.GetBytes(
-            $"POST /api/backup/restore HTTP/1.1\\r\\n"
-            + $"Host: {address.Host}:{address.Port}\\r\\n"
-            + "Content-Type: application/json\\r\\n"
-            + "Transfer-Encoding: chunked\\r\\n"
-            + "Connection: close\\r\\n\\r\\n");
+            $"POST /api/backup/restore HTTP/1.1\r\n"
+            + $"Host: {address.Host}:{address.Port}\r\n"
+            + "Content-Type: application/json\r\n"
+            + "Transfer-Encoding: chunked\r\n"
+            + "Connection: close\r\n\r\n");
         await stream.WriteAsync(requestHeaders.AsMemory(), cancellationToken);
         await stream.FlushAsync(cancellationToken);
 
@@ -263,7 +263,7 @@ public sealed class RequestBodySizeLimitKestrelTests
             }
 
             await WriteChunkAsync(stream, suffix, timeout.Token);
-            await stream.WriteAsync("0\\r\\n\\r\\n"u8.ToArray(), timeout.Token);
+            await stream.WriteAsync("0\r\n\r\n"u8.ToArray(), timeout.Token);
             await stream.FlushAsync(timeout.Token);
         }
         catch (IOException)
@@ -285,10 +285,10 @@ public sealed class RequestBodySizeLimitKestrelTests
         ReadOnlyMemory<byte> content,
         CancellationToken cancellationToken)
     {
-        var header = Encoding.ASCII.GetBytes($"{content.Length:X}\\r\\n");
+        var header = Encoding.ASCII.GetBytes($"{content.Length:X}\r\n");
         await stream.WriteAsync(header.AsMemory(), cancellationToken);
         await stream.WriteAsync(content, cancellationToken);
-        await stream.WriteAsync("\\r\\n"u8.ToArray(), cancellationToken);
+        await stream.WriteAsync("\r\n"u8.ToArray(), cancellationToken);
     }
 
     private static async Task<string> ReadHttpStatusAndHeadersAsync(
