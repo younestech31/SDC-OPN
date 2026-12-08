@@ -64,6 +64,12 @@ public sealed class SessionLockHttpTests
             using var initialized = JsonDocument.Parse(await init.Content.ReadAsStringAsync(Ct));
             var first = initialized.RootElement.GetProperty("token").GetString()!;
 
+            // Synthetic UAT data must be unavailable in Production even to a
+            // valid session: it would otherwise add demo OPN/SDC records.
+            using var productionSyntheticSeed = await SendProtectedAsync(
+                client, HttpMethod.Post, "/api/workspace/seed-synthetic", first);
+            Assert.Equal(HttpStatusCode.NotFound, productionSyntheticSeed.StatusCode);
+
             // Exercise the real protected group, not just the lock endpoint:
             // session-bound injection, regular mutation/audit, and backup export.
             using var anonymousWorkspace = await client.GetAsync("/api/workspace", Ct);
