@@ -1,0 +1,110 @@
+# SEC-02 — جرد مسارات HTTP والجلسات ودورة حياة الخزينة
+
+**الحالة:** جرد ساكن أولي لمصدر main، وليس قبولاً أمنياً مستقلاً.  
+**خط الأساس:** main عند 517da582 (بعد PR #30 و#32، 8 ديسمبر 2026).  
+**المستودع:** https://github.com/younestech31/SDC-OPN  
+**Linear:** M10 / YOU-104.
+
+## 1. ملخص السطح
+
+| الفئة | العدد | السياسة الحالية |
+|---|---:|---|
+| مسارات عامة/دورة حياة تحت /api | 7 | بيانات حالة عامة أو عمليات تملك تحققاً مستقلاً بكلمة المرور/رمز الجلسة |
+| مسارات المجموعة المحمية /api | 60 | Endpoint filter يتحقق من الجلسة، والمعالجات التي تصل إلى runtime تستخدم SessionBoundWorkspace لإعادة التحقق داخل lifecycle gate |
+| الصفحة الرئيسية / | 1 | تسليم واجهة التطبيق؛ ليست API مالية |
+| مجموع المجموعة المحمية | 60 | 15 GET، و43 POST، و2 DELETE |
+
+الأعداد مستخرجة من تعريفات MapGet/MapPost/MapDelete في Program.cs عند خط الأساس أعلاه بعد دمج PR #30 الذي أضاف GET /api/ledger/entries. يجب إعادة توليد هذا الجرد عند إضافة أو إزالة route؛ لا يعتبر بديلاً عن اختبار HTTP على كل endpoint.
+
+## 2. مسارات عامة ودورة الحياة
+
+| Method | المسار | المصادقة/الضابط | ملاحظات مراجعة |
+|---|---|---|---|
+| GET | /api/health | لا bearer token | يعرض اسم المحرك/التشفير/Schema ووجود القاعدة وحالة unlocked فقط؛ راجع أقل قدر من معلومات الاستضافة المكشوفة |
+| GET | /api/auth/status | لا bearer token | حالة وجود القاعدة وفتحها |
+| POST | /api/auth/init | عبارة مرور + rate limit 8/دقيقة/IP | يبني audit وsnapshot ضمن callback محمي بنفس lifecycle gate |
+| POST | /api/auth/unlock | عبارة مرور + rate limit 8/دقيقة/IP | callback يبني snapshot قبل تحرير gate |
+| POST | /api/auth/lock | bearer token الحالي | يعيد التحقق داخل gate، يضيف audit ثم يمسح الجلسة |
+| POST | /api/auth/rekey | عبارة المرور الحالية والجديدة + rate limit | RekeyWithActiveSessionAsync يعقد العمل تحت gate ويعيد فتح runtime إن كانت جلسة نشطة؛ endpoint لا يمرر bearer token إلى هذه الدالة صراحةً. يجب حسم هل معرفة كلمة المرور وحدها هي التفويض المقصود أم أن ربط الطلب بالجلسة مطلوب |
+| POST | /api/backup/restore | عبارة مرور قاعدة الوجهة + rate limit | مسار دورة حياة منفصل، لا يقبل bearer token كوسيط للدالة؛ يحتاج قبولاً مستقلاً لنتيجة القاعدة بعد فقد الرد |
+
+**التمييز المقصود:** init/unlock/restore هي طرق فتح/تهيئة مستقلة، لذا لا ينبغي فرض نمط التوكن العادي عليها دون تصميم. أما rekey فتحتاج قراراً أمنياً واضحاً حول إثبات الجلسة النشطة إلى جانب عبارة المرور الحالية. لا يوصي هذا الجرد بتغيير السلوك قبل مراجعة سيناريوهات الاستخدام/القفل.
+
+## 3. مجموعة API المحمية
+
+كل هذه المسارات معرفة عبر var api = app.MapGroup("/api") مع endpoint filter يتحقق من bearer token قبل تنفيذ endpoint. عندما تصل المعالجة إلى بيانات runtime، ينبغي أن تستعمل SessionBoundWorkspace.ExecuteWithRuntimeAsync أو ExportBackupAsync، وهما يعيدان التحقق من token بعد الحصول على _lifecycleGate.
+
+| المجال | المسارات |
+|---|---|
+| مساحة العمل والنسخ | POST /api/backup/export · GET /api/workspace · POST /api/workspace/seed-synthetic |
+| ملف المكتب | GET /api/settings/office-profile · POST /api/settings/office-profile |
+| التدقيق والإشعارات | GET /api/audit-log · GET /api/notifications · POST /api/notifications/refresh · POST /api/notifications/{id}/read · POST /api/notifications/read-all |
+| القوالب | GET /api/templates · GET /api/templates/{id} · POST /api/templates · DELETE /api/templates/{id} · GET /api/templates/{id}/versions · POST /api/templates/{id}/versions · POST /api/templates/versions/{versionId}/approve · POST /api/templates/{id}/render (410 Gone) |
+| الوثائق | GET /api/documents/catalog · POST /api/documents/preview · POST /api/documents/issue · GET /api/documents/{id}/pdf · POST /api/documents/{id}/revise · GET /api/documents/{id}/events · GET /api/documents |
+| المرفقات | POST /api/attachments · GET /api/attachments · GET /api/attachments/{id}/content · DELETE /api/attachments/{id} |
+| دفاتر الخزينة والمطابقة | GET /api/ledger/entries (بحث/تصفية/ترقيم كامل التاريخ) · POST /api/ledger/entries · POST /api/ledger/entries/{entryId}/post · POST /api/reconciliation/statements · POST /api/reconciliation/statements/{statementId}/lines · POST /api/reconciliation/lines/{statementLineId}/match |
+| الأطراف والدفتر الفرعي | POST /api/parties · POST /api/party-file-roles · POST /api/subledger/entries · POST /api/subledger/entries/{originalEntryId}/reverse · POST /api/subledger/holds · POST /api/subledger/holds/{holdId}/release |
+| شيكات القروض والودائع | POST /api/loan-cheques · POST /api/loan-cheques/{chequeId}/events · POST /api/deposits · POST /api/deposits/{depositId}/verify-tax · POST /api/deposits/{depositId}/prepare-settlement · POST /api/settlement-cheques/{chequeId}/events |
+| المرقّون | POST /api/promoter/eligibility · POST /api/promoter/batches · POST /api/promoter/batches/{batchId}/review-line · POST /api/promoter/batches/{batchId}/approve · POST /api/promoter/batches/{batchId}/cancel · POST /api/promoter/batches/{batchId}/issue-cheque · POST /api/promoter/cheques/{chequeId}/events · GET /api/promoter/batches/{batchId}/report |
+| الملفات والحركات القديمة | POST /api/files · POST /api/files/{fileId}/status · POST /api/movements · POST /api/movements/{movementId}/settle · POST /api/legacy-parties |
+
+**ملاحظة التوثيق:** كل المسارات في هذه القائمة تحت المجموعة التي تتحقق من الجلسة حتى لو كان رد المسار ثابتاً (مثل catalog أو 410 Gone). لا تصنف route محمياً بالاعتماد على وجود وسيط SessionBoundWorkspace في توقيع handler وحده؛ المجموعة هي حارس المصادقة الأول.
+
+## 4. ترتيب تنفيذ الضوابط
+
+1. **Origin/CSRF:** OriginGuardMiddleware يطبق على طرق التغيير تحت /api عندما توجد ترويسة Origin، ويتحقق من البروتوكول والمضيف والمنفذ. غياب Origin مسموح حالياً للعملاء غير المتصفحين؛ يجب أن تبقى مصادقة bearer مطلوبة لمسارات المجموعة المحمية.
+2. **مصادقة المجموعة:** endpoint filter يستدعي SessionBoundWorkspace.ValidateSessionTokenAsync؛ هذا ينتظر lifecycle gate ثم يتحقق.
+3. **إعادة التحقق قبل runtime:** SessionBoundWorkspace.ExecuteWithRuntimeAsync يمرر token إلى WorkspaceVaultManager.ExecuteWithSessionAsync الذي يعيد التحقق داخل gate قبل تشغيل callback. كذلك تصدير النسخ عبر ExportBackupWithSessionAsync.
+4. **استجابات العميل:** bearer token محفوظ في متغير ذاكرة فقط، لا LocalStorage/SessionStorage. sessionGeneration يرفض ردود JSON القديمة بعد تبديل الجلسة للمسارات المربوطة. الرفض لا يلغي عملاً قد يكون اكتمل في الخادم ولا يثبت rollback.
+5. **السجل:** فلتر المجموعة يسجل عمليات التغيير بعد النتيجة/الاستثناء، ويستثني notification state؛ السجل best-effort وغير ذري مع العملية. مسارات init/unlock/lock/rekey/restore لها إجراءات audit منفصلة.
+6. **Rate limit:** سياسة vault-auth ثابتة النافذة 8 طلبات/دقيقة لكل IP مطبقة على init/unlock/rekey/restore؛ lock لا يحمل نفس policy حالياً ويجب أن يُراجع مع threat model.
+
+## 5. أسطح API داخلية غير مربوطة بتوكن HTTP — مراجعة مطلوبة
+
+توجد في WorkspaceVaultManager طرق عامة/legacy لا تحمل bearer token في توقيعها، منها:
+- ExecuteWithRuntimeAsync
+- InitOrUnlockAsync (tuple-returning compatibility API)
+- RestoreFromBase64Async (tuple-returning compatibility API)
+- ExportBackupAsync
+- RekeyAsync
+
+المسارات HTTP الحالية تستعمل callbacks/gated wrappers المخصصة عند الحاجة، لكن إبقاء طرق عامة غير مربوطة يزيد خطر إساءة استخدامها من caller جديد. يلزم جرد references الفعلية لها؛ ثم تضييق visibility أو إزالة الاستخدامات القديمة أو إضافة API داخلي باسم واضح يصرح بحدود التفويض. لا تُحذف قبل مراجعة تطبيق Desktop والاختبارات وسيناريوهات الاستعادة.
+
+## 6. نقاط مراجعة مفتوحة
+
+| ID | الملاحظة الساكنة | المطلوب قبل الإغلاق |
+|---|---|---|
+| SEC-02a | جرد المسارات أعلاه لم يختبر كل route عبر HTTP حقيقي | اختبارات Kestrel لكل فئة، بما في ذلك static/410/file/blob endpoints |
+| SEC-02b | يجب إثبات عدم وجود handler داخل المجموعة يستخدم runtime من دون SessionBoundWorkspace أو مسار معتمد | تحليل call-site واختبارات token قديم/فارغ/منتهي/صحيح لكل route |
+| SEC-02c | rekey يعتمد current passphrase ويعمل تحت lifecycle gate، لكن لا يمرر bearer token إلى الدالة من endpoint | قرار threat model: هل كلمة المرور الحالية تكفي، أم يجب اشتراط token الجلسة النشطة؟ ثم اختبار قرار واضح |
+| SEC-02d | restore مصمم كمسار فتح/استعادة بعبارة المرور ولا يحمل token | اختبار الاستعادة من شاشة مغلقة/مفتوحة والتزامن مع requests قديمة وتأكيد نتيجة الخادم |
+| SEC-02e | طرق WorkspaceVaultManager العامة القديمة غير المقيدة بتوكن ما زالت موجودة | جرد جميع references؛ تضييق الواجهات أو جعلها داخلية/خاصة حيث يمكن دون كسر Desktop |
+| SEC-02f | انتهاء صلاحية الجلسة أثناء عمل بدأ تحت gate لا يوقف العملية؛ وإرسال الرد عبر شبكة لاحقاً ليس ذرياً مع lifecycle gate | توثيق هذه الحدود واختبارها؛ لا ادعاء بإلغاء عمليات الخادم أو تصفير الذاكرة |
+| SEC-02g | sessionGeneration يرفض استجابة protected قديمة، لكنه لا يلغي طلباً جارياً ولا يضمن ترتيب الردود من الجلسة نفسها | اختبارات browser/network فعلية وreview لكل state consumer |
+| SEC-02h | عملية audit best-effort؛ فقد الرد أو فشل audit لا يعني rollback للعملية | اختبارات result/audit منفصلة وتوثيق الدلالات |
+| SEC-02i | ترويسة Origin الغائبة مسموحة؛ اعتماد bearer token في التطبيقات غير المتصفحة يجب اختباره، وProxy trust يجب ضبطه صراحةً خلف TLS termination | اختبارات origin/proxy من بيئة الاستضافة الفعلية |
+
+## 7. خطة القبول المطلوبة لإغلاق SEC-02
+
+- توليد قائمة آلية بكل route (method + pattern + metadata) ومقارنتها بهذا الجرد في CI، حتى لا يظهر route جديد دون تصنيف.
+- Kestrel integration tests: كل فئة route مع bearer token صحيح، غائب، خاطئ، قديم، منتهي، واستبدال الجلسة بين الفحص والتنفيذ.
+- اختبار GET وPOST وDELETE وdownload/blob وstatic/catalog و410 endpoints.
+- interleavings على lock/unlock/restore/rekey أثناء read/write/export؛ لا callback على runtime مستبدل أو متخلص منه.
+- اختبارات مفقود الرد أو delayed body، session UI switch، toast، workspace snapshot وblob؛ لا استجابة قديمة تحدث جلسة جديدة.
+- اختبار browser/network فعلي على Windows/WebView2 وعلى إعداد proxy/TLS مقصود، مع مراجعة مستقلة.
+- تحديث issues #20/#22/#25 وإغلاق كل واحدة فقط بعد دليل قبولها.
+
+## 8. مراجع التنفيذ الحالية
+
+- src/NotaryPro.Web/Program.cs
+- src/NotaryPro.Web/Services/SessionBoundWorkspace.cs
+- src/NotaryPro.Web/Services/WorkspaceVaultManager.cs
+- src/NotaryPro.Web/Hosting/OriginGuardMiddleware.cs
+- src/NotaryPro.Web/Hosting/OriginGuard.cs
+- src/api/client.ts
+- docs/SECURITY-REVIEW.md
+- GitHub #20: https://github.com/younestech31/SDC-OPN/issues/20
+- GitHub #22: https://github.com/younestech31/SDC-OPN/issues/22
+- GitHub #25: https://github.com/younestech31/SDC-OPN/issues/25
+
+**النتيجة:** هناك ضوابط جيدة موجودة في المصدر (تحقق بعد gate وإعادة التحقق قبل runtime)، لكن هذا الجرد ساكن ولا يغلق SEC-02. المطلوب التالي اختبار route inventory فعلياً وإكمال مراجعة العمليات الداخلية القديمة والنتائج غير المؤكدة.
