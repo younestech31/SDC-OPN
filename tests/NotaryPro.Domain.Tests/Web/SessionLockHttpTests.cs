@@ -68,6 +68,30 @@ public sealed class SessionLockHttpTests
             // session-bound injection, regular mutation/audit, and backup export.
             using var anonymousWorkspace = await client.GetAsync("/api/workspace", Ct);
             Assert.Equal(HttpStatusCode.Unauthorized, anonymousWorkspace.StatusCode);
+
+            // FIN-R05 introduced a protected full-history endpoint. Verify that
+            // it is covered by the same session gate for both treasury accounts.
+            using var anonymousLedger = await client.GetAsync("/api/ledger/entries?accountCode=OPN", Ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousLedger.StatusCode);
+            using var forgedLedger = await SendProtectedAsync(
+                client, HttpMethod.Get, "/api/ledger/entries?accountCode=OPN", new string('a', 64));
+            Assert.Equal(HttpStatusCode.Unauthorized, forgedLedger.StatusCode);
+            using var opnLedger = await SendProtectedAsync(
+                client, HttpMethod.Get, "/api/ledger/entries?accountCode=OPN", first);
+            Assert.Equal(HttpStatusCode.OK, opnLedger.StatusCode);
+            using var opnLedgerJson = JsonDocument.Parse(await opnLedger.Content.ReadAsStringAsync(Ct));
+            Assert.Equal("OPN", opnLedgerJson.RootElement.GetProperty("accountCode").GetString());
+            Assert.Equal(1, opnLedgerJson.RootElement.GetProperty("page").GetInt32());
+            Assert.Equal(50, opnLedgerJson.RootElement.GetProperty("pageSize").GetInt32());
+            Assert.Empty(opnLedgerJson.RootElement.GetProperty("entries").EnumerateArray());
+
+            using var sdcLedger = await SendProtectedAsync(
+                client, HttpMethod.Get, "/api/ledger/entries?accountCode=SDC", first);
+            Assert.Equal(HttpStatusCode.OK, sdcLedger.StatusCode);
+            using var sdcLedgerJson = JsonDocument.Parse(await sdcLedger.Content.ReadAsStringAsync(Ct));
+            Assert.Equal("SDC", sdcLedgerJson.RootElement.GetProperty("accountCode").GetString());
+            Assert.Empty(sdcLedgerJson.RootElement.GetProperty("entries").EnumerateArray());
+
             using var anonymousExport = await client.PostAsync("/api/backup/export", null, Ct);
             Assert.Equal(HttpStatusCode.Unauthorized, anonymousExport.StatusCode);
             using var wrongExport = await SendProtectedAsync(client, HttpMethod.Post, "/api/backup/export", new string('a', 64));
@@ -111,6 +135,9 @@ public sealed class SessionLockHttpTests
             Assert.NotEqual(first, restoredToken);
             using var staleAfterRestore = await SendWorkspaceAsync(client, first);
             Assert.Equal(HttpStatusCode.Unauthorized, staleAfterRestore.StatusCode);
+            using var staleLedgerAfterRestore = await SendProtectedAsync(
+                client, HttpMethod.Get, "/api/ledger/entries?accountCode=OPN", first);
+            Assert.Equal(HttpStatusCode.Unauthorized, staleLedgerAfterRestore.StatusCode);
             first = restoredToken;
             using var restoreAudit = await SendProtectedAsync(client, HttpMethod.Get, "/api/audit-log", first);
             Assert.Equal(HttpStatusCode.OK, restoreAudit.StatusCode);
@@ -138,6 +165,14 @@ public sealed class SessionLockHttpTests
             Assert.NotEqual(first, second);
             using var stale = await SendLockAsync(client, first);
             Assert.Equal(HttpStatusCode.Unauthorized, stale.StatusCode);
+            using var staleLedger = await SendProtectedAsync(
+                client, HttpMethod.Get, "/api/ledger/entries?accountCode=SDC", first);
+            Assert.Equal(HttpStatusCode.Unauthorized, staleLedger.StatusCode);
+            using var currentLedger = await SendProtectedAsync(
+                client, HttpMethod.Get, "/api/ledger/entries?accountCode=SDC", second);
+            Assert.Equal(HttpStatusCode.OK, currentLedger.StatusCode);
+            using var currentLedgerJson = JsonDocument.Parse(await currentLedger.Content.ReadAsStringAsync(Ct));
+            Assert.Equal("SDC", currentLedgerJson.RootElement.GetProperty("accountCode").GetString());
             using var currentWorkspace = await SendWorkspaceAsync(client, second);
             Assert.Equal(HttpStatusCode.OK, currentWorkspace.StatusCode);
             using var currentLock = await SendLockAsync(client, second);
