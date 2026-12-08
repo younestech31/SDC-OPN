@@ -94,6 +94,13 @@ builder.Services.AddScoped(sp =>
 
 var app = builder.Build();
 
+var allowSyntheticUatSeed =
+    app.Environment.IsDevelopment()
+    && string.Equals(
+        app.Configuration["COMPTA_ENABLE_SYNTHETIC_UAT_SEED"],
+        "true",
+        StringComparison.OrdinalIgnoreCase);
+
 // Set explicit body limits before endpoint model binding reads JSON/form bodies.
 app.UseMiddleware<RequestBodySizeLimitMiddleware>();
 
@@ -334,8 +341,13 @@ api.MapGet("/workspace", async (SessionBoundWorkspace vault, CancellationToken c
     return Results.Ok(new SnapshotEnvelope(snapshot));
 });
 
-api.MapPost("/workspace/seed-synthetic", async (SessionBoundWorkspace vault, CancellationToken ct) =>
+api.MapPost("/workspace/seed-synthetic", async Task<IResult> (SessionBoundWorkspace vault, CancellationToken ct) =>
 {
+    // Synthetic demo data must never be inserted into the office workspace in
+    // Production. Keep this route opt-in even in Development.
+    if (!allowSyntheticUatSeed)
+        return Results.NotFound();
+
     var snapshot = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
     {
         await SyntheticUatSeedService.SeedAsync(runtime, token);
