@@ -16,7 +16,7 @@
 | CI بعد PR #34 على main | [#48104776924](https://github.com/younestech31/SDC-OPN/actions/runs/48104776924) — مكتمل وناجح 3/3 |
 | CI بعد PR #35 على main | [#48109957867](https://github.com/younestech31/SDC-OPN/actions/runs/48109957867) — مكتمل وناجح 3/3 |
 | CI بعد PR #37 على main | [#48112060087](https://github.com/younestech31/SDC-OPN/actions/runs/48112060087) — مكتمل وناجح 3/3 |
-| CI بعد PR #38 على main | [#48113885072](https://github.com/younestech31/SDC-OPN/actions/runs/48113885072) — قيد التنفيذ عند آخر مراجعة |
+| CI بعد PR #38 على main | [#48113885072](https://github.com/younestech31/SDC-OPN/actions/runs/48113885072) — مكتمل وناجح 3/3 |
 | جرد SEC-02 | `docs/SEC-02-ROUTE-INVENTORY.md` (أُضيف في PR #33، توثيقي فقط) |
 | Schema | v21 |
 | النواة | .NET 10 / ASP.NET Core / SQLite + SQLCipher v4 |
