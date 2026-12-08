@@ -1,7 +1,7 @@
 # SEC-02 — جرد مسارات HTTP والجلسات ودورة حياة الخزينة
 
 **الحالة:** جرد ساكن أولي لمصدر main، وليس قبولاً أمنياً مستقلاً.  
-**خط الأساس:** تعريفات routes في `Program.cs` دون تغيير وظيفي منذ `517da582`؛ آخر HEAD على main هو `5a0217e` بعد PR #38 (اختبارات Kestrel إضافية فقط)، 8 ديسمبر 2026. PR #33 أضاف الجرد، وPR #34 اختبر `GET /api/ledger/entries`، وPR #35 يحرس drift في CI، وPR #37 ضيّق خمسة wrappers إلى internal، وPR #38 وسّع Kestrel لفئات catalog/attachments/download/PDF/DELETE/410.  
+**خط الأساس:** تعريفات routes في `Program.cs` دون تغيير وظيفي منذ `517da582`؛ آخر HEAD على main هو `4fc4c14` بعد PR #39 (اختبارات Kestrel لحدود الطلب فقط)، 8 ديسمبر 2026. PR #33 أضاف الجرد، وPR #34 اختبر `GET /api/ledger/entries`، وPR #35 يحرس drift، وPR #37 ضيّق خمسة wrappers إلى internal، وPR #38 وسّع اختبارات Kestrel لفئات إضافية. PR #39 لا يغير مسارات الجلسات أو عددها.  
 **المستودع:** https://github.com/younestech31/SDC-OPN  
 **Linear:** M10 / YOU-104.
 
