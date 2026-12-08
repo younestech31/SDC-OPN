@@ -149,6 +149,31 @@ public sealed class RequestBodySizeLimitKestrelTests
                 HttpCompletionOption.ResponseHeadersRead,
                 Ct);
             Assert.Equal(HttpStatusCode.RequestEntityTooLarge, chunkedResponse.StatusCode);
+
+            // Restore has a separate 90 MiB wire limit for a decoded 64 MiB
+            // backup plus JSON/Base64 overhead. Exercise the actual Kestrel
+            // body limit with chunked framing and no Content-Length as well.
+            using var restoreContent = new OversizedChunkedRestoreContent(
+                RequestBodySizeLimitMiddleware.RestoreRequestBodyLimitBytes + 1,
+                Ct);
+            Assert.Null(restoreContent.Headers.ContentLength);
+            restoreContent.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+
+            using var restoreRequest = new HttpRequestMessage(HttpMethod.Post, "/api/backup/restore")
+            {
+                Version = HttpVersion.Version11,
+                VersionPolicy = HttpVersionPolicy.RequestVersionExact,
+                Content = restoreContent
+            };
+            restoreRequest.Headers.TransferEncodingChunked = true;
+            restoreRequest.Headers.ConnectionClose = true;
+            Assert.True(restoreRequest.Headers.TransferEncodingChunked);
+
+            using var restoreResponse = await httpClient.SendAsync(
+                restoreRequest,
+                HttpCompletionOption.ResponseHeadersRead,
+                Ct);
+            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, restoreResponse.StatusCode);
         }
         finally
         {
@@ -187,6 +212,43 @@ public sealed class RequestBodySizeLimitKestrelTests
             var remaining = totalBodyBytes - Prefix.Length - Suffix.Length;
             if (remaining < 0)
                 throw new InvalidOperationException("The synthetic request body size is smaller than its JSON envelope.");
+
+            await stream.WriteAsync(Prefix.AsMemory(), cancellationToken);
+
+            var buffer = new byte[64 * 1024];
+            Array.Fill(buffer, (byte)'A');
+            while (remaining > 0)
+            {
+                var count = (int)Math.Min(buffer.Length, remaining);
+                await stream.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
+                remaining -= count;
+            }
+
+            await stream.WriteAsync(Suffix.AsMemory(), cancellationToken);
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+    }
+
+    private sealed class OversizedChunkedRestoreContent(
+        long totalBodyBytes,
+        CancellationToken cancellationToken) : HttpContent
+    {
+        private static readonly byte[] Prefix = Encoding.ASCII.GetBytes(
+            "{\"passphrase\":\"SYN-restore-chunked-passphrase-2026\",\"fileBase64\":\"");
+        private static readonly byte[] Suffix = Encoding.ASCII.GetBytes("\"}");
+
+        protected override async Task SerializeToStreamAsync(
+            Stream stream,
+            TransportContext? context)
+        {
+            var remaining = totalBodyBytes - Prefix.Length - Suffix.Length;
+            if (remaining < 0)
+                throw new InvalidOperationException("The synthetic restore body is smaller than its JSON envelope.");
 
             await stream.WriteAsync(Prefix.AsMemory(), cancellationToken);
 
