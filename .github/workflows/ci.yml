@@ -14,7 +14,7 @@ env:
 
 jobs:
   linux-dotnet-web-and-sqlcipher:
-    name: Linux .NET 10 Web Server & SQLCipher v4 Tests (Schema v20)
+    name: Linux .NET 10 Web Server & SQLCipher v4 Tests (Schema v21)
     runs-on: ubuntu-latest
     env:
       SDC_OPN_REQUIRE_HISTORIC_FIXTURES: '1'
