@@ -29,8 +29,8 @@
 | ID | الأولوية | الفجوة | الدليل | الإجراء المطلوب |
 | --- | --- | --- | --- | --- |
 | ~~SEC-01~~ | ~~P0~~ | ~~ربط `0.0.0.0` افتراضيًا~~ **مُغلق في PR #7:** loopback افتراضيًا + `SDC_OPN_LISTEN_NETWORK` صريح + اختبارات 18 حالة | `Hosting/ListenConfiguration.cs` | ✅ مكتمل (PR #7) |
-| **SEC-02** | P0 | اختبارات Origin والجلسات في PR #9/#16، جرد ودفاعات PR #33–#41، وتوسيع Kestrel جزئياً في PR #43؛ لا تغني عن فحص الاستضافة والوكيل الموثوق | `OriginGuardTests`, `SessionSecurityTests`, `SessionLockHttpTests`, `ProtectedRouteInventoryTests` | منفذ جزئياً؛ GET الـ15 وDELETE الاثنين مغطاة، والـPOST جزئية؛ قبول أوسع مفتوح |
-| **SEC-05** | P0 | PR #8/#19 أساس الاستعادة، PR #32/#39 حدود HTTP، PR #44 يثبت chunked للمرفقات 36 MiB، PR #46 حارس القراءة في الواجهة؛ لا يوجد round-trip كامل قرب 64 MiB | `BackupRestoreValidationTests`, `VaultRestoreSafetyTests`, `RequestBodySizeLimitKestrelTests`, `backup-restore-selection-race.test.tsx` | **مفتوح:** استعادة كبيرة فعلية، انقطاع/filesystem، Windows/USB وجهاز نظيف |
+| **SEC-02** | P0 | PR #9/#16 Origin/CSRF؛ Kestrel PR #41 GET المحمية 15/15؛ PR #38 DELETE 2/2؛ PR #43 POST محددة؛ PR #48 missing/forged لجميع POST المحمية 43/43 | `OriginGuardTests`, `SessionSecurityTests`, `SessionLockHttpTests`, `ProtectedRouteInventoryTests` | رفض الجلسة مغطى لكل GET/POST/DELETE حسب الاختبارات المشار إليها؛ تبقى valid-path/success لبعض POST، expiry/concurrency، WebView2 والمراجعة المستقلة |
+| **SEC-05** | P0 | PR #8/#19 أساس الاستعادة؛ #32/#39 حدود HTTP؛ #44 chunked attachments 36 MiB؛ #49 chunked restore 90 MiB؛ #46 حارس القراءة في الواجهة؛ لا يوجد round-trip كامل قرب 64 MiB | `BackupRestoreValidationTests`, `VaultRestoreSafetyTests`, `RequestBodySizeLimitKestrelTests`, `backup-restore-selection-race.test.tsx` | **مفتوح:** round-trip فعلي كبير، انقطاع/filesystem، Windows/USB وجهاز نظيف |
 | ~~SEC-06~~ | ~~P0~~ | ~~لا نظام مرفقات~~ **الخلفية مُغلقة في PR #10 (schema v20):** BLOB مشفّر داخل القاعدة (النسخ يحملها تلقائيًا، لا مسارات أصلاً)، تحقق أنواع/أحجام/بصمات/أسماء على طبقة API، endpoints + تدقيق؛ **SEC-06b: واجهة الرفع ✅ أُغلق في PR #11** (`AttachmentPanel` في وحدة الملفات + عميل مصادق) | `attachments` (v20), `AttachmentValidator`, `AttachmentSystemTests` | ✅ مكتمل (PR #10 خلفية + PR #11 واجهة) |
 | **SEC-07** | P0 | PR #12 يخفي تفاصيل استثناءات API المارة بالوسيطة؛ لم تُراجع كل مسارات الاستجابة والسجلات أو بدء الاستجابة | `ApiExceptionMiddleware`, `ApiExceptionMiddlewareTests` | تغطية جزئية؛ أخطاء أعمال آمنة وفحص أوسع مطلوبان |
 | **SEC-08** | P1 | فحص عينات بايتات اصطناعية في PR #9 لا يثبت غياب كل الأسرار أو المحتويات الممكنة | `BackupRestoreValidationTests` | تغطية جزئية، تدقيق أوسع مطلوب |
@@ -141,3 +141,8 @@
 - **UAT / PR #45:** route seed الاصطناعي غير متاح خارج Development، ولا يعمل داخله إلا بإعداد صريح `COMPTA_ENABLE_SYNTHETIC_UAT_SEED=true`. لا تستخدم هذه البيانات في قواعد المكتب.
 - **SEC-05 / PR #46:** رفض ملف restore أكبر من 64 MiB قبل القراءة في `BackupRestoreModal` و`PassphraseModal` مع اختبارات الحد والسباقات. هذا client-side memory guard وليس تحققاً خادمياً أو اختبار استعادة كامل.
 - أحدث CI على HEAD `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`: [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480)، Linux/Windows/React 3/3 ناجحة. لا يغلق ذلك بوابات القبول التشغيلي.
+
+
+## تحديث SEC-05 — PR #49 (مدمج)
+
+اختبار Kestrel يرسل جسم restore اصطناعياً أكبر من حد 90 MiB ببایت واحد عبر HTTP/1.1 chunked دون Content-Length ويتوقع 413. هذا يثبت أن حد الطلب يطبق على عدد البايتات الفعلية، ولا يثبت استعادة نسخة صحيحة قريبة من 64 MiB أو معالجة الانقطاع/filesystem/USB.
