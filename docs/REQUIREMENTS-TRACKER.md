@@ -53,7 +53,7 @@
 | SEC-06b | واجهة رفع/تنزيل المرفقات (وحدة الملفات — لوحات بقية الوحدات تالية) | `AttachmentPanel.tsx` + client | 5 حقائق vitest | مكتمل (واجهة الملفات) | PR #11 / `ec19fb9` |
 | SEC-08 | فحص تسرّب عبارات ومحتوى في عينة نسخة مشفرة | `SqliteBackupRestoreService` | فحص بايتات اصطناعية محدودة، ليس برهاناً شاملاً | جزئي | PR #9 / `a5cb0af` |
 | SEC-03 / SEC-04 / SEC-07 / SEC-09 | إعادة المفتاح والانقطاع وثبات التدقيق وعدم تسريب الأخطاء | `VaultRekeySecurityTests`, `AuditOutcomeTests`, `ApiExceptionMiddlewareTests` | عينات محدودة؛ إلغاء/تعطل وSHM والتدقيق الذري والسجلات الكاملة مفتوحة | جزئي | PR #12، #15، #17، #18 |
-| FIN-R01 | حزمة تراجع مالية تكاملية عابرة للمسارات | `tests/NotaryPro.Domain.Tests/Acceptance/FinR01CrossWorkflowRegressionTests.cs` | تغطية شاملة لـ FIN-01..17 (عزل OPN/SDC، الترحيل، الشيكات، التخصيص والحجز، الوديعة والتصفية، المرقّين، المطابقة، وحدود `Money`) | مكتمل (تحقق محلي) | `quality/financial-regression-suite` |
+| FIN-R01 | مراجعة الثوابت FIN-01..17 وربط أدلة التنفيذ والاختبار والفجوات | `docs/FINANCIAL-TRACEABILITY.md`; `tests/NotaryPro.Domain.Tests/Acceptance/FinR01CrossWorkflowRegressionTests.cs`; اختبارات Infrastructure/Acceptance المساندة | E2E مالي + اختبارات منفصلة للحسابين والتخصيص والوديعة والشيكات والمطابقة وMoney؛ لا يغطي الاختبار E2E وحده كل ثابت | جزئي — مراجعة أولية؛ FIN-04 وFIN-15 يحتاجان اختباراً سلبياً مخصصاً، وحدود FIN-10 عبر العمليات تحتاج قراراً | YOU-108 / M12 |
 | FIN-R02 | فحص التكرار على كامل سجل الحساب في مسار تسجيل Web | `TreasuryOperationGuard`, مستودع الخزينة | اختبار ما بعد 500 وUnicode والفارغ والحالات والحسابين؛ ضمان عابر للعمليات والأداء مفتوحان | قيد التنفيذ | PR #19 / `ce35042` |
 | FIN-R03 | أرصدة حركات الخزينة المعروضة تشمل التاريخ الأقدم | `WorkspaceSnapshotBuilder`, مستودع الخزينة | اختبار حسابين وتساوي الطوابع وحركة معلقة؛ تزامن الكاتب المستقل مفتوح | قيد التنفيذ | PR #19 / `b2bed0d` |
 | FIN-R04 | ملخصات كشوف المطابقة تشمل كامل الفترة لا نافذة العرض | `WorkspaceSnapshotBuilder`, مستودع المطابقة | اختبار كشف قديم للحسابين مع قيود مرحلة ومعلقة وربط؛ أداء التاريخ الكبير مفتوح | قيد التنفيذ | PR #19 / `e998264` |
@@ -121,3 +121,10 @@
 - PR #44 (`ea2bbcb`) أرسل جسم JSON chunked حقيقياً لمسار المرفقات وتحقق من 413 عند تجاوز 36 MiB ببایت واحد.
 - PR #45 (`c33a40b`) عطل synthetic UAT seed خارج Development ويشترط opt-in صريحاً داخله.
 - PR #46 (`e088cc85c6f431de64bf8ddcc426010f3d2e58c7`) وضع حارساً للملفات الأكبر من 64 MiB قبل القراءة في الواجهة. CI الحالي [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) أخضر 3/3.
+
+
+| SEC-02k | رفض الجلسة المفقودة والمزورة على جميع POST المحمية الـ43 عبر Kestrel | `SessionLockHttpTests.cs` | لكل path: missing token =>401 وforged token =>401؛ لا يصل الاختبار إلى handler ولا يختبر valid-path لجميع endpoints | PR #48 مدمج؛ CI 3/3؛ تبقى valid-path/success behavior للhandlers بحسب المخاطر، browser/WebView2 وexpiry/concurrency | PR #48 / `f60d9e3` |
+
+### تحديث M12 / FIN-R01 — 8 ديسمبر 2026
+
+لا تسجل حزمة `FinR01CrossWorkflowRegressionTests` على أنها وحدها تغطي جميع FIN-01..17؛ تحتوي اختبارين عاليي المستوى (E2E وMoney boundaries)، بينما الأدلة موزعة أيضاً على اختبارات MVP وInfrastructure وWeb. مصفوفة `docs/FINANCIAL-TRACEABILITY.md` تسجل كل دليل وما لا يثبته. تبقى FIN-04 وFIN-15 وقرار FIN-10 العابر للعمليات مفتوحة، وكذلك مراجعة المكتب في YOU-72 والاعتماد المستقل في YOU-108.
