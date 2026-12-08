@@ -163,3 +163,11 @@ CI PR #49 [48168062977](https://github.com/younestech31/SDC-OPN/actions/runs/481
 - React: `reports-account-isolation.test.tsx` يختبر محتوى تقريري OPN وSDC بمرجع وإثبات مختلفين، ويتأكد من غياب بيانات الحساب الآخر في كل تقرير.
 - SQLite: `OfficeDepositTests.SdcDeposit_RequiresExactPostedReceipt_AndPreventsReceiptReuse` يحاول تعديل مبلغ أصل الوديعة بعد ربط مصدر القبض ويتأكد من رفض trigger وبقاء القيمة.
 - CI PR #51 [48172527136](https://github.com/younestech31/SDC-OPN/actions/runs/48172527136) ناجح Linux/Windows/React 3/3.
+
+
+## 12. FIN-04 / FIN-15 وPR #52 / #53
+
+- PR #51 أضاف اختبار report account isolation لـOPN/SDC واختبار SQLite لمنع تعديل أصل الوديعة بعد ربط المصدر؛ CI 3/3.
+- PR #52 أضاف round-trip محلي لنسخة مشفرة 60 MiB (ثلاثة مرفقات 20 MiB) مع مقارنة الحجم وSHA-256 والبايتات؛ CI 3/3.
+- PR #53 أصلح portability لاختبار Kestrel chunked restore على Windows؛ الاختبار يشترط status 413 صريحاً ويقبل إغلاق جهة الرفع فقط إذا وصل رد الرفض؛ CI 3/3.
+- هذه اختبارات تلقائية ولا تغلق مراجعة التقارير يدوياً أو اختبار USB أو قبول Windows clean-install أو اعتماد المكتب.
