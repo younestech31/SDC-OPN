@@ -118,14 +118,14 @@ public sealed class TreasuryLedgerQueryTests
             }
 
             // This is the FIN-R05 defect: the counter reports 599 pending entries
-            // while the 500-row window can only show 499 of them, so the ancient
-            // entry is counted but unreachable from the UI.
+            // while the 500-row window is already full of newer pending rows, so
+            // 99 pending entries are counted but cannot be displayed at all.
             var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, Ct);
             Assert.DoesNotContain(snapshot.OpnLedgerEntries, entry => entry.Id == ancientId.ToString("D"));
             var opnAccount = Assert.Single(snapshot.Accounts, a => a.Code == "OPN");
             Assert.Equal(599, opnAccount.PendingCount);
             Assert.Equal(500, snapshot.OpnLedgerEntries.Count);
-            Assert.Equal(499, snapshot.OpnLedgerEntries.Count(entry => entry.Status == "PendingEvidence"));
+            Assert.Equal(500, snapshot.OpnLedgerEntries.Count(entry => entry.Status == "PendingEvidence"));
 
             // The server query can: it pages the full account history.
             var seen = new List<Guid>();
