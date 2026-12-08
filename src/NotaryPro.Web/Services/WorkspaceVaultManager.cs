@@ -130,7 +130,7 @@ public sealed class WorkspaceVaultManager : IDisposable
 
     // The legacy tuple-returning method is useful to internal callers that
     // own the vault lifetime; HTTP response work must instead use the gated callback.
-    public Task<(string Token, UnlockedWorkspaceRuntime Runtime)> InitOrUnlockAsync(
+    internal Task<(string Token, UnlockedWorkspaceRuntime Runtime)> InitOrUnlockAsync(
         string? rawPassphrase,
         bool requireNewDatabase,
         CancellationToken cancellationToken = default) =>
@@ -220,7 +220,7 @@ public sealed class WorkspaceVaultManager : IDisposable
         }
     }
 
-    public async Task<T> ExecuteWithRuntimeAsync<T>(
+    internal async Task<T> ExecuteWithRuntimeAsync<T>(
         Func<UnlockedWorkspaceRuntime, CancellationToken, Task<T>> operation,
         CancellationToken cancellationToken = default)
     {
@@ -261,7 +261,7 @@ public sealed class WorkspaceVaultManager : IDisposable
         finally { _lifecycleGate.Release(); }
     }
 
-    public Task<BackupExportResponse> ExportBackupAsync(CancellationToken cancellationToken = default) =>
+    internal Task<BackupExportResponse> ExportBackupAsync(CancellationToken cancellationToken = default) =>
         ExecuteWithRuntimeAsync(ExportBackupCoreAsync, cancellationToken);
 
     public Task<BackupExportResponse> ExportBackupWithSessionAsync(
@@ -286,7 +286,7 @@ public sealed class WorkspaceVaultManager : IDisposable
             Base64Content: Convert.ToBase64String(bytes));
     }
 
-    public Task<(string Token, BackupRestoreInfoDto RestoreInfo, UnlockedWorkspaceRuntime Runtime)> RestoreFromBase64Async(
+    internal Task<(string Token, BackupRestoreInfoDto RestoreInfo, UnlockedWorkspaceRuntime Runtime)> RestoreFromBase64Async(
         string? rawPassphrase,
         string? fileBase64,
         CancellationToken cancellationToken = default) =>
@@ -512,7 +512,7 @@ public sealed class WorkspaceVaultManager : IDisposable
     /// is unlocked the session token stays valid and the runtime is reopened
     /// with the new passphrase; when locked, only the file key changes.
     /// </summary>
-    public Task RekeyAsync(
+    internal Task RekeyAsync(
         string? rawCurrentPassphrase,
         string? rawNewPassphrase,
         CancellationToken cancellationToken = default) =>
