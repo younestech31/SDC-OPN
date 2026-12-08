@@ -1,7 +1,10 @@
 using System.Diagnostics;
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Text;
+using System.Text.Json;
 using NotaryPro.Web.Hosting;
 
 namespace NotaryPro.Domain.Tests.Web;
@@ -102,6 +105,50 @@ public sealed class RequestBodySizeLimitKestrelTests
                 Assert.NotNull(statusLine);
                 Assert.Contains(testCase.ExpectedStatus, statusLine, StringComparison.Ordinal);
             }
+
+            // Unlike the Content-Length checks above, this sends a real body using
+            // HTTP/1.1 chunked framing. The JSON is valid and is streamed in small
+            // pieces; it exceeds the attachment route's 36 MiB limit by one byte.
+            // A valid synthetic session ensures the response tests the body limit,
+            // not the authentication filter.
+            using var httpClient = new HttpClient
+            {
+                BaseAddress = address,
+                Timeout = TimeSpan.FromSeconds(60)
+            };
+            const string syntheticPassphrase = "SYN-chunked-kestrel-passphrase-2026";
+            using var initResponse = await httpClient.PostAsJsonAsync(
+                "/api/auth/init",
+                new { passphrase = syntheticPassphrase },
+                Ct);
+            Assert.Equal(HttpStatusCode.OK, initResponse.StatusCode);
+            using var authJson = JsonDocument.Parse(await initResponse.Content.ReadAsStringAsync(Ct));
+            var token = authJson.RootElement.GetProperty("token").GetString();
+            Assert.False(string.IsNullOrWhiteSpace(token));
+            Assert.NotNull(token);
+
+            using var chunkedContent = new OversizedChunkedAttachmentContent(
+                RequestBodySizeLimitMiddleware.AttachmentRequestBodyLimitBytes + 1,
+                Ct);
+            Assert.Null(chunkedContent.Headers.ContentLength);
+            chunkedContent.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+
+            using var chunkedRequest = new HttpRequestMessage(HttpMethod.Post, "/api/attachments")
+            {
+                Version = HttpVersion.Version11,
+                VersionPolicy = HttpVersionPolicy.RequestVersionExact,
+                Content = chunkedContent
+            };
+            chunkedRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            chunkedRequest.Headers.TransferEncodingChunked = true;
+            chunkedRequest.Headers.ConnectionClose = true;
+            Assert.True(chunkedRequest.Headers.TransferEncodingChunked);
+
+            using var chunkedResponse = await httpClient.SendAsync(
+                chunkedRequest,
+                HttpCompletionOption.ResponseHeadersRead,
+                Ct);
+            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, chunkedResponse.StatusCode);
         }
         finally
         {
@@ -119,6 +166,46 @@ public sealed class RequestBodySizeLimitKestrelTests
 
             if (Directory.Exists(root))
                 Directory.Delete(root, recursive: true);
+        }
+    }
+
+    private sealed class OversizedChunkedAttachmentContent(
+        long totalBodyBytes,
+        CancellationToken cancellationToken) : HttpContent
+    {
+        private static readonly byte[] Prefix = Encoding.ASCII.GetBytes(
+            "{\"linkedType\":\"file\",\"linkedId\":\"SYN-CHUNKED\","
+            + "\"fileName\":\"oversized.pdf\",\"contentType\":\"application/pdf\","
+            + "\"contentBase64\":\"");
+
+        private static readonly byte[] Suffix = Encoding.ASCII.GetBytes("\"}");
+
+        protected override async Task SerializeToStreamAsync(
+            Stream stream,
+            TransportContext? context)
+        {
+            var remaining = totalBodyBytes - Prefix.Length - Suffix.Length;
+            if (remaining < 0)
+                throw new InvalidOperationException("The synthetic request body size is smaller than its JSON envelope.");
+
+            await stream.WriteAsync(Prefix.AsMemory(), cancellationToken);
+
+            var buffer = new byte[64 * 1024];
+            Array.Fill(buffer, (byte)'A');
+            while (remaining > 0)
+            {
+                var count = (int)Math.Min(buffer.Length, remaining);
+                await stream.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
+                remaining -= count;
+            }
+
+            await stream.WriteAsync(Suffix.AsMemory(), cancellationToken);
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
         }
     }
 
