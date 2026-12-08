@@ -1,5 +1,6 @@
 using NotaryPro.Application.Exceptions;
 using NotaryPro.Infrastructure.Persistence;
+using NotaryPro.Web.Hosting;
 
 namespace NotaryPro.Domain.Tests.Infrastructure;
 
