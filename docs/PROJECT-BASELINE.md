@@ -1,7 +1,7 @@
 # خط الأساس المشروع — SDC-OPN
 
 > **مرجع الحالة الوحيد.** كل وثيقة أخرى تتبع هذا الملف ولا تناقضه.
-> **آخر HEAD مدمج على main:** 8 ديسمبر 2026، الالتزام `e088cc85c6f431de64bf8ddcc426010f3d2e58c7` بعد دمج PR #46؛ Schema v21. **آخر تحقق CI:** run #48161994480 ناجح Linux/Windows/React 3/3.
+> **آخر HEAD على main:** `0cf16c682dcd05edc0e51c558c7fd22d21474525` بعد PR #49 (اختبارات فقط)؛ Schema v21. **آخر تغيير توثيقي:** PR #47؛ **آخر تغيير على سلوك التطبيق:** PR #46، commit `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`. CI لكل PR #47/#48/#49 ناجح 3/3؛ CI على main بعد PR #49 لا يزال جارياً.
 > **المصدر البرمجي الوحيد:** https://github.com/younestech31/SDC-OPN
 
 ## 1. الهوية والحالة
@@ -11,7 +11,7 @@
 | المنتج | SDC-OPN |
 | المستودع | younestech31/SDC-OPN |
 | الفرع | main |
-| آخر HEAD على main | `e088cc85c6f431de64bf8ddcc426010f3d2e58c7` — دمج PR #46 بتاريخ 8 ديسمبر 2026 |
+| آخر HEAD على main | `0cf16c682dcd05edc0e51c558c7fd22d21474525` — دمج PR #49 بتاريخ 8 ديسمبر 2026؛ اختبارات فقط منذ آخر تغيير على سلوك التطبيق PR #46 |
 | CI PR #30 | [#48098113527](https://github.com/younestech31/SDC-OPN/actions/runs/48098113527) — Linux .NET/SQLCipher وWindows وReact: 3/3 ناجحة |
 | CI بعد PR #34 على main | [#48104776924](https://github.com/younestech31/SDC-OPN/actions/runs/48104776924) — مكتمل وناجح 3/3 |
 | CI بعد PR #35 على main | [#48109957867](https://github.com/younestech31/SDC-OPN/actions/runs/48109957867) — مكتمل وناجح 3/3 |
@@ -21,7 +21,7 @@
 | CI PR #40 | [#48120680462](https://github.com/younestech31/SDC-OPN/actions/runs/48120680462) — Linux/Windows/React ناجحة 3/3 |
 | CI بعد PR #40 على main | [#48122398448](https://github.com/younestech31/SDC-OPN/actions/runs/48122398448) — مكتمل وناجح 3/3 |
 | CI PR #41 | [#48124986388](https://github.com/younestech31/SDC-OPN/actions/runs/48124986388) — Linux/Windows/React ناجحة 3/3 |
-| CI بعد PR #46 على main | [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) — مكتمل وناجح Linux/Windows/React 3/3 |
+| CI بعد PR #49 على main | [#48170155658](https://github.com/younestech31/SDC-OPN/actions/runs/48170155658) — قيد التنفيذ عند تحديث هذا الخط الأساس |
 | جرد SEC-02 | `docs/SEC-02-ROUTE-INVENTORY.md` — 60 protected route (15 GET/43 POST/2 DELETE)؛ Kestrel auth coverage للـ15 GET في PR #41 |
 | Schema | v21 |
 | النواة | .NET 10 / ASP.NET Core / SQLite + SQLCipher v4 |
@@ -75,7 +75,10 @@
 | #43 | مدمج — `834f84d`؛ CI PR #43 #48131932527 وmain #48133524227 (3/3) | اختبارات Kestrel لـoffice-profile وثلاثة POST إشعارات؛ تغطية POST أوسع لكنها ليست شاملة |
 | #44 | مدمج — `ea2bbcb`؛ CI main #48150864501 (3/3) | جسم JSON chunked فعلي بلا Content-Length يتجاوز حد المرفقات 36 MiB ببایت واحد ويرفضه Kestrel |
 | #45 | مدمج — `c33a40b`؛ CI main #48153160568 (3/3) | تعطيل synthetic UAT seed خارج Development، واشتراط opt-in صريح داخله |
-| #46 | مدمج — `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`؛ CI main #48161994480 (3/3) | منع قراءة ملفات restore الأكبر من 64 MiB قبل استهلاك الذاكرة في واجهتي الاستعادة |
+| #46 | مدمج — `e088cc85`؛ CI main #48161994480 (3/3) | منع قراءة ملفات restore الأكبر من 64 MiB قبل استهلاك الذاكرة في واجهتي الاستعادة |
+| #47 | مدمج — `a5a0959e`؛ CI #48167651563 (3/3) | مزامنة الوثائق المرجعية حتى PR #46؛ دون تغيير مالي أو Schema |
+| #48 | مدمج — `f60d9e3a`؛ CI #48167897730 (3/3) | Kestrel: رفض missing/forged tokens على جميع POST المحمية الـ43؛ لا تنفيذ handlers |
+| #49 | مدمج — `0cf16c68`؛ CI #48168062977 (3/3) | Kestrel: جسم restore chunked حجمه 90 MiB + 1 دون Content-Length يرجع 413 |
 
 PR #20–#25 ليست PRs مدمجة؛ هذه أرقام Issues أمنية مفتوحة. الإشارات التاريخية إلى PR #30/#31 والالتزام 12819950 في سياق DepositNet تخص مستودع ComptaOPN السابق، ولا تصف PRs الحالية في SDC-OPN.
 
@@ -127,3 +130,11 @@ PR #20–#25 ليست PRs مدمجة؛ هذه أرقام Issues أمنية مف�
 ## تحديث 8 ديسمبر 2026 — بعد PR #42–#46
 
 HEAD الحالي `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، Schema v21. أحدث CI بعد PR #46 هو [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) ونجح في الوظائف الثلاث Linux/Windows/React. PR #44 يختبر الجسم chunked لمسار المرفقات فوق حد 36 MiB فقط، وليس استعادة نسخة كاملة 64 MiB. PR #45 يحمي بيانات UAT الاصطناعية من التشغيل خارج Development دون opt-in. PR #46 يمنع قراءة ملفات restore التي تتجاوز 64 MiB في العميل قبل FileReader. تبقى M9 وM10 وM11 وM12 وM16 غير مكتملة وفق بواباتها التشغيلية.
+
+
+## مصالحة بعد PR #47–#49 — 8 ديسمبر 2026
+
+- main عند `0cf16c682dcd05edc0e51c558c7fd22d21474525`؛ 190 commit و43 PR مدمجة (#1–#19 و#26–#49)، Schema v21.
+- PR #47 حدّث الوثائق، PR #48 أضاف تغطية رفض الجلسة المفقودة/المزورة لجميع POST الـ43، وPR #49 أثبت حد restore 90 MiB على جسم HTTP/1.1 chunked دون Content-Length.
+- PR #44/#49 يثبتان حدود بايتات HTTP للمرفقات والاستعادة؛ لا يثبتان نجاح restore round-trip لنسخة صحيحة قرب 64 MiB.
+- CI الخاص بالـPRs الثلاثة 47–49 ناجح 3/3 لكل منها. تشغيل main بعد PR #49 [48170155658](https://github.com/younestech31/SDC-OPN/actions/runs/48170155658) كان جارياً عند تحديث هذا الملف.
