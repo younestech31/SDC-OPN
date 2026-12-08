@@ -129,11 +129,8 @@ public sealed class PerformanceBaselineTests
             var chequeIds = new List<Guid>();
             foreach (var settlement in settlements)
             {
-                foreach (var cheque in await runtime.DepositSettlementRepository
-                             .ListChequesAsync(settlement.Id, Ct))
-                {
-                    chequeIds.Add(cheque.Id);
-                }
+                foreach (var cheque in settlement.Cheques)
+                    chequeIds.Add(cheque.Cheque.Id);
             }
 
             Assert.NotEmpty(chequeIds);
