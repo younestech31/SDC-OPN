@@ -2,7 +2,7 @@
 
 > **المرجع التنفيذي:** [مشروع Linear SDC-OPN — التطوير والتحسين](`https://linear.app/younesrahal/project/sdc-opn-alttwyr-walthsyn-b186fab3428f`).
 > **المصدر البرمجي:** [younestech31/SDC-OPN](https://github.com/younestech31/SDC-OPN), `main`.
-> **آخر HEAD على main:** `0cf16c682dcd05edc0e51c558c7fd22d21474525` بعد PR #49، Schema v21، 8 ديسمبر 2026. CI لكل PR #47/#48/#49 ناجح 3/3؛ CI على main بعد #49 قيد التنفيذ. 190 commit و43 PR مدمجة متاحة.
+> **آخر HEAD على main:** `1243fb6543ce2e78322d825b3a328a4df2990244` بعد PR #50، Schema v21، 8 ديسمبر 2026. CI لكل PR #47–#50 ناجح 3/3؛ CI على main بعد #50 [#48172591351](https://github.com/younestech31/SDC-OPN/actions/runs/48172591351) قيد التنفيذ. 191 commit و44 PR مدمجة متاحة.
 
 ## المبدأ
 
@@ -76,3 +76,8 @@
 ## تحديث الأدلة بعد PR #47–#49 — 8 ديسمبر 2026
 
 PR #48 يغطي رفض missing/forged على جميع POST المحمية الـ43، ولا يغطي valid-path لكل handler. PR #49 يثبت حد restore 90 MiB على جسم chunked فعلي دون Content-Length؛ لا يثبت restore round-trip لنسخة 64 MiB. latest main CI كان جارياً عند تحديث الخطة. لذلك M9 وM10 تبقيان In Progress.
+
+
+## تحديث M8 بعد PR #50 — 8 ديسمبر 2026
+
+تم دمج PR #50 لتصحيح متطلبات FIN-R01 وإضافة مصفوفة FIN-01..17. أصبح HEAD `1243fb65` مع 191 commit و44 PR مدمجة؛ هذا PR توثيقي بحت، وآخر تغيير على سلوك التطبيق ما زال PR #46. CI الخاص بالـPR أخضر 3/3، أما CI على main بعد الدمج فكان جارياً عند هذا التحديث. تبقى M9/M10/M11/M12/M16 مفتوحة وفق بواباتها، ولا يعني توثيق مصفوفة FIN إغلاق القبول المالي.
