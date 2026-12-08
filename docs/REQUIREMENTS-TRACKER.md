@@ -1,7 +1,7 @@
 # سجل المتطلبات — SDC-OPN
 
 > سجل التتبع الإلزامي (المرحلة 1.3): معرف فريد · أولوية · وصف · ملفات · اختبارات · حالة · PR/التزام.
-> **لا يُسجَّل «مكتمل» بكتابة الكود وحدها.** آخر تحديث: 8 ديسمبر 2026 (خط الأساس `58e0aee`، PR #27).
+> **لا يُسجَّل «مكتمل» بكتابة الكود وحدها.** آخر تحديث: 8 ديسمبر 2026 (خط الأساس `c17f8029`، PR #29، CI 3/3).
 
 > ## ⚠️ فصل المعرّفات — إلزامي
 >
@@ -29,6 +29,7 @@
 | TOAST-01 | P1 | إشعارات تفاعلية: مخزن + مضيف + ربط API تلقائي | `toastStore.ts`, `ToastHost.tsx`, `client.ts` | 6 حقائق | مكتمل | PR #5 / `2679d29` |
 | DOC-ENG-01 | P0 | توثيق مواصفة محرك الوثائق وسياسة الترحيل | `docs/DOCUMENT-ENGINE.md` | متزامن مع v21 | مكتمل | PR #6 + v21 |
 | DOCS-01 | P0 | توحيد الوثائق: خط أساس + معمارية + أمن + ثوابت + استراتيجية + خريطة + متتبع | `docs/*.md` + README + implementation-status | محدث لمخطط v21 وFIN-R01 وDOC-02..07 | مكتمل | PR #6 + v21 |
+| PERF-01 | إعادة استعمال اتصال SQLCipher دافئ واحد بدل اتصال لكل قراءة، وإزالة N+1 لأحداث شيكات التسوية في اللقطة (P0)، وتحميل الإشعارات المخزّنة بدل إعادة حساب القواعد عند الدخول (P1) | `SqliteOfficeDatabase`, `WorkspaceSnapshotBuilder`, `IDepositSettlementRepository` + `SqliteDepositSettlementRepository`, `NotificationBell`, `App` | `PerformanceBaselineTests` (4 اختبارات: 0 اتصالات إضافية لقطة كاملة، ثبات عبر 25 قراءة، رفض المفتاح الخاطئ بعد إعادة الاستعمال، تطابق القراءة الجماعية) + `notification-bell-load.test.tsx` (2) | منفذ ومدمج في PR #29؛ CI 3/3، والقياس الزمني/Pagination متابعة PERF-02 | `c17f8029` / PR #29 — انظر [`PERF-01-PERFORMANCE-AUDIT.md`](PERF-01-PERFORMANCE-AUDIT.md) |
 
 ## ب. المتطلبات المفتوحة (مرتبة بالأولوية)
 
@@ -37,6 +38,7 @@
 | ID | الوصف | الملفات/الطبقات | اختبارات القبول | الحالة | الفرع المقترح |
 | --- | --- | --- | --- | --- | --- |
 | SEC-01 | ربط loopback افتراضي + وضع شبكي صريح موثّق | `Hosting/ListenConfiguration.cs`, `Program.cs`, `run-dotnet.mjs`, `vite.config.ts` | `ListenConfigurationTests` (18 حالة) | مكتمل | PR #7 / `d85a03c` |
+| WIN-ARCH | توحيد تطبيق Windows عبر WPF + WebView2 لواجهة React نفسها | `NotaryPro.Desktop`, `App.xaml.cs`, `MainWindow.xaml` | قبول WebView2 offline، session/lock، backup/restore، وعدم ازدواج runtime | مفتوح — فجوة معمارية مؤكدة | Linear YOU-107 / M11 |
 | SEC-02 | اختبارات Origin/CSRF/الجلسات/مقاومة التخمين | `Hosting/OriginGuard.cs` + `Hosting/ProxyTrustConfiguration.cs` + `OriginGuardTests` + `SessionSecurityTests` | اختبارات أصل ووكيل حلقة محلية وجلسات؛ القبول الكامل للنظام والمراجعة المستقلة مفتوحان | جزئي | PR #9 و#16 + متابعة الوكيل |
 | SEC-02c | مصادقة قفل مساحة العمل وعدم الإيحاء بالقفل عند الفشل | `Program.cs`, `WorkspaceVaultManager`, `App.tsx` | HTTP فعلي ببيانات اصطناعية، رمز قديم/منتهي، اختبار الواجهة؛ مراجعة مستقلة مطلوبة | مدمج (PR #19)؛ القبول مفتوح | PR #19 / `39e52c6` |
 | SEC-02d | إعادة التحقق من الجلسة المحمية داخل بوابة دورة الحياة | `SessionBoundWorkspace` و`WorkspaceVaultManager` ومرشح `/api` | إعادة إنتاج حتمية وتحقق HTTP وCI؛ مراجعة بقية دورة الحياة ومراجعة مستقلة مفتوحتان | قيد المراجعة | PR #19 / [Issue #20](https://github.com/younestech31/SDC-OPN/issues/20) |
@@ -52,7 +54,6 @@
 | FIN-R03 | أرصدة حركات الخزينة المعروضة تشمل التاريخ الأقدم | `WorkspaceSnapshotBuilder`, مستودع الخزينة | اختبار حسابين وتساوي الطوابع وحركة معلقة؛ تزامن الكاتب المستقل مفتوح | قيد التنفيذ | PR #19 / `b2bed0d` |
 | FIN-R04 | ملخصات كشوف المطابقة تشمل كامل الفترة لا نافذة العرض | `WorkspaceSnapshotBuilder`, مستودع المطابقة | اختبار كشف قديم للحسابين مع قيود مرحلة ومعلقة وربط؛ أداء التاريخ الكبير مفتوح | قيد التنفيذ | PR #19 / `e998264` |
 | FIN-R05 | تدقيق بقية استعمالات نافذة 500 في اللقطة والتقارير | `WorkspaceSnapshotBuilder`, مستودع الدفاتر، الواجهة والتقارير | إصلاح الأعداد وتسميات مصادر SDC واختبارات الحسابين؛ بقية الاستخدامات والأداء مفتوحة | قيد التنفيذ | PR #19 / `52d0329` |
-| PERF-01 | إعادة استعمال اتصال SQLCipher دافئ واحد بدل اتصال لكل قراءة، وإزالة N+1 لأحداث شيكات التسوية في اللقطة (P0)، وتحميل الإشعارات المخزّنة بدل إعادة حساب القواعد عند الدخول (P1) | `SqliteOfficeDatabase`, `WorkspaceSnapshotBuilder`, `IDepositSettlementRepository` + `SqliteDepositSettlementRepository`, `NotificationBell`, `App` | `PerformanceBaselineTests` (4 اختبارات: 0 اتصالات إضافية لقطة كاملة، ثبات عبر 25 قراءة، رفض المفتاح الخاطئ بعد إعادة الاستعمال، تطابق القراءة الجماعية) + `notification-bell-load.test.tsx` (2) | قيد التحقق (CI .NET) | `arena/c9b22c17-sdc-opn` — انظر [`PERF-01-PERFORMANCE-AUDIT.md`](PERF-01-PERFORMANCE-AUDIT.md) |
 | SEC-05d | حدود أحجام تصدير واستعادة النسخ واتساقها مع HTTP | `WorkspaceVaultManager`, `Program.cs`, واجهات النسخ | إرشاد جزئي بالواجهة؛ اختبارات حدود فعلية وWindows والذاكرة وتصميم نقل متسق مطلوبة | قيد التنفيذ | PR #19؛ [Issue #21](https://github.com/younestech31/SDC-OPN/issues/21) للنقل |
 | SEC-05e | منع اختيار ملف استعادة سابق نتيجة اكتمال قراءة متأخرة | `BackupRestoreModal`, `PassphraseModal` | اختبارات jsdom لترتيب القراءات والإلغاء والفشل والبايتات المرسلة؛ اختبار متصفح/Windows الفعلي مفتوح | قيد التنفيذ | PR #19 / `ea59c55` |
 | SEC-05f | تحرير بوابة الاستعادة عند فشل حذف الرفع المؤقت | `WorkspaceVaultManager` | حقن فشل الحذف قبل الاستبدال وبعده على Linux وWindows؛ اختبار النظام الفعلي وسياسة تنظيف الملفات والمراجعة مفتوحة | قيد المراجعة | PR #19 / [Issue #23](https://github.com/younestech31/SDC-OPN/issues/23) |
@@ -70,6 +71,8 @@
 | DOC-05 | تفعيل القوالب الـ6 الرسمية في QuestPDF مع التوافق البصري والاتجاهي A4/A5 | معاينة وإصدار القوالب الستة وتعدد الصفحات وA5 عرضي (`DocumentEngineAndArchiveTests`) | مكتمل (تحقق محلي) | `feature/document-migration-v19` |
 | DOC-06 | إيقاف DOCX والطباعة كمسار إصدار + حذف `DocumentTemplateRenderer` و`MinimalDocxWriter` | استبدال `DocumentStudioSection` بمسار PDF وإرجاع `410 Gone` على `/api/templates/{id}/render` | مكتمل (تحقق محلي) | `feature/document-migration-v19` |
 | DOC-07 | اختبارات PDF والشبكة والترقية للوثائق (`DocumentEngineAndArchiveTests`, `SqliteSchemaMigrationTests`) | اختبار وحدة + SQLite v21 + Kestrel HTTP + UI Vitest | مكتمل (تحقق محلي) | `quality/document-pdf-validation` |
+
+| PERF-02 | قياس الأداء الفعلي وPagination والبحث الخادمي | `WorkspaceSnapshotBuilder`, API contracts, React list sections | P50/P95 + payload على 0/1k/10k؛ pagination cursor لا يكرر/يسقط؛ لا تراجع مالي | مفتوح | Linear YOU-109 / M13 |
 
 ### P2 — التجربة والجودة
 
@@ -89,13 +92,13 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | UX-01 | P0 | قاموس الحالات وselectors المؤشرات | `src/utils/workspaceIndicators.ts` | `workspace-indicators.test.ts` (4) | مكتمل | #27 / `58e0aee` |
 | UX-02 | P0 | بطاقات KPI القابلة للنقر والتنقل المفلتر | `src/App.tsx` | `treasury-kpi-navigation.test.tsx` (3)، `worklist-kpi-navigation.test.tsx` (6) | مكتمل | #27 / `58e0aee` |
-| UX-03 | P0 | منظومة المكونات المشتركة | `src/components/ui.tsx` | `shared-ui-components.test.tsx` (5) | جزئي — الأساس منفذ والهجرة جارية | الفرع الحالي |
-| UX-04 | P0 | معالجة العمليات + حارس المدخلات غير المحفوظة | `UnsavedWorkContext.tsx`, `UnsavedChangesDialog.tsx`, `useDirtyForm.ts`, `App.tsx` | `unsaved-form-guard.test.tsx` (4) + اختبارات التزامن والنتيجة غير المؤكدة من #27 | جزئي — لا حفظ مسودة ولا تغطية لكل النوافذ | الفرع الحالي |
+| UX-03 | P0 | منظومة المكونات المشتركة | `src/components/ui.tsx` | `shared-ui-components.test.tsx` (5) | الأساس مدمج في PR #28؛ الهجرة تدريجية | PR #28 |
+| UX-04 | P0 | معالجة العمليات + حارس المدخلات غير المحفوظة | `UnsavedWorkContext.tsx`, `UnsavedChangesDialog.tsx`, `useDirtyForm.ts`, `App.tsx` | `unsaved-form-guard.test.tsx` (4) + اختبارات التزامن والنتيجة غير المؤكدة | جزئي — مدمج PR #27/#28؛ لا حفظ مسودة ولا تغطية لكل النوافذ | PR #27/#28 |
 | UX-05 | P0 | مركز الشيكات: سجل الأحداث والانتقالات المسموحة | `ChequesSection.tsx` | `cheque-lifecycle*.test.*` (12) | مكتمل | #27 / `58e0aee` |
 | UX-06 | P1 | إعادة تنظيم الودائع ودفعات المرقين | `DepositsAndPromoterSection.tsx` | قائم + اختبارات الأهلية | التالي (لم يبدأ) | — |
 | UX-07 | P1 | مطابقة ثنائية اللوحة دون تجاوز | `LedgerAndReconciliationSection.tsx`, `ReportsSection.tsx` | — | مفتوح | — |
 | UX-08 | P1 | لوحة أوامر وبحث شامل | `App.tsx` | — | مفتوح | — |
-| UX-09 | P1 | الإعداد الأولي وحالات الفراغ؛ فصل UAT | `App.tsx`, `SettingsSecuritySection.tsx` | تغطية جزئية عبر `ConfirmDialog` (يدوي) | جزئي — تأكيد صريح ونص مطابق للخادم | الفرع الحالي |
+| UX-09 | P1 | الإعداد الأولي وحالات الفراغ؛ فصل UAT | `App.tsx`, `SettingsSecuritySection.tsx` | تغطية جزئية عبر `ConfirmDialog` (يدوي) | جزئي — تأكيد صريح مدمج PR #28؛ فصل التهيئة عن UAT مفتوح | PR #28 |
 | UX-10 | P1 | وصول: تسميات، حصر تركيز، لوحة مفاتيح | `useDialogFocus.ts`, `ui.tsx` | `backup-dialog-accessibility.test.tsx` | جزئي | #27 + الفرع الحالي |
 | UX-11 | P2 | كثافة/تجاوب/أداء | — | — | مفتوح | — |
 | UX-DEP-01 | P1 | ضمانات الوديعة الضريبية في الواجهة | `DepositsAndPromoterSection.tsx` | مرجع الخطة §8 | مفتوح | — |
