@@ -151,29 +151,15 @@ public sealed class RequestBodySizeLimitKestrelTests
             Assert.Equal(HttpStatusCode.RequestEntityTooLarge, chunkedResponse.StatusCode);
 
             // Restore has a separate 90 MiB wire limit for a decoded 64 MiB
-            // backup plus JSON/Base64 overhead. Exercise the actual Kestrel
-            // body limit with chunked framing and no Content-Length as well.
-            using var restoreContent = new OversizedChunkedRestoreContent(
+            // backup plus JSON/Base64 overhead. Use a raw HTTP/1.1 chunked
+            // stream and read the response concurrently: Kestrel can close the
+            // upload socket as soon as the limit is exceeded, before HttpClient
+            // finishes serializing the oversized body (notably on Windows).
+            var restoreStatus = await SendOversizedChunkedRestoreAndReadStatusAsync(
+                address,
                 RequestBodySizeLimitMiddleware.RestoreRequestBodyLimitBytes + 1,
                 Ct);
-            Assert.Null(restoreContent.Headers.ContentLength);
-            restoreContent.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-
-            using var restoreRequest = new HttpRequestMessage(HttpMethod.Post, "/api/backup/restore")
-            {
-                Version = HttpVersion.Version11,
-                VersionPolicy = HttpVersionPolicy.RequestVersionExact,
-                Content = restoreContent
-            };
-            restoreRequest.Headers.TransferEncodingChunked = true;
-            restoreRequest.Headers.ConnectionClose = true;
-            Assert.True(restoreRequest.Headers.TransferEncodingChunked);
-
-            using var restoreResponse = await httpClient.SendAsync(
-                restoreRequest,
-                HttpCompletionOption.ResponseHeadersRead,
-                Ct);
-            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, restoreResponse.StatusCode);
+            Assert.Contains(" 413 ", restoreStatus, StringComparison.Ordinal);
         }
         finally
         {
@@ -234,41 +220,91 @@ public sealed class RequestBodySizeLimitKestrelTests
         }
     }
 
-    private sealed class OversizedChunkedRestoreContent(
+    private static async Task<string> SendOversizedChunkedRestoreAndReadStatusAsync(
+        Uri address,
         long totalBodyBytes,
-        CancellationToken cancellationToken) : HttpContent
+        CancellationToken cancellationToken)
     {
-        private static readonly byte[] Prefix = Encoding.ASCII.GetBytes(
+        var prefix = Encoding.ASCII.GetBytes(
             "{\"passphrase\":\"SYN-restore-chunked-passphrase-2026\",\"fileBase64\":\"");
-        private static readonly byte[] Suffix = Encoding.ASCII.GetBytes("\"}");
+        var suffix = Encoding.ASCII.GetBytes("\"}");
+        var remaining = totalBodyBytes - prefix.Length - suffix.Length;
+        if (remaining < 0)
+            throw new InvalidOperationException("The synthetic restore body is smaller than its JSON envelope.");
 
-        protected override async Task SerializeToStreamAsync(
-            Stream stream,
-            TransportContext? context)
+        using var client = new TcpClient();
+        await client.ConnectAsync(address.Host, address.Port, cancellationToken);
+        await using var stream = client.GetStream();
+
+        var requestHeaders = Encoding.ASCII.GetBytes(
+            $"POST /api/backup/restore HTTP/1.1\r\n"
+            + $"Host: {address.Host}:{address.Port}\r\n"
+            + "Content-Type: application/json\r\n"
+            + "Transfer-Encoding: chunked\r\n"
+            + "Connection: close\r\n\r\n");
+        await stream.WriteAsync(requestHeaders.AsMemory(), cancellationToken);
+        await stream.FlushAsync(cancellationToken);
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(60));
+        var responseTask = ReadHttpStatusAndHeadersAsync(stream, timeout.Token);
+
+        try
         {
-            var remaining = totalBodyBytes - Prefix.Length - Suffix.Length;
-            if (remaining < 0)
-                throw new InvalidOperationException("The synthetic restore body is smaller than its JSON envelope.");
-
-            await stream.WriteAsync(Prefix.AsMemory(), cancellationToken);
+            await WriteChunkAsync(stream, prefix, timeout.Token);
 
             var buffer = new byte[64 * 1024];
             Array.Fill(buffer, (byte)'A');
             while (remaining > 0)
             {
                 var count = (int)Math.Min(buffer.Length, remaining);
-                await stream.WriteAsync(buffer.AsMemory(0, count), cancellationToken);
+                await WriteChunkAsync(stream, buffer.AsMemory(0, count), timeout.Token);
                 remaining -= count;
             }
 
-            await stream.WriteAsync(Suffix.AsMemory(), cancellationToken);
+            await WriteChunkAsync(stream, suffix, timeout.Token);
+            await stream.WriteAsync("0\r\n\r\n"u8.ToArray(), timeout.Token);
+            await stream.FlushAsync(timeout.Token);
+        }
+        catch (IOException)
+        {
+            // Kestrel may reset the upload side immediately after emitting 413.
+            // The concurrently running reader below determines whether the
+            // required HTTP rejection response actually arrived.
+        }
+        catch (SocketException)
+        {
+            // Some Windows socket stacks surface the early close directly.
         }
 
-        protected override bool TryComputeLength(out long length)
+        return await responseTask.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken);
+    }
+
+    private static async Task WriteChunkAsync(
+        Stream stream,
+        ReadOnlyMemory<byte> content,
+        CancellationToken cancellationToken)
+    {
+        var header = Encoding.ASCII.GetBytes($"{content.Length:X}\r\n");
+        await stream.WriteAsync(header.AsMemory(), cancellationToken);
+        await stream.WriteAsync(content, cancellationToken);
+        await stream.WriteAsync("\r\n"u8.ToArray(), cancellationToken);
+    }
+
+    private static async Task<string> ReadHttpStatusAndHeadersAsync(
+        Stream stream,
+        CancellationToken cancellationToken)
+    {
+        using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
+        var statusLine = await reader.ReadLineAsync(cancellationToken)
+            ?? throw new IOException("Kestrel closed the chunked restore request without an HTTP status line.");
+
+        while (await reader.ReadLineAsync(cancellationToken) is { Length: > 0 })
         {
-            length = 0;
-            return false;
+            // Consume response headers while retaining the first status line.
         }
+
+        return statusLine;
     }
 
     private static string FindRepositoryRoot()
