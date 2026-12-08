@@ -290,8 +290,8 @@ public sealed class AttachmentSystemTests
                 restoredPath,
                 Key,
                 CancellationToken);
-            Assert.Equal(restoredPath, restoredInfo.Path);
-            Assert.Equal(backupLength, restoredInfo.FileSizeBytes);
+            Assert.Equal(restoredPath, restoredInfo.DatabasePath);
+            Assert.Equal(backupLength, restoredInfo.SizeBytes);
 
             using (var restored = new SqliteOfficeDatabase(restoredPath, Key))
             {
