@@ -141,3 +141,8 @@
 - **UAT / PR #45:** route seed الاصطناعي غير متاح خارج Development، ولا يعمل داخله إلا بإعداد صريح `COMPTA_ENABLE_SYNTHETIC_UAT_SEED=true`. لا تستخدم هذه البيانات في قواعد المكتب.
 - **SEC-05 / PR #46:** رفض ملف restore أكبر من 64 MiB قبل القراءة في `BackupRestoreModal` و`PassphraseModal` مع اختبارات الحد والسباقات. هذا client-side memory guard وليس تحققاً خادمياً أو اختبار استعادة كامل.
 - أحدث CI على HEAD `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`: [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480)، Linux/Windows/React 3/3 ناجحة. لا يغلق ذلك بوابات القبول التشغيلي.
+
+
+## تحديث SEC-02 — PR #48 (مدمج)
+
+PR #48 يوسع اختبارات Kestrel بحيث تعيد جميع مسارات POST المحمية الـ43 حالة 401 عند غياب Bearer token أو استخدام token مزور. الاختبار لا يرسل valid token إلى كل handler، ولذلك لا يثبت سلوك العملية أو صحة التفويض الإيجابي لكل مسار. لا تزال مراجعة expiry/concurrency، المتصفح وWebView2، وrekey/restore والمراجعة المستقلة مفتوحة.
