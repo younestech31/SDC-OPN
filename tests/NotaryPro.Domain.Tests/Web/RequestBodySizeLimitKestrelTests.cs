@@ -42,7 +42,7 @@ public sealed class RequestBodySizeLimitKestrelTests
             start.ArgumentList.Add(appDll);
             start.Environment["ASPNETCORE_URLS"] = "http://127.0.0.1:0";
             start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
-            start.Environment["Logging__LogLevel__Default"] = "Warning";
+            start.Environment["Logging__LogLevel__Default"] = "Information";
             start.Environment["COMPTA_DB_PATH"] = Path.Combine(root, "office.db");
             start.Environment["COMPTA_BACKUP_DIR"] = Path.Combine(root, "backups");
 
