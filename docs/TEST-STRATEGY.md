@@ -149,3 +149,10 @@
 ## 8. ما لا يزال غير مثبت
 
 لا يوجد بعد اختبار restore فعلي متكامل قريب من 64 MiB، أو قياس ذاكرة/قرص، أو انقطاع شبكة/طاقة أثناء الاستبدال، أو filesystem failure فعلي على Windows، أو USB، أو تثبيت Windows نظيف. لا يُعد CI على Windows runner قبولاً لجهاز المكتب. تبقى تغطية بقية POST، browser/WebView2 والمراجعة الأمنية المستقلة مفتوحة.
+
+
+## 10. حد restore على HTTP chunked — PR #49
+
+اختبار Kestrel يرسل JSON body إلى `/api/backup/restore` بحجم `RestoreRequestBodyLimitBytes + 1` باستخدام HTTP/1.1 chunked دون Content-Length ويثبت 413. المحتوى synthetic ولا يصل الاختبار لمسار استبدال قاعدة البيانات. هذا يثبت فرض حد النقل 90 MiB، وليس round-trip restore صحيحاً لملف 64 MiB.
+
+CI PR #49 [48168062977](https://github.com/younestech31/SDC-OPN/actions/runs/48168062977) اجتاز Linux/Windows/React 3/3؛ CI على main بعد الدمج كان جارياً.
