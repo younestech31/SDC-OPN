@@ -188,6 +188,9 @@ public sealed class SessionLockHttpTests
             var profile = new { officeName = "SYN-OFFICE", notaryName = "SYN-NOTARY", address = "SYN-ADDRESS", wilaya = "SYN", taxId = "SYN" };
             using var unauthorizedProfile = await SendProtectedAsync(client, HttpMethod.Post, "/api/settings/office-profile", null, profile);
             Assert.Equal(HttpStatusCode.Unauthorized, unauthorizedProfile.StatusCode);
+            using var forgedProfile = await SendProtectedAsync(
+                client, HttpMethod.Post, "/api/settings/office-profile", forgedEndpointToken, profile);
+            Assert.Equal(HttpStatusCode.Unauthorized, forgedProfile.StatusCode);
             using var savedProfile = await SendProtectedAsync(client, HttpMethod.Post, "/api/settings/office-profile", first, profile);
             Assert.Equal(HttpStatusCode.OK, savedProfile.StatusCode);
             using var audit = await SendProtectedAsync(client, HttpMethod.Get, "/api/audit-log", first);
@@ -224,6 +227,30 @@ public sealed class SessionLockHttpTests
 
                 using var currentSessionRequest = await SendProtectedAsync(
                     client, HttpMethod.Get, path, first);
+                Assert.NotEqual(HttpStatusCode.Unauthorized, currentSessionRequest.StatusCode);
+            }
+
+            // These notification POST routes operate only on the synthetic workspace
+            // owned by this test. They do not create, post, or alter financial ledger entries.
+            var syntheticNotificationPostPaths = new[]
+            {
+                "/api/notifications/refresh",
+                $"/api/notifications/{Guid.NewGuid():D}/read",
+                "/api/notifications/read-all"
+            };
+
+            foreach (var path in syntheticNotificationPostPaths)
+            {
+                using var anonymousRequest = await SendProtectedAsync(
+                    client, HttpMethod.Post, path, null);
+                Assert.Equal(HttpStatusCode.Unauthorized, anonymousRequest.StatusCode);
+
+                using var forgedRequest = await SendProtectedAsync(
+                    client, HttpMethod.Post, path, forgedEndpointToken);
+                Assert.Equal(HttpStatusCode.Unauthorized, forgedRequest.StatusCode);
+
+                using var currentSessionRequest = await SendProtectedAsync(
+                    client, HttpMethod.Post, path, first);
                 Assert.NotEqual(HttpStatusCode.Unauthorized, currentSessionRequest.StatusCode);
             }
 
