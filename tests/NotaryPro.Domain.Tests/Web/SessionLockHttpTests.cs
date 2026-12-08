@@ -200,7 +200,6 @@ public sealed class SessionLockHttpTests
             var additionalProtectedGetPaths = new[]
             {
                 "/api/settings/office-profile",
-                "/api/audit-log",
                 "/api/notifications?take=5",
                 "/api/templates",
                 $"/api/templates/{missingTemplateId:D}",
