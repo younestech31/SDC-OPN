@@ -1,7 +1,7 @@
 # SEC-02 — جرد مسارات HTTP والجلسات ودورة حياة الخزينة
 
 **الحالة:** جرد ساكن أولي لمصدر main، وليس قبولاً أمنياً مستقلاً.  
-**خط الأساس:** main عند a4feafe (بعد PR #32، 8 ديسمبر 2026).  
+**خط الأساس:** main عند 517da582 (بعد PR #30 و#32، 8 ديسمبر 2026).  
 **المستودع:** https://github.com/younestech31/SDC-OPN  
 **Linear:** M10 / YOU-104.
 
@@ -10,11 +10,11 @@
 | الفئة | العدد | السياسة الحالية |
 |---|---:|---|
 | مسارات عامة/دورة حياة تحت /api | 7 | بيانات حالة عامة أو عمليات تملك تحققاً مستقلاً بكلمة المرور/رمز الجلسة |
-| مسارات المجموعة المحمية /api | 59 | Endpoint filter يتحقق من الجلسة، والمعالجات التي تصل إلى runtime تستخدم SessionBoundWorkspace لإعادة التحقق داخل lifecycle gate |
+| مسارات المجموعة المحمية /api | 60 | Endpoint filter يتحقق من الجلسة، والمعالجات التي تصل إلى runtime تستخدم SessionBoundWorkspace لإعادة التحقق داخل lifecycle gate |
 | الصفحة الرئيسية / | 1 | تسليم واجهة التطبيق؛ ليست API مالية |
-| مجموع المجموعة المحمية | 59 | 14 GET، و43 POST، و2 DELETE |
+| مجموع المجموعة المحمية | 60 | 15 GET، و43 POST، و2 DELETE |
 
-الأعداد مستخرجة من تعريفات MapGet/MapPost/MapDelete في Program.cs عند خط الأساس أعلاه. يجب إعادة توليد هذا الجرد عند إضافة أو إزالة route؛ لا يعتبر بديلاً عن اختبار HTTP على كل endpoint.
+الأعداد مستخرجة من تعريفات MapGet/MapPost/MapDelete في Program.cs عند خط الأساس أعلاه بعد دمج PR #30 الذي أضاف GET /api/ledger/entries. يجب إعادة توليد هذا الجرد عند إضافة أو إزالة route؛ لا يعتبر بديلاً عن اختبار HTTP على كل endpoint.
 
 ## 2. مسارات عامة ودورة الحياة
 
@@ -42,7 +42,7 @@
 | القوالب | GET /api/templates · GET /api/templates/{id} · POST /api/templates · DELETE /api/templates/{id} · GET /api/templates/{id}/versions · POST /api/templates/{id}/versions · POST /api/templates/versions/{versionId}/approve · POST /api/templates/{id}/render (410 Gone) |
 | الوثائق | GET /api/documents/catalog · POST /api/documents/preview · POST /api/documents/issue · GET /api/documents/{id}/pdf · POST /api/documents/{id}/revise · GET /api/documents/{id}/events · GET /api/documents |
 | المرفقات | POST /api/attachments · GET /api/attachments · GET /api/attachments/{id}/content · DELETE /api/attachments/{id} |
-| دفاتر الخزينة والمطابقة | POST /api/ledger/entries · POST /api/ledger/entries/{entryId}/post · POST /api/reconciliation/statements · POST /api/reconciliation/statements/{statementId}/lines · POST /api/reconciliation/lines/{statementLineId}/match |
+| دفاتر الخزينة والمطابقة | GET /api/ledger/entries (بحث/تصفية/ترقيم كامل التاريخ) · POST /api/ledger/entries · POST /api/ledger/entries/{entryId}/post · POST /api/reconciliation/statements · POST /api/reconciliation/statements/{statementId}/lines · POST /api/reconciliation/lines/{statementLineId}/match |
 | الأطراف والدفتر الفرعي | POST /api/parties · POST /api/party-file-roles · POST /api/subledger/entries · POST /api/subledger/entries/{originalEntryId}/reverse · POST /api/subledger/holds · POST /api/subledger/holds/{holdId}/release |
 | شيكات القروض والودائع | POST /api/loan-cheques · POST /api/loan-cheques/{chequeId}/events · POST /api/deposits · POST /api/deposits/{depositId}/verify-tax · POST /api/deposits/{depositId}/prepare-settlement · POST /api/settlement-cheques/{chequeId}/events |
 | المرقّون | POST /api/promoter/eligibility · POST /api/promoter/batches · POST /api/promoter/batches/{batchId}/review-line · POST /api/promoter/batches/{batchId}/approve · POST /api/promoter/batches/{batchId}/cancel · POST /api/promoter/batches/{batchId}/issue-cheque · POST /api/promoter/cheques/{chequeId}/events · GET /api/promoter/batches/{batchId}/report |
