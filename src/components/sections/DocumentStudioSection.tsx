@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useUnsavedDraft } from '../UnsavedWorkContext.js';
 import {
   CheckCircle2,
   Download,
@@ -125,9 +126,13 @@ export const DocumentStudioSection: React.FC<Props> = ({ snapshot, onError }) =>
   const [componentsJson, setComponentsJson] = useState('[]');
   const [versionNotes, setVersionNotes] = useState('');
 
+
   // Execution context
   const [targetId, setTargetId] = useState('');
   const [accountCode, setAccountCode] = useState<'OPN' | 'SDC'>('OPN');
+
+  // UX-04: warn before leaving with an edited template draft.
+  useUnsavedDraft({ newTplCode, newTplName, componentsJson, versionNotes, versionTitle, paperSize, orientation, targetId });
 
   // Action states
   const [savingVersion, setSavingVersion] = useState(false);

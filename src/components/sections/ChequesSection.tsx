@@ -11,6 +11,7 @@ import { AmountInput, CodeValue, DateValue, DzdAmount, TimestampValue } from '..
 import { SubledgerAndLoansSection } from './SubledgerAndLoansSection.js';
 import { allowedChequeEvents, sortChequeHistory, type ChequeHistoryEvent, type ChequeKind } from '../../utils/chequeLifecycle.js';
 import { incomingChequeStatusLabels, outgoingChequeStatusLabels, settlementChequeStatusLabels, statusLabel } from '../../utils/workspaceIndicators.js';
+import { useUnsavedDraft } from '../UnsavedWorkContext.js';
 
 interface Props {
   snapshot: WorkspaceSnapshotDto;
@@ -70,6 +71,9 @@ export const ChequesSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
   const [ledgerEntryId, setLedgerEntryId] = useState('');
   const [busy, setBusy] = useState(false);
   const actionInFlight = useRef(false);
+
+  // UX-04: warn before leaving with an unfinished cheque lifecycle action.
+  useUnsavedDraft({ eventType, actionRef, actionNotes, actionEvidence, chequeNumber, chequeDate, ledgerEntryId });
 
   const rows = useMemo<ChequeRow[]>(() => {
     const incoming: ChequeRow[] = snapshot.incomingLoanCheques.map((c) => ({

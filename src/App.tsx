@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Banknote,
@@ -32,8 +32,24 @@ import { SettingsSecuritySection } from './components/sections/SettingsSecurityS
 import { DocumentStudioSection } from './components/sections/DocumentStudioSection.js';
 import { NotificationBell } from './components/NotificationBell.js';
 import { ToastHost } from './components/ToastHost.js';
+import { UnsavedChangesDialog } from './components/UnsavedChangesDialog.js';
+import { ConfirmDialog } from './components/ConfirmDialog.js';
+import { UnsavedInputProvider } from './components/UnsavedWorkContext.js';
 
 type ActiveTab = 'treasury' | 'clients' | 'cheques' | 'deposits' | 'promoters' | 'reports' | 'docs' | 'settings';
+
+const ALL_TABS: readonly ActiveTab[] = ['treasury', 'clients', 'cheques', 'deposits', 'promoters', 'reports', 'docs', 'settings'];
+
+const TAB_LABELS: Record<ActiveTab, string> = {
+  treasury: 'الخزينة والحسابات',
+  clients: 'الزبائن والملفات',
+  cheques: 'الشيكات',
+  deposits: 'الودائع والتسويات',
+  promoters: 'المرقّون العقاريون',
+  reports: 'التقارير والمطابقة',
+  docs: 'الوثائق',
+  settings: 'الإعدادات والحماية',
+};
 
 export function App() {
   const [booting, setBooting] = useState(true);
@@ -50,6 +66,44 @@ export function App() {
   const [locking, setLocking] = useState(false);
   const [lockWarning, setLockWarning] = useState<string | null>(null);
   const lockInFlight = useRef(false);
+  // UX-04: unsaved-input guard. Sections report dirty state; navigation
+  // and lock are intercepted with a confirmation instead of silently
+  // unmounting the section and losing in-memory input.
+  const [dirtyTabs, setDirtyTabs] = useState<Record<ActiveTab, boolean>>({
+    treasury: false, clients: false, cheques: false, deposits: false,
+    promoters: false, reports: false, docs: false, settings: false,
+  });
+  const [pendingAction, setPendingAction] = useState<{ label: string; run: () => void } | null>(null);
+  const [showSeedConfirm, setShowSeedConfirm] = useState(false);
+
+  const setTabDirty = useCallback((tab: ActiveTab, dirty: boolean) => {
+    setDirtyTabs((prev) => (prev[tab] === dirty ? prev : { ...prev, [tab]: dirty }));
+  }, []);
+
+  const dirtyHandlers = useMemo(() => {
+    const map = {} as Record<ActiveTab, (dirty: boolean) => void>;
+    for (const tab of ALL_TABS) map[tab] = (dirty: boolean) => setTabDirty(tab, dirty);
+    return map;
+  }, [setTabDirty]);
+
+  const hasUnsavedInput = useMemo(() => ALL_TABS.some((tab) => dirtyTabs[tab]), [dirtyTabs]);
+
+  useEffect(() => {
+    if (!hasUnsavedInput) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [hasUnsavedInput]);
+
+  const requestNavigation = useCallback((label: string, run: () => void) => {
+    if (dirtyTabs[activeTab]) {
+      setPendingAction({ label, run });
+    } else {
+      run();
+    }
+  }, [activeTab, dirtyTabs]);
 
   useEffect(() => {
     (async () => {
@@ -95,6 +149,7 @@ export function App() {
     setBusy(true);
     try {
       const res = await comptaApi.seedSynthetic();
+      setShowSeedConfirm(false);
       handleUpdated(res.snapshot, 'تم تحميل بيانات اختبارية (UAT) متكاملة بنجاح.');
     } catch (err) {
       handleError(err instanceof Error ? err.message : 'تعذر تحميل البيانات الاختبارية.');
@@ -104,6 +159,15 @@ export function App() {
   };
 
   const handleLock = async () => {
+    if (lockInFlight.current) return;
+    if (hasUnsavedInput) {
+      setPendingAction({ label: 'قفل القاعدة', run: () => void doLock() });
+      return;
+    }
+    await doLock();
+  };
+
+  const doLock = async () => {
     if (lockInFlight.current) return;
     lockInFlight.current = true;
     setLocking(true);
@@ -120,6 +184,8 @@ export function App() {
       setSessionToken(null);
       setUnlocked(false);
       setSnapshot(null);
+      setDirtyTabs({ treasury: false, clients: false, cheques: false, deposits: false, promoters: false, reports: false, docs: false, settings: false });
+      setPendingAction(null);
       const status = await comptaApi.getAuthStatus().catch(() => ({ databaseExists: true, isUnlocked: false }));
       setDatabaseExists(status.databaseExists);
     } finally {
@@ -162,13 +228,18 @@ export function App() {
 
   const indicators = selectWorkspaceIndicators(snapshot);
   const openTreasury = (account: AccountCode, pendingOnly: boolean) => {
-    setTreasuryNavigation((previous) => ({ account, pendingOnly, sequence: previous.sequence + 1 }));
-    setActiveTab('treasury');
+    requestNavigation(TAB_LABELS.treasury, () => {
+      setTreasuryNavigation((previous) => ({ account, pendingOnly, sequence: previous.sequence + 1 }));
+      setActiveTab('treasury');
+    });
   };
 
   const openWorklist = (mode: 'deposits' | 'promoter') => {
-    setWorklistNavigation((previous) => ({ mode, sequence: (previous?.sequence ?? 0) + 1 }));
-    setActiveTab(mode === 'promoter' ? 'promoters' : 'deposits');
+    const targetTab: ActiveTab = mode === 'promoter' ? 'promoters' : 'deposits';
+    requestNavigation(TAB_LABELS[targetTab], () => {
+      setWorklistNavigation((previous) => ({ mode, sequence: (previous?.sequence ?? 0) + 1 }));
+      setActiveTab(targetTab);
+    });
   };
 
   const navTabs: Array<{ id: ActiveTab; label: string; icon: React.ReactNode }> = [
@@ -185,6 +256,40 @@ export function App() {
   return (
     <div className="min-h-screen bg-[#F3F5F8] text-[#1F2937] flex flex-col" dir="rtl">
       <ToastHost />
+      {pendingAction && (
+        <UnsavedChangesDialog
+          sectionLabel={pendingAction.label}
+          onStay={() => setPendingAction(null)}
+          onDiscard={() => {
+            const action = pendingAction;
+            setPendingAction(null);
+            setDirtyTabs({ treasury: false, clients: false, cheques: false, deposits: false, promoters: false, reports: false, docs: false, settings: false });
+            action.run();
+          }}
+        />
+      )}
+
+      {showSeedConfirm && (
+        <ConfirmDialog
+          title="تحميل بيانات UAT تجريبية؟"
+          description={
+            <div className="space-y-2">
+              <p>
+                تُحمَّل بيانات اختبارية (ملفات وأطراف وحركات OPN/SDC) بدل قاعدة فارغة. تُرفض العملية
+                من الخادم إذا كانت القاعدة تحتوي أي ملف أو طرف أو حركة فعلية.
+              </p>
+              <p className="font-semibold text-amber-900">
+                لا تُستعمل هذه البيانات في عمل حقيقي، ولا يمكن التراجع عنها إلا باستعادة نسخة احتياطية.
+              </p>
+            </div>
+          }
+          confirmLabel="تحميل البيانات التجريبية"
+          busy={busy}
+          onConfirm={handleSeedSynthetic}
+          onCancel={() => setShowSeedConfirm(false)}
+        />
+      )}
+
       {showBackupModal && (
         <BackupRestoreModal
           onClose={() => setShowBackupModal(false)}
@@ -219,7 +324,7 @@ export function App() {
               <button
                 type="button"
                 disabled={busy}
-                onClick={handleSeedSynthetic}
+                onClick={() => setShowSeedConfirm(true)}
                 className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#B68A4B] bg-[#B68A4B]/10 text-[#8A6430] hover:bg-[#B68A4B]/20 text-xs font-semibold whitespace-nowrap shrink-0"
               >
                 <Sparkles className="w-3.5 h-3.5" />
@@ -263,7 +368,10 @@ export function App() {
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => {
+                  if (tab.id === activeTab) return;
+                  requestNavigation(tab.label, () => setActiveTab(tab.id));
+                }}
                 aria-current={active ? 'page' : undefined}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   active
@@ -366,47 +474,61 @@ export function App() {
 
         {/* الوحدة 1: الخزينة والحسابات (MVP-03) */}
         {activeTab === 'treasury' && (
-          <LedgerAndReconciliationSection snapshot={snapshot} mode="treasury" navigation={treasuryNavigation} onUpdated={handleUpdated} onError={handleError} />
+          <UnsavedInputProvider onDirtyChange={dirtyHandlers.treasury}>
+            <LedgerAndReconciliationSection snapshot={snapshot} mode="treasury" navigation={treasuryNavigation} onUpdated={handleUpdated} onError={handleError} />
+          </UnsavedInputProvider>
         )}
 
         {/* الوحدة 2: الزبائن والملفات (MVP-02) */}
         {activeTab === 'clients' && (
-          <>
+          <UnsavedInputProvider onDirtyChange={dirtyHandlers.clients}>
             <FilesRolesAndLegacySection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
             <div className="pt-2">
               <SubledgerAndLoansSection mode="clients" snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
             </div>
-          </>
+          </UnsavedInputProvider>
         )}
 
         {/* الوحدة 3: مركز الشيكات الموحد (MVP-09) */}
         {activeTab === 'cheques' && (
-          <ChequesSection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+          <UnsavedInputProvider onDirtyChange={dirtyHandlers.cheques}>
+            <ChequesSection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+          </UnsavedInputProvider>
         )}
 
         {/* الوحدة 4: ودائع الخزينة (MVP-09) */}
         {activeTab === 'deposits' && (
-          <DepositsAndPromoterSection snapshot={snapshot} mode="deposits" navigation={worklistNavigation} onUpdated={handleUpdated} onError={handleError} />
+          <UnsavedInputProvider onDirtyChange={dirtyHandlers.deposits}>
+            <DepositsAndPromoterSection snapshot={snapshot} mode="deposits" navigation={worklistNavigation} onUpdated={handleUpdated} onError={handleError} />
+          </UnsavedInputProvider>
         )}
 
         {/* الوحدة 5: دفعات المرقّين (MVP-10) */}
         {activeTab === 'promoters' && (
-          <DepositsAndPromoterSection snapshot={snapshot} mode="promoter" navigation={worklistNavigation} onUpdated={handleUpdated} onError={handleError} />
+          <UnsavedInputProvider onDirtyChange={dirtyHandlers.promoters}>
+            <DepositsAndPromoterSection snapshot={snapshot} mode="promoter" navigation={worklistNavigation} onUpdated={handleUpdated} onError={handleError} />
+          </UnsavedInputProvider>
         )}
 
         {/* الوحدة 6: المطابقة والتقارير المطبوعة (MVP-11) */}
         {activeTab === 'reports' && (
-          <ReportsSection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+          <UnsavedInputProvider onDirtyChange={dirtyHandlers.reports}>
+            <ReportsSection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+          </UnsavedInputProvider>
         )}
 
         {/* الوحدة 8: استوديو الوثائق الرسمي — محرك QuestPDF المحلي وأرشيف الوثائق غير القابلة للتعديل */}
         {activeTab === 'docs' && (
-          <DocumentStudioSection snapshot={snapshot} onError={handleError} />
+          <UnsavedInputProvider onDirtyChange={dirtyHandlers.docs}>
+            <DocumentStudioSection snapshot={snapshot} onError={handleError} />
+          </UnsavedInputProvider>
         )}
 
         {/* الوحدة 7: الإعدادات والحماية (MVP-01/04/07) */}
         {activeTab === 'settings' && (
-          <SettingsSecuritySection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+          <UnsavedInputProvider onDirtyChange={dirtyHandlers.settings}>
+            <SettingsSecuritySection snapshot={snapshot} onUpdated={handleUpdated} onError={handleError} />
+          </UnsavedInputProvider>
         )}
       </main>
 

@@ -14,6 +14,8 @@ import { AmountInput, CodeValue, DateValue, DzdAmount } from '../BidiPrimitives.
 import { PromoterReportModal } from '../PromoterReportModal.js';
 import { financialMutationError } from '../../utils/financialMutationError.js';
 import { isUnsettledDepositStatus } from '../../utils/workspaceIndicators.js';
+import { useUnsavedDraft } from '../UnsavedWorkContext.js';
+import { FormField } from '../ui.js';
 
 interface Props {
   snapshot: WorkspaceSnapshotDto;
@@ -88,6 +90,16 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
     actionInFlight.current = false;
     setBusy(false);
   };
+
+  // UX-04: warn before leaving with typed-but-unsaved deposit, tax,
+  // settlement, eligibility or promoter-payment input.
+  useUnsavedDraft({
+    depFileId, depDepositorId, depRightsHolderId, depBeneficiaryId, depAmount, depRef, depNotes, depSourceReceiptId,
+    taxOfficeId, taxDocRef, taxDebtAmount, taxNotes,
+    scNumber, scEvidence, scNotes, scLedgerId,
+    eligPromoterId, reviewProposed, reviewReason,
+    pcNumber, pcEvidence, pcNotes, pcLedgerId,
+  });
 
   useEffect(() => {
     if (!navigation || navigation.mode !== mode) return;
@@ -835,8 +847,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
         </div>
 
         <form onSubmit={handleExtractEligibility} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
-          <div>
-            <label className="block text-xs font-semibold text-[#475569] mb-1">المرقي العقاري</label>
+          <FormField label="المرقي العقاري" htmlFor="elig-promoter" required>
             <select
               value={eligPromoterId}
               onChange={(e) => { invalidateEligibility(); setEligPromoterId(e.target.value); }}
@@ -850,9 +861,8 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
                 </option>
               ))}
             </select>
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#475569] mb-1">من تاريخ</label>
+          </FormField>
+          <FormField label="من تاريخ" htmlFor="elig-start" required>
             <input
               type="date"
               dir="ltr"
@@ -861,9 +871,8 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
               className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
               required
             />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#475569] mb-1">إلى تاريخ</label>
+          </FormField>
+          <FormField label="إلى تاريخ" htmlFor="elig-end" required>
             <input
               type="date"
               dir="ltr"
@@ -872,7 +881,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
               className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
               required
             />
-          </div>
+          </FormField>
           <button
             type="submit"
             disabled={busy}
@@ -1182,29 +1191,27 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
                   <div className="border border-[#E2E8F0] rounded-lg p-3.5 space-y-3 bg-slate-50/60">
                     {!selectedBatch.cheque ? (
                       <form onSubmit={handleIssuePromoterCheque} className="flex flex-wrap items-end gap-2.5">
-                        <div>
-                          <label className="block text-xs font-semibold text-[#475569] mb-1">رقم شيك المرقي (SDC)</label>
+                        <FormField label="رقم شيك المرقي (SDC)" htmlFor="promoter-cheque-number" required>
                           <input
                             type="text"
                             dir="auto"
                             value={pcNumber}
                             onChange={(e) => setPcNumber(e.target.value)}
                             placeholder="CHQ-SDC-2026-..."
-                            className="h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs bg-white code-input"
+                            className="w-full h-9 px-2.5 border border-[#CBD5E1] rounded-lg text-xs bg-white code-input"
                             required
                           />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-semibold text-[#475569] mb-1">تاريخ الشيك</label>
+                        </FormField>
+                        <FormField label="تاريخ الشيك" htmlFor="promoter-cheque-date" required>
                           <input
                             type="date"
                             dir="ltr"
                             value={pcDate}
                             onChange={(e) => setPcDate(e.target.value)}
-                            className="h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs bg-white ltr-input"
+                            className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs bg-white ltr-input"
                             required
                           />
-                        </div>
+                        </FormField>
                         <button
                           type="submit"
                           disabled={busy}

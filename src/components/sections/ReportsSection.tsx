@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useUnsavedDraft } from '../UnsavedWorkContext.js';
 import { FileText, Printer, X } from 'lucide-react';
 import type { WorkspaceSnapshotDto } from '../../types/compta.js';
 import { formatDateFr, formatDzdCurrency, formatInteger, isolateLtr } from '../../utils/format.js';
@@ -202,6 +203,9 @@ export const ReportsSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
   const [clientTarget, setClientTarget] = useState('');
   const [fileTarget, setFileTarget] = useState('');
   const [statementTarget, setStatementTarget] = useState<StatementTarget | null>(null);
+
+  // UX-04: warn before leaving a report selection that still needs input.
+  useUnsavedDraft({ clientTarget, fileTarget });
 
   const unsettledDeposits = useMemo(
     () => snapshot.officeDeposits.filter((d) => d.status !== 'Settled'),
