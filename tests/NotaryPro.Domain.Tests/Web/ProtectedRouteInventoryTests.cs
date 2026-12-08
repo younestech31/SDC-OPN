@@ -43,7 +43,7 @@ public sealed class ProtectedRouteInventoryTests
         Assert.Equal(43, matches.Count(match => match.Groups["method"].Value == "Post"));
         Assert.Equal(2, matches.Count(match => match.Groups["method"].Value == "Delete"));
 
-        Assert.Contains("60 endpoint", inventory);
+        Assert.Contains("| 60 |", inventory);
         Assert.Contains("15 GET", inventory);
         Assert.Contains("43 POST", inventory);
         Assert.Contains("2 DELETE", inventory);
