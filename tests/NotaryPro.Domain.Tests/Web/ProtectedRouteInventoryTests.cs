@@ -23,7 +23,7 @@ public sealed class ProtectedRouteInventoryTests
         var inventory = File.ReadAllText(inventoryPath);
 
         const string protectedGroupMarker = "var api = app.MapGroup(\"/api\")";
-        var groupDeclarations = Regex.Matches(program, @"\bvar\s+api\s*=\s*app\.MapGroup\(\""/api\""\)");
+        var groupDeclarations = Regex.Matches(program, Regex.Escape(protectedGroupMarker));
         Assert.Equal(1, groupDeclarations.Count);
         const string endOfProtectedGroupMarker = "// --- Static SPA Hosting";
         var groupStart = program.IndexOf(protectedGroupMarker);
@@ -55,7 +55,10 @@ public sealed class ProtectedRouteInventoryTests
         Assert.Equal(7, publicApiMappings.Count);
         Assert.Equal(2, publicApiMappings.Count(match => match.Groups["method"].Value == "Get"));
         Assert.Equal(5, publicApiMappings.Count(match => match.Groups["method"].Value == "Post"));
-        Assert.All(publicApiMappings, match => Assert.Contains(match.Groups["path"].Value, inventory));
+        foreach (Match match in publicApiMappings)
+        {
+            Assert.Contains(match.Groups["path"].Value, inventory);
+        }
 
         Assert.Contains("| 60 |", inventory);
         Assert.Contains("15 GET", inventory);
