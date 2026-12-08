@@ -119,6 +119,7 @@ PR #20–#25 ليست PRs مدمجة؛ هذه أرقام Issues أمنية مف�
 - المراجعة الأمنية: SECURITY-REVIEW.md
 - جرد مسارات SEC-02: SEC-02-ROUTE-INVENTORY.md
 - الثوابت المالية: FINANCIAL-INVARIANTS.md
+- مصفوفة تتبع FIN-01..FIN-17: FINANCIAL-TRACEABILITY.md
 - محرك الوثائق: DOCUMENT-ENGINE.md
 - تدقيق الأداء PERF-01: PERF-01-PERFORMANCE-AUDIT.md
 - MVP Scope: mvp-scope.md
