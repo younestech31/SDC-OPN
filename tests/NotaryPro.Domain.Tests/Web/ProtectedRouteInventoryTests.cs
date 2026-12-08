@@ -36,7 +36,7 @@ public sealed class ProtectedRouteInventoryTests
 
         var matches = Regex.Matches(
             protectedMappings,
-            @"\bapi\.Map(?<method>Get|Post|Delete)\s*\(\s*\"(?<path>[^\"]+)\"");
+            @"\bapi\.Map(?<method>Get|Post|Delete)\s*\(\s*""(?<path>[^""]+)""");
 
         Assert.Equal(60, matches.Count);
         Assert.Equal(15, matches.Count(match => match.Groups["method"].Value == "Get"));
