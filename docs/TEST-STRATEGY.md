@@ -156,3 +156,10 @@
 اختبار Kestrel يرسل JSON body إلى `/api/backup/restore` بحجم `RestoreRequestBodyLimitBytes + 1` باستخدام HTTP/1.1 chunked دون Content-Length ويثبت 413. المحتوى synthetic ولا يصل الاختبار لمسار استبدال قاعدة البيانات. هذا يثبت فرض حد النقل 90 MiB، وليس round-trip restore صحيحاً لملف 64 MiB.
 
 CI PR #49 [48168062977](https://github.com/younestech31/SDC-OPN/actions/runs/48168062977) اجتاز Linux/Windows/React 3/3؛ CI على main بعد الدمج كان جارياً.
+
+
+## 11. اختبارا FIN-04 وFIN-15 — PR #51
+
+- React: `reports-account-isolation.test.tsx` يختبر محتوى تقريري OPN وSDC بمرجع وإثبات مختلفين، ويتأكد من غياب بيانات الحساب الآخر في كل تقرير.
+- SQLite: `OfficeDepositTests.SdcDeposit_RequiresExactPostedReceipt_AndPreventsReceiptReuse` يحاول تعديل مبلغ أصل الوديعة بعد ربط مصدر القبض ويتأكد من رفض trigger وبقاء القيمة.
+- CI PR #51 [48172527136](https://github.com/younestech31/SDC-OPN/actions/runs/48172527136) ناجح Linux/Windows/React 3/3.
