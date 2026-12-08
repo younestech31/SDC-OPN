@@ -13,7 +13,7 @@
 | الفرع | main |
 | آخر HEAD على main | `4d21ee7` — دمج PR #34 (اختبارات فقط) بتاريخ 8 ديسمبر 2026 |
 | CI PR #30 | [#48098113527](https://github.com/younestech31/SDC-OPN/actions/runs/48098113527) — Linux .NET/SQLCipher وWindows وReact: 3/3 ناجحة |
-| CI آخر دمج اختبار على main | [#48104776924](https://github.com/younestech31/SDC-OPN/actions/runs/48104776924) — كان قيد التنفيذ عند آخر مراجعة؛ لا يُسجل أخضر قبل اكتماله |
+| CI آخر دمج اختبار على main | [#48104776924](https://github.com/younestech31/SDC-OPN/actions/runs/48104776924) — مكتمل وناجح 3/3 |
 | جرد SEC-02 | `docs/SEC-02-ROUTE-INVENTORY.md` (أُضيف في PR #33، توثيقي فقط) |
 | Schema | v21 |
 | النواة | .NET 10 / ASP.NET Core / SQLite + SQLCipher v4 |
