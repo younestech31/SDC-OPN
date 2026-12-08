@@ -1,7 +1,7 @@
 # سجل المتطلبات — SDC-OPN
 
 > سجل التتبع الإلزامي (المرحلة 1.3): معرف فريد · أولوية · وصف · ملفات · اختبارات · حالة · PR/التزام.
-> **لا يُسجَّل «مكتمل» بكتابة الكود وحدها.** آخر تحديث: 8 ديسمبر 2026 (main عند `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، Schema v21؛ CI بعد PR #46 #48161994480 ناجح 3/3 Linux/Windows/React).
+> **لا يُسجَّل «مكتمل» بكتابة الكود وحدها.** آخر تحديث: 8 ديسمبر 2026 (main عند `0cf16c682dcd05edc0e51c558c7fd22d21474525`، Schema v21؛ PRs #47–#49 CI 3/3 لكل منها؛ main CI بعد #49 قيد التنفيذ).
 
 > ## ⚠️ فصل المعرّفات — إلزامي
 >
@@ -53,12 +53,12 @@
 | SEC-06b | واجهة رفع/تنزيل المرفقات (وحدة الملفات — لوحات بقية الوحدات تالية) | `AttachmentPanel.tsx` + client | 5 حقائق vitest | مكتمل (واجهة الملفات) | PR #11 / `ec19fb9` |
 | SEC-08 | فحص تسرّب عبارات ومحتوى في عينة نسخة مشفرة | `SqliteBackupRestoreService` | فحص بايتات اصطناعية محدودة، ليس برهاناً شاملاً | جزئي | PR #9 / `a5cb0af` |
 | SEC-03 / SEC-04 / SEC-07 / SEC-09 | إعادة المفتاح والانقطاع وثبات التدقيق وعدم تسريب الأخطاء | `VaultRekeySecurityTests`, `AuditOutcomeTests`, `ApiExceptionMiddlewareTests` | عينات محدودة؛ إلغاء/تعطل وSHM والتدقيق الذري والسجلات الكاملة مفتوحة | جزئي | PR #12، #15، #17، #18 |
-| FIN-R01 | حزمة تراجع مالية تكاملية عابرة للمسارات | `tests/NotaryPro.Domain.Tests/Acceptance/FinR01CrossWorkflowRegressionTests.cs` | تغطية شاملة لـ FIN-01..17 (عزل OPN/SDC، الترحيل، الشيكات، التخصيص والحجز، الوديعة والتصفية، المرقّين، المطابقة، وحدود `Money`) | مكتمل (تحقق محلي) | `quality/financial-regression-suite` |
+| FIN-R01 | مراجعة الثوابت FIN-01..17 وربط أدلة التنفيذ والاختبار والفجوات | `docs/FINANCIAL-TRACEABILITY.md`; `tests/NotaryPro.Domain.Tests/Acceptance/FinR01CrossWorkflowRegressionTests.cs`; اختبارات Infrastructure/Acceptance المساندة | E2E مالي + اختبارات منفصلة للحسابين والتخصيص والوديعة والشيكات والمطابقة وMoney؛ لا يغطي الاختبار E2E وحده كل ثابت | جزئي — مراجعة أولية؛ FIN-04 وFIN-15 يحتاجان اختباراً سلبياً مخصصاً، وحدود FIN-10 عبر العمليات تحتاج قراراً | YOU-108 / M12 |
 | FIN-R02 | فحص التكرار على كامل سجل الحساب في مسار تسجيل Web | `TreasuryOperationGuard`, مستودع الخزينة | اختبار ما بعد 500 وUnicode والفارغ والحالات والحسابين؛ ضمان عابر للعمليات والأداء مفتوحان | قيد التنفيذ | PR #19 / `ce35042` |
 | FIN-R03 | أرصدة حركات الخزينة المعروضة تشمل التاريخ الأقدم | `WorkspaceSnapshotBuilder`, مستودع الخزينة | اختبار حسابين وتساوي الطوابع وحركة معلقة؛ تزامن الكاتب المستقل مفتوح | قيد التنفيذ | PR #19 / `b2bed0d` |
 | FIN-R04 | ملخصات كشوف المطابقة تشمل كامل الفترة لا نافذة العرض | `WorkspaceSnapshotBuilder`, مستودع المطابقة | اختبار كشف قديم للحسابين مع قيود مرحلة ومعلقة وربط؛ أداء التاريخ الكبير مفتوح | قيد التنفيذ | PR #19 / `e998264` |
 | FIN-R05 | البحث والتصفية والترقيم على كامل تاريخ حساب الخزينة دون الاعتماد على نافذة أحدث 500 حركة | `ITreasuryLedgerRepository.QueryAsync`, `GET /api/ledger/entries`, `LedgerAndReconciliationSection`, `ReportsSection` | تنفيذ البحث بالمرجع والحالة والاتجاه والمبلغ والتاريخ، وترقيم 50 افتراضياً/200 حداً أقصى، totals كاملة، واختبارات تغطي سجلاً أقدم من نافذة 500؛ مراجعة overflow رقم الصفحة تمت (إزاحة `long` وصفحة تتجاوز النهاية = فارغة)؛ حدود الأداء على قواعد كبيرة لازمة | مكتمل ومُدمج في PR #30؛ قياس الأداء على قواعد كبيرة متابعة YOU-109 | `517da582` / PR #30 |
-| SEC-05d | حدود أحجام تصدير واستعادة النسخ واتساقها مع HTTP | `RequestBodySizeLimitMiddleware`, `WorkspaceVaultManager`, `SqliteOfficeDatabase` | حد عام 40 MiB، مرفقات 36 MiB، استعادة 90 MiB؛ سقف تصدير API 64 MiB؛ #39 Content-Length، #44 chunked body فعلي للمرفقات فقط | #39 و#44 مدمجان؛ #44 يثبت رفض attachments chunked فوق 36 MiB، ولا يثبت restore chunked/round-trip قرب 64 MiB؛ #46 يضيف حارس client قبل القراءة | PR #32/#39/#44/#46 |
+| SEC-05d | حدود أحجام تصدير واستعادة النسخ واتساقها مع HTTP | `RequestBodySizeLimitMiddleware`, `WorkspaceVaultManager`, `SqliteOfficeDatabase` | حد عام 40 MiB، مرفقات 36 MiB، استعادة 90 MiB؛ سقف تصدير API 64 MiB؛ #39 Content-Length، #44 chunked للمرفقات، #49 chunked للاستعادة | #44 يثبت رفض attachments فوق 36 MiB، و#49 يثبت رفض restore body فوق 90 MiB دون Content-Length؛ لا يثبت أي منهما round-trip لنسخة 64 MiB؛ #46 حارس client قبل القراءة | PR #32/#39/#44/#46/#49 |
 | SEC-05e | منع اختيار ملف استعادة سابق نتيجة اكتمال قراءة متأخرة | `BackupRestoreModal`, `PassphraseModal` | اختبارات jsdom لترتيب القراءات والإلغاء والفشل والبايتات المرسلة؛ اختبار متصفح/Windows الفعلي مفتوح | قيد التنفيذ | PR #19 / `ea59c55` |
 | SEC-05f | تحرير بوابة الاستعادة عند فشل حذف الرفع المؤقت | `WorkspaceVaultManager` | حقن فشل الحذف قبل الاستبدال وبعده على Linux وWindows؛ اختبار النظام الفعلي وسياسة تنظيف الملفات والمراجعة مفتوحة | قيد المراجعة | PR #19 / [Issue #23](https://github.com/younestech31/SDC-OPN/issues/23) |
 | SEC-05g | التعامل المتحفظ مع نتيجة استعادة غير مؤكدة في الواجهة | `App.tsx`, `PassphraseModal`, `BackupRestoreModal`, `client.ts` | اختبار رفض اصطناعي واستجابة 2xx ناقصة؛ متصفح فعلي وشبكة ومراجعة مستقلة مفتوحة | قيد المراجعة | PR #19 / [Issue #24](https://github.com/younestech31/SDC-OPN/issues/24) |
@@ -121,3 +121,15 @@
 - PR #44 (`ea2bbcb`) أرسل جسم JSON chunked حقيقياً لمسار المرفقات وتحقق من 413 عند تجاوز 36 MiB ببایت واحد.
 - PR #45 (`c33a40b`) عطل synthetic UAT seed خارج Development ويشترط opt-in صريحاً داخله.
 - PR #46 (`e088cc85c6f431de64bf8ddcc426010f3d2e58c7`) وضع حارساً للملفات الأكبر من 64 MiB قبل القراءة في الواجهة. CI الحالي [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) أخضر 3/3.
+
+
+| SEC-02k | رفض الجلسة المفقودة والمزورة على جميع POST المحمية الـ43 عبر Kestrel | `SessionLockHttpTests.cs` | لكل path: missing token =>401 وforged token =>401؛ لا يصل الاختبار إلى handler ولا يختبر valid-path لجميع endpoints | PR #48 مدمج؛ CI 3/3؛ تبقى valid-path/success behavior للhandlers بحسب المخاطر، browser/WebView2 وexpiry/concurrency | PR #48 / `f60d9e3` |
+
+### تحديث M12 / FIN-R01 — 8 ديسمبر 2026
+
+لا تسجل حزمة `FinR01CrossWorkflowRegressionTests` على أنها وحدها تغطي جميع FIN-01..17؛ تحتوي اختبارين عاليي المستوى (E2E وMoney boundaries)، بينما الأدلة موزعة أيضاً على اختبارات MVP وInfrastructure وWeb. مصفوفة `docs/FINANCIAL-TRACEABILITY.md` تسجل كل دليل وما لا يثبته. تبقى FIN-04 وFIN-15 وقرار FIN-10 العابر للعمليات مفتوحة، وكذلك مراجعة المكتب في YOU-72 والاعتماد المستقل في YOU-108.
+
+
+### تحديث M9 — PR #49
+
+اختبار Kestrel يرسل جسم restore حجمه 90 MiB + 1 باستخدام HTTP/1.1 chunked دون Content-Length ويتوقع 413. يثبت هذا تطبيق الحد الفعلي للجسم، ولا يثبت استعادة نسخة سليمة بحجم 64 MiB أو streaming/USB/Windows failure acceptance.

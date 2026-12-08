@@ -188,3 +188,11 @@ SQLite3MC متوافق مع تنسيق SQLCipher 4، لكنه ليس إصدار 
 ## مصالحة التنفيذ — 8 ديسمبر 2026 بعد PR #42–#46
 
 main عند `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، 187 commit، 40 PR مدمجة متاحة، Schema v21، وCI [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) أخضر 3/3. لا يُثبت نجاح Windows CI قبول تطبيق WPF على جهاز نظيف أو قبول WebView2: مشروع WPF الحالي ما زال مستقلاً، وM11 غير منفذة. M9 وM10 وM12 وM16 تبقى مفتوحة بحسب معاييرها.
+
+
+## تحديث M9/M10/M12 — 8 ديسمبر 2026
+
+- main عند `0cf16c682dcd05edc0e51c558c7fd22d21474525`، 190 commit و43 PR مدمجة، Schema v21؛ آخر تغيير سلوك التطبيق PR #46.
+- PR #49 يختبر حد restore 90 MiB بجسم HTTP/1.1 chunked بلا Content-Length ويؤكد 413 قبل معالج الاستعادة؛ لا يثبت round-trip صالحاً قرب 64 MiB.
+- PR #48 يغطي الرفض بالجلسة المفقودة والمزورة لكل POST محمي الـ43؛ لا يغطي مسار النجاح لكل handler.
+- مراجعة FIN-R01 أسفرت عن [مصفوفة FIN-01..17](FINANCIAL-TRACEABILITY.md)، وتبقى FIN-04 وFIN-15 وقرار FIN-10 وقرارات المكتب مفتوحة.
