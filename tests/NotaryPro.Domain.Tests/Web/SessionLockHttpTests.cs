@@ -69,6 +69,9 @@ public sealed class SessionLockHttpTests
             using var anonymousWorkspace = await client.GetAsync("/api/workspace", Ct);
             Assert.Equal(HttpStatusCode.Unauthorized, anonymousWorkspace.StatusCode);
 
+            using var forgedWorkspace = await SendWorkspaceAsync(client, new string('c', 64));
+            Assert.Equal(HttpStatusCode.Unauthorized, forgedWorkspace.StatusCode);
+
             // FIN-R05 introduced a protected full-history endpoint. Verify that
             // it is covered by the same session gate for both treasury accounts.
             using var anonymousLedger = await client.GetAsync("/api/ledger/entries?accountCode=OPN", Ct);
@@ -192,6 +195,37 @@ public sealed class SessionLockHttpTests
             using var auditJson = JsonDocument.Parse(await audit.Content.ReadAsStringAsync(Ct));
             Assert.Contains(auditJson.RootElement.GetProperty("entries").EnumerateArray(),
                 item => item.GetProperty("action").GetString() == "POST /api/settings/office-profile");
+
+            // Exercise additional read-only protected route families through real Kestrel.
+            // Every route must reject a missing/forged bearer token before reaching its handler.
+            // A valid session must pass the gate; downstream 404/validation outcomes are
+            // deliberately not treated as authentication failures for synthetic resources.
+            var additionalProtectedGetPaths = new[]
+            {
+                "/api/settings/office-profile",
+                "/api/audit-log",
+                "/api/notifications?take=5",
+                "/api/templates",
+                $"/api/templates/{missingTemplateId:D}",
+                $"/api/templates/{missingTemplateId:D}/versions",
+                "/api/documents",
+                $"/api/documents/{missingDocumentId:D}/events",
+                $"/api/promoter/batches/{Guid.NewGuid():D}/report"
+            };
+
+            foreach (var path in additionalProtectedGetPaths)
+            {
+                using var anonymousRequest = await client.GetAsync(path, Ct);
+                Assert.Equal(HttpStatusCode.Unauthorized, anonymousRequest.StatusCode);
+
+                using var forgedRequest = await SendProtectedAsync(
+                    client, HttpMethod.Get, path, forgedEndpointToken);
+                Assert.Equal(HttpStatusCode.Unauthorized, forgedRequest.StatusCode);
+
+                using var currentSessionRequest = await SendProtectedAsync(
+                    client, HttpMethod.Get, path, first);
+                Assert.NotEqual(HttpStatusCode.Unauthorized, currentSessionRequest.StatusCode);
+            }
 
             // Lifecycle handlers build their responses and audit while their
             // own runtime remains protected. Exercise real HTTP compatibility.
