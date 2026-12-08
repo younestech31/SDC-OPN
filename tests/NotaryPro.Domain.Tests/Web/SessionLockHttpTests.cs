@@ -121,7 +121,7 @@ public sealed class SessionLockHttpTests
             {
                 var route = Regex.Replace(
                     routeTemplate,
-                    @"\\{[A-Za-z][A-Za-z0-9]*(?::guid)?\\}",
+                    @"\{[A-Za-z][A-Za-z0-9]*(?::guid)?\}",
                     _ => Guid.NewGuid().ToString("D"));
                 using var anonymousPost = await SendProtectedAsync(
                     client, HttpMethod.Post, $"/api{route}", null, new { });
