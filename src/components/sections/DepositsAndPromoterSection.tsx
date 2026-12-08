@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { comptaApi } from '../../api/client.js';
 import type {
@@ -12,15 +12,20 @@ import type {
 import { LABELS, formatDateFr, formatDzdCurrency, formatInteger, isolateLtr, monthStartIso, todayIso } from '../../utils/format.js';
 import { AmountInput, CodeValue, DateValue, DzdAmount } from '../BidiPrimitives.js';
 import { PromoterReportModal } from '../PromoterReportModal.js';
+import { financialMutationError } from '../../utils/financialMutationError.js';
+import { isUnsettledDepositStatus } from '../../utils/workspaceIndicators.js';
 
 interface Props {
   snapshot: WorkspaceSnapshotDto;
   mode: 'deposits' | 'promoter';
+  navigation?: { mode: 'deposits' | 'promoter'; sequence: number } | null;
   onUpdated: (snapshot: WorkspaceSnapshotDto, msg: string) => void;
   onError: (err: string) => void;
 }
 
-export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, onUpdated, onError }) => {
+export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, navigation, onUpdated, onError }) => {
+  const [worklistFilter, setWorklistFilter] = useState<'all' | 'actionable'>(navigation?.mode === mode ? 'actionable' : 'all');
+  const worklistRef = useRef<HTMLSelectElement>(null);
   // --- Deposits & Tax & Settlement state ---
   const [depAccount, setDepAccount] = useState<AccountCode>('SDC');
   const [depFileId, setDepFileId] = useState('');
@@ -54,6 +59,8 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
   const [eligStart, setEligStart] = useState(monthStartIso());
   const [eligEnd, setEligEnd] = useState(todayIso());
   const [eligibility, setEligibility] = useState<PromoterEligibilityResultDto | null>(null);
+  const eligibilityGeneration = useRef(0);
+  const displayedEligibilityGeneration = useRef<number | null>(null);
   const [selectedCandidateKeys, setSelectedCandidateKeys] = useState<string[]>([]);
 
   const [selectedBatchId, setSelectedBatchId] = useState('');
@@ -70,6 +77,30 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
 
   const [printReport, setPrintReport] = useState<PromoterReportSnapshotDto | null>(null);
   const [busy, setBusy] = useState(false);
+  const actionInFlight = useRef(false);
+  const beginAction = () => {
+    if (actionInFlight.current) return false;
+    actionInFlight.current = true;
+    setBusy(true);
+    return true;
+  };
+  const endAction = () => {
+    actionInFlight.current = false;
+    setBusy(false);
+  };
+
+  useEffect(() => {
+    if (!navigation || navigation.mode !== mode) return;
+    setWorklistFilter('actionable');
+    setSelectedDepositId(''); setSelectedSettlementChequeId('');
+    setSelectedBatchId(''); setSelectedLineId('');
+    worklistRef.current?.focus();
+  }, [navigation, mode]);
+
+  const visibleDeposits = useMemo(() => worklistFilter === 'all' ? snapshot.officeDeposits
+    : snapshot.officeDeposits.filter((deposit) => isUnsettledDepositStatus(deposit.status)), [snapshot.officeDeposits, worklistFilter]);
+  const visibleBatches = useMemo(() => worklistFilter === 'all' ? snapshot.promoterBatches
+    : snapshot.promoterBatches.filter((batch) => batch.status === 'Draft'), [snapshot.promoterBatches, worklistFilter]);
 
   // Available SDC source receipts for deposit (unallocated, unheld, not linked to loan cheque or another deposit)
   const unusedSdcReceiptsForDeposit = useMemo(
@@ -85,8 +116,8 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
   );
 
   const selectedDeposit = useMemo(
-    () => snapshot.officeDeposits.find((d) => d.id === selectedDepositId) ?? snapshot.officeDeposits[0] ?? null,
-    [snapshot.officeDeposits, selectedDepositId]
+    () => visibleDeposits.find((d) => d.id === selectedDepositId) ?? (worklistFilter === 'all' ? visibleDeposits[0] : null) ?? null,
+    [visibleDeposits, selectedDepositId, worklistFilter]
   );
 
   const selectedSettlementCheque = useMemo(
@@ -110,8 +141,8 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
   }, [selectedSettlementCheque, snapshot]);
 
   const selectedBatch = useMemo(
-    () => snapshot.promoterBatches.find((b) => b.id === selectedBatchId) ?? snapshot.promoterBatches[0] ?? null,
-    [snapshot.promoterBatches, selectedBatchId]
+    () => visibleBatches.find((b) => b.id === selectedBatchId) ?? (worklistFilter === 'all' ? visibleBatches[0] : null) ?? null,
+    [visibleBatches, selectedBatchId, worklistFilter]
   );
 
   const selectedBatchLine = useMemo(
@@ -130,7 +161,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
   // --- Handlers: Deposits ---
   const handleRecordDeposit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.recordDeposit({
         accountCode: depAccount,
@@ -151,16 +182,16 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
       setSelectedDepositId(res.id);
       onUpdated(res.snapshot, 'تم تسجيل الوديعة بانتظار التحقق الجبائي.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر تسجيل الوديعة.');
+      onError(financialMutationError(err, 'تعذر تسجيل الوديعة.'));
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handleVerifyTax = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedDeposit) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.verifyDepositTax(selectedDeposit.id, {
         taxOfficePartyId: taxOfficeId,
@@ -173,28 +204,28 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
       setTaxNotes('');
       onUpdated(res.snapshot, 'تم توثيق التحقق الجبائي للوديعة.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر توثيق التحقق الجبائي.');
+      onError(financialMutationError(err, 'تعذر توثيق التحقق الجبائي.'));
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handlePrepareSettlement = async () => {
     if (!selectedDeposit) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.prepareSettlement(selectedDeposit.id);
       onUpdated(res.snapshot, 'تم تحضير تسوية الوديعة وتوليد شيكاتها المستحقة.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر تحضير تسوية الوديعة.');
+      onError(financialMutationError(err, 'تعذر تحضير تسوية الوديعة.'));
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handleSettlementChequeEvent = async (eventType: ChequeLifecycleEventType) => {
     if (!selectedSettlementCheque) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.recordSettlementChequeEvent(selectedSettlementCheque.id, {
         eventType,
@@ -208,35 +239,52 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
       setScNotes('');
       onUpdated(res.snapshot, `تم تسجيل حدث شيك التسوية: ${LABELS.chequeLifecycle[eventType]}`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر تحديث دورة شيك التسوية.');
+      onError(financialMutationError(err, 'تعذر تحديث دورة شيك التسوية.'));
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   // --- Handlers: Promoter Batches ---
+  // Criteria edits invalidate both the displayed result and any in-flight read.
+  const invalidateEligibility = () => {
+    eligibilityGeneration.current += 1;
+    displayedEligibilityGeneration.current = null;
+    setEligibility(null);
+    setSelectedCandidateKeys([]);
+  };
+
   const handleExtractEligibility = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!eligPromoterId) return;
-    setBusy(true);
+    if (!beginAction()) return;
+    invalidateEligibility();
+    const generation = eligibilityGeneration.current;
+    const criteria = { promoterPartyId: eligPromoterId, periodStart: eligStart, periodEnd: eligEnd };
     try {
-      const res = await comptaApi.extractPromoterEligibility({
-        promoterPartyId: eligPromoterId,
-        periodStart: eligStart,
-        periodEnd: eligEnd,
-      });
+      const res = await comptaApi.extractPromoterEligibility(criteria);
+      if (generation !== eligibilityGeneration.current) return;
+      if (!res.eligibility || res.eligibility.promoterPartyId !== criteria.promoterPartyId ||
+          res.eligibility.periodStart !== criteria.periodStart || res.eligibility.periodEnd !== criteria.periodEnd ||
+          !Array.isArray(res.eligibility.eligibleItems) || !Array.isArray(res.eligibility.blockedItems)) {
+        throw new Error('تعذر تأكيد مطابقة نتائج الأهلية للمرقي والفترة المحددين.');
+      }
+      displayedEligibilityGeneration.current = generation;
       setEligibility(res.eligibility);
       setSelectedCandidateKeys(res.eligibility.eligibleItems.map((c) => c.candidateKey));
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر استخراج أهلية المرقي.');
+      if (generation === eligibilityGeneration.current)
+        onError(err instanceof Error ? err.message : 'تعذر استخراج أهلية المرقي.');
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handleCreateDraftBatch = async () => {
-    if (!eligibility || selectedCandidateKeys.length === 0) return;
-    setBusy(true);
+    if (!eligibility || displayedEligibilityGeneration.current !== eligibilityGeneration.current ||
+        eligibility.promoterPartyId !== eligPromoterId || eligibility.periodStart !== eligStart ||
+        eligibility.periodEnd !== eligEnd || selectedCandidateKeys.length === 0) return;
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.createPromoterBatch({
         promoterPartyId: eligibility.promoterPartyId,
@@ -249,16 +297,16 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
       setSelectedCandidateKeys([]);
       onUpdated(res.snapshot, 'تم إنشاء مسودة دفعة المرقي بنجاح.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر إنشاء مسودة الدفعة.');
+      onError(financialMutationError(err, 'تعذر إنشاء مسودة الدفعة.'));
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handleReviewLine = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedBatch || !selectedBatchLine) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.reviewPromoterBatchLine(selectedBatch.id, {
         lineId: selectedBatchLine.id,
@@ -270,42 +318,42 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
       setReviewReason('');
       onUpdated(res.snapshot, 'تم حفظ قرار مراجعة السطر وتحديث سجل المراجعة.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر مراجعة السطر.');
+      onError(financialMutationError(err, 'تعذر مراجعة السطر.'));
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handleApproveBatch = async () => {
     if (!selectedBatch) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.approvePromoterBatch(selectedBatch.id);
       onUpdated(res.snapshot, 'تم اعتماد الدفعة وحجز المبالغ بشكل نهائي.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر اعتماد الدفعة.');
+      onError(financialMutationError(err, 'تعذر اعتماد الدفعة.'));
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handleCancelBatch = async () => {
     if (!selectedBatch) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.cancelPromoterBatch(selectedBatch.id);
       onUpdated(res.snapshot, 'تم إلغاء مسودة الدفعة.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر إلغاء المسودة.');
+      onError(financialMutationError(err, 'تعذر إلغاء المسودة.'));
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handleIssuePromoterCheque = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedBatch) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.issuePromoterCheque(selectedBatch.id, {
         chequeNumber: pcNumber,
@@ -314,15 +362,15 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
       setPcNumber('');
       onUpdated(res.snapshot, 'تم إصدار شيك المرقي الوحيد من حساب SDC بنجاح.');
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر إصدار شيك المرقي.');
+      onError(financialMutationError(err, 'تعذر إصدار شيك المرقي.'));
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handlePromoterChequeEvent = async (eventType: Exclude<ChequeLifecycleEventType, 'Issued'>) => {
     if (!selectedBatch?.cheque) return;
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.recordPromoterChequeEvent(selectedBatch.cheque.id, {
         eventType,
@@ -334,21 +382,21 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
       setPcNotes('');
       onUpdated(res.snapshot, `تم تحديث دورة شيك المرقي إلى: ${LABELS.chequeLifecycle[eventType]}`);
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر تحديث دورة شيك المرقي.');
+      onError(financialMutationError(err, 'تعذر تحديث دورة شيك المرقي.'));
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
   const handleOpenReport = async (batchId: string) => {
-    setBusy(true);
+    if (!beginAction()) return;
     try {
       const res = await comptaApi.getPromoterReport(batchId);
       setPrintReport(res.report);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'تعذر تحميل التقرير المعتمد.');
     } finally {
-      setBusy(false);
+      endAction();
     }
   };
 
@@ -485,6 +533,17 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
             </button>
           </form>
 
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#475569]">
+            تصفية الودائع
+            <select ref={worklistRef} value={worklistFilter} onChange={(event) => {
+              setWorklistFilter(event.target.value as 'all' | 'actionable');
+              setSelectedDepositId(''); setSelectedSettlementChequeId('');
+            }} className="h-8 px-2 border border-[#CBD5E1] rounded-lg bg-white">
+              <option value="all">كل الودائع</option>
+              <option value="actionable">غير المسوّاة</option>
+            </select>
+          </label>
+          {worklistFilter === 'actionable' && <p className="text-xs text-[#475569]">اختر وديعة من النتائج لعرض إجراءاتها.</p>}
           <div className="overflow-x-auto border border-[#E2E8F0] rounded-lg max-h-52 overflow-y-auto">
             <table className="w-full text-xs text-right border-collapse">
               <thead className="bg-slate-50 text-[#475569] border-b border-[#E2E8F0] sticky top-0">
@@ -500,7 +559,8 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                 </tr>
               </thead>
               <tbody>
-                {snapshot.officeDeposits.map((d) => (
+                {visibleDeposits.length === 0 && <tr><td colSpan={8} className="p-4 text-center text-[#64748B]">لا توجد ودائع مطابقة للمرشح.</td></tr>}
+                {visibleDeposits.map((d) => (
                   <tr
                     key={d.id}
                     onClick={() => setSelectedDepositId(d.id)}
@@ -508,7 +568,9 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                       selectedDeposit?.id === d.id ? 'bg-blue-50/70' : ''
                     }`}
                   >
-                    <td className="p-2 font-bold"><CodeValue value={d.reference} /></td>
+                    <td className="p-2 font-bold"><button type="button" onClick={() => { setSelectedDepositId(d.id); setSelectedSettlementChequeId(''); }}
+                      aria-label={`اختيار الوديعة ${d.reference}`} aria-pressed={selectedDeposit?.id === d.id}
+                      className="underline rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#203A5C]"><CodeValue value={d.reference} /></button></td>
                     <td className="p-2"><CodeValue value={d.accountCode} /></td>
                     <td className="p-2"><CodeValue value={d.officeFileReference} /></td>
                     <td className="p-2">{d.rightsHolderName}</td>
@@ -777,7 +839,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
             <label className="block text-xs font-semibold text-[#475569] mb-1">المرقي العقاري</label>
             <select
               value={eligPromoterId}
-              onChange={(e) => setEligPromoterId(e.target.value)}
+              onChange={(e) => { invalidateEligibility(); setEligPromoterId(e.target.value); }}
               className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs bg-white"
               required
             >
@@ -795,7 +857,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
               type="date"
               dir="ltr"
               value={eligStart}
-              onChange={(e) => setEligStart(e.target.value)}
+              onChange={(e) => { invalidateEligibility(); setEligStart(e.target.value); }}
               className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
               required
             />
@@ -806,7 +868,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
               type="date"
               dir="ltr"
               value={eligEnd}
-              onChange={(e) => setEligEnd(e.target.value)}
+              onChange={(e) => { invalidateEligibility(); setEligEnd(e.target.value); }}
               className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
               required
             />
@@ -875,6 +937,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                         <td className="p-2 text-center">
                           <input
                             type="checkbox"
+                            aria-label={`اختيار مستحق ${item.clientName || item.fundingPartyName || 'غير مسمى'} — ${item.officeFileReference} — ${item.fundingReference || item.sourceReference}`}
                             checked={checked}
                             onChange={(e) =>
                               setSelectedCandidateKeys((prev) =>
@@ -929,18 +992,31 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="border border-[#E2E8F0] rounded-lg overflow-hidden">
             <div className="px-3 py-2 bg-slate-50 border-b border-[#E2E8F0] text-xs font-bold">سجل دفعات المرقّين</div>
+            <label className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-[#475569]">
+              تصفية الدفعات
+              <select ref={worklistRef} value={worklistFilter} onChange={(event) => {
+                setWorklistFilter(event.target.value as 'all' | 'actionable');
+                setSelectedBatchId(''); setSelectedLineId('');
+              }} className="h-8 px-2 border border-[#CBD5E1] rounded-lg bg-white">
+                <option value="all">كل الدفعات</option>
+                <option value="actionable">المسودات فقط</option>
+              </select>
+            </label>
+            {worklistFilter === 'actionable' && <p className="px-3 pb-2 text-xs text-[#475569]">اختر مسودة من النتائج لعرض إجراءاتها.</p>}
             <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
-              {snapshot.promoterBatches.length === 0 ? (
-                <div className="p-4 text-xs text-center text-[#64748B]">لا توجد دفعات مسجلة بعد.</div>
+              {visibleBatches.length === 0 ? (
+                <div className="p-4 text-xs text-center text-[#64748B]">لا توجد دفعات مطابقة للمرشح.</div>
               ) : (
-                snapshot.promoterBatches.map((b) => (
-                  <div
+                visibleBatches.map((b) => (
+                  <button
                     key={b.id}
+                    type="button"
+                    aria-pressed={selectedBatch?.id === b.id}
                     onClick={() => {
                       setSelectedBatchId(b.id);
                       setSelectedLineId('');
                     }}
-                    className={`p-3 text-xs cursor-pointer hover:bg-slate-50 ${
+                    className={`w-full text-right p-3 text-xs cursor-pointer hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-[#203A5C] ${
                       selectedBatch?.id === b.id ? 'bg-blue-50/70' : ''
                     }`}
                   >
@@ -959,7 +1035,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                         شيك <CodeValue value={`#${b.cheque.chequeNumber}`} className="font-semibold" /> ({LABELS.chequeLifecycle[b.cheque.currentStatus]})
                       </div>
                     )}
-                  </div>
+                  </button>
                 ))
               )}
             </div>
@@ -1031,18 +1107,22 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, on
                       {selectedBatch.lines.map((line) => (
                         <tr
                           key={line.id}
-                          onClick={() => {
-                            setSelectedLineId(line.id);
-                            setReviewDecision(line.decision);
-                            setReviewProposed((line.proposedAmountCentimes / 100).toFixed(2));
-                            setReviewReason(line.reviewReason ?? '');
-                          }}
-                          className={`border-b border-slate-100 cursor-pointer hover:bg-slate-50 ${
+                          className={`border-b border-slate-100 hover:bg-slate-50 ${
                             selectedBatchLine?.id === line.id ? 'bg-blue-50/70' : ''
                           }`}
                         >
                           <td className="p-2 font-medium">
-                            {line.lineKind === 'DepositNet' ? 'صافي وديعة' : 'تخصيص زبون'}
+                            <button type="button" aria-pressed={selectedBatchLine?.id === line.id}
+                              aria-label={`اختيار سطر ${line.lineKind === 'DepositNet' ? 'صافي وديعة' : 'تخصيص زبون'} — ${line.clientName || line.sourceReference} — ${line.officeFileReference}`}
+                              onClick={() => {
+                                setSelectedLineId(line.id);
+                                setReviewDecision(line.decision);
+                                setReviewProposed((line.proposedAmountCentimes / 100).toFixed(2));
+                                setReviewReason(line.reviewReason ?? '');
+                              }}
+                              className="underline rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#203A5C]">
+                              {line.lineKind === 'DepositNet' ? 'صافي وديعة' : 'تخصيص زبون'}
+                            </button>
                           </td>
                           <td className="p-2">{line.clientName ?? <CodeValue value={line.sourceReference} />}</td>
                           <td className="p-2"><CodeValue value={line.officeFileReference} /></td>

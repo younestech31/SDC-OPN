@@ -20,6 +20,7 @@ export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const fileSelection = useRef(0);
+  const submitInFlight = useRef(false);
 
   useEffect(() => () => { fileSelection.current++; }, []);
 
@@ -54,7 +55,7 @@ export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submitting || submitInFlight.current) return;
     setError(null);
     if (passphrase.length < 12) {
       setError('يجب أن تتكون عبارة المرور من 12 محرفاً على الأقل.');
@@ -69,6 +70,7 @@ export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists
       return;
     }
 
+    submitInFlight.current = true;
     setSubmitting(true);
     try {
       if (restoreMode && selectedFile) {
@@ -103,6 +105,7 @@ export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists
         setError(err instanceof Error ? err.message : 'فشل التحقق من عبارة المرور.');
       }
     } finally {
+      submitInFlight.current = false;
       setSubmitting(false);
     }
   };

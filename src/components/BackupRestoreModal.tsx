@@ -5,6 +5,7 @@ import { comptaApi, setSessionToken } from '../api/client.js';
 import type { WorkspaceSnapshotDto } from '../types/compta.js';
 import { formatInteger, isolateLtr, rtlPlaceholder } from '../utils/format.js';
 import { CodeValue } from './BidiPrimitives.js';
+import { useDialogFocus } from './hooks/useDialogFocus.js';
 
 interface BackupRestoreModalProps {
   onClose: () => void;
@@ -26,6 +27,11 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
   const [restoring, setRestoring] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileSelection = useRef(0);
+  const restoreInFlight = useRef(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const canClose = () => !restoring && !restoreInFlight.current;
+  const closeDialog = () => { if (canClose()) onClose(); };
+  useDialogFocus(dialogRef, closeDialog, canClose);
 
   useEffect(() => () => { fileSelection.current++; }, []);
 
@@ -84,7 +90,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
 
   const handleRestore = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (restoring) return;
+    if (restoring || restoreInFlight.current) return;
     if (!restoreFile) {
       setError('اختر ملف النسخة الاحتياطية المشفرة أولاً.');
       return;
@@ -98,6 +104,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
       return;
     }
     setError(null);
+    restoreInFlight.current = true;
     setRestoring(true);
     try {
       const res = await comptaApi.restoreBackup(restorePassphrase, restoreFile.base64);
@@ -119,18 +126,19 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
       setRestoreFile(null);
       onRestoreUncertain();
     } finally {
+      restoreInFlight.current = false;
       setRestoring(false);
     }
   };
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4" dir="rtl">
-      <div className="w-full max-w-xl bg-white border border-[#E2E8F0] rounded-xl shadow-lg overflow-hidden">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="backup-dialog-title" tabIndex={-1} className="w-full max-w-xl bg-white border border-[#E2E8F0] rounded-xl shadow-lg overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC]">
-          <h2 className="text-base font-bold text-[#1F2937]">النسخ الاحتياطي والاستعادة المشفّرة</h2>
+          <h2 id="backup-dialog-title" className="text-base font-bold text-[#1F2937]">النسخ الاحتياطي والاستعادة المشفّرة</h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={closeDialog}
             disabled={restoring}
             className="p-1 rounded-md text-[#64748B] hover:text-[#1F2937] hover:bg-slate-200/60"
             aria-label="إغلاق"
@@ -141,7 +149,7 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
 
         <div className="p-5 space-y-5">
           {error && (
-            <div className="rounded-lg border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-800">{error}</div>
+            <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-3 py-2.5 text-sm text-red-800">{error}</div>
           )}
 
           {/* Export Section */}
@@ -192,8 +200,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
             <BackupSizeWarning />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-[#1F2937] mb-1">ملف النسخة (.db.enc)</label>
+                <label htmlFor="restore-backup-file" className="block text-xs font-semibold text-[#1F2937] mb-1">ملف النسخة (.db.enc)</label>
                 <input
+                  id="restore-backup-file"
                   type="file"
                   accept=".enc,.db,.db.enc"
                   disabled={restoring}
@@ -202,8 +211,9 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#1F2937] mb-1">عبارة مرور النسخة</label>
+                <label htmlFor="restore-backup-passphrase" className="block text-xs font-semibold text-[#1F2937] mb-1">عبارة مرور النسخة</label>
                 <input
+                  id="restore-backup-passphrase"
                   type="password"
                   dir="ltr"
                   value={restorePassphrase}
