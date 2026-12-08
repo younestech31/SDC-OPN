@@ -18,16 +18,17 @@
 
 ## 2. ما تغيّر
 
-### 2.1 اتصال قراءة دافئ واحد يُعاد استعماله (P0)
+### 2.1 اتصال مشترك واحد لكل نطاق قراءة/كتابة (P0)
 
 `SqliteOfficeDatabase`:
 
-- `WithContextAsync` (كل المستودعات) صارت تعمل على **اتصال مشترك واحد** يُفتح مرة واحدة لكل جلسة مفتوحة ويُعاد استعماله، بدل اتصال جديد لكل استدعاء.
+- `WithContextAsync` (كل المستودعات) صارت تعمل على **اتصال مشترك واحد لكل نطاق** (`WithSharedConnectionAsync`) يُفتح مرة واحدة عند بداية النطاق ويُغلق عند نهايته، بدل اتصال جديد لكل استدعاء.
+- **لا يُحتجز أي مقبض ملف أثناء الخمول**: الاتصال لا يعيش أبعد من النطاق، فلا يتعارض مع النسخ الاحتياطي أو الاستعادة أو إعادة المفتاح أو نقل الملفات. هذا شرط تشغيلي متحقَّق باختبار `ScopeConnection_IsClosedWhenTheScopeEnds`.
 - **لم يُخفَّف أي تحقق أمني**: الاتصال المشترك نفسه يمر بـ`SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase` (نفس فحص المكتبة والصيغة و`legacy=4` والتحقق من قاعدة موجودة). فقط عدد مرات إعادة الفحص يتقلص، لا وجوده.
 - `Pooling = false` باقٍ كما هو، و`SqliteConnection.ClearAllPools()` باقٍ في مسارات القفل/الاستعادة/إعادة المفتاح.
 - **السلامة البنيوية:** الاتصال المشترك لا يُستخدم إلا و`_gate` محتجز للطلب الخارجي بأكمله، فلا يستطيع طلبان استخدامه معاً. التداخل داخلياً مدعوم بـ`AsyncLocal<int>` (نطاقات متداخلة في نفس التدفق تُعيد استخدام النطاق الخارجي بدل الانتظار على البوابة → لا ذاتية القفل).
 - **حدود معروفة:** نطاق قراءة طويل واحد (لقطة كاملة) يحجز البوابة طوال مدته؛ هذا **غير أسوأ من الوضع السابق** (القراءات الثلاثين كانت تحجز البوابة بالتتابع بنفس الطريقة) لكنه مطروح كبند متابعة لاحق إن ظهرت حاجة لتزامن أعلى.
-- تُغلق الاتصالات الدافئة قبل أي عملية على مستوى الملف: تصدير النسخة (`CreateEncryptedBackupAsync`)، الاستعادة، القفل، وإعادة المفتاح (عبر `Database.Dispose()`).
+- **التشخيص:** `OpenedQueryConnectionSites` يُسجّل عدد الاتصالات المفتوحة لكل مكوّن مستدعٍ، فيسمّي الاختبار الفاشل مصدره بدل مجرد رقم.
 
 `WorkspaceSnapshotBuilder.BuildAsync` صارت تُنفّذ كل قراءاتها داخل نطاق اتصال مشترك واحد.
 
@@ -47,8 +48,9 @@
 
 | الاختبار | ماذا يُثبت |
 | --- | --- |
-| `PerformanceBaselineTests.Snapshot_ReusesOneAuthenticatedConnection_InsteadOfOnePerRepositoryRead` | لقطة كاملة على اتصال دافئ تفتح **0** اتصالات SQLCipher إضافية (كانت ~30) |
-| `PerformanceBaselineTests.RepeatedRepositoryReads_DoNotReopenTheEncryptedDatabase` | 25 قراءة مستودع لا تفتح أي اتصال جديد |
+| `PerformanceBaselineTests.Snapshot_UsesOneAuthenticatedConnection_InsteadOfOnePerRepositoryRead` | لقطة كاملة تفتح **اتصالاً واحداً** (كانت ~30)، والمصدر المُسجَّل هو باني اللقطة |
+| `PerformanceBaselineTests.ManyRepositoryReads_InsideOneScope_OpenTheEncryptedDatabaseOnce` | 25 قراءة مستودع داخل نطاق واحد = فتح واحد |
+| `PerformanceBaselineTests.ScopeConnection_IsClosedWhenTheScopeEnds` | لا يبقى مقبض ملف بعد النطاق (فتح حصري للملف ينجح) |
 | `PerformanceBaselineTests.VaultLockAndReopen_StillRefusesTheWrongKey_AfterConnectionReuse` | إعادة الاستعمال لا تُضعف رفض المفتاح الخاطئ بعد القفل |
 | `PerformanceBaselineTests.BulkChequeEventReaders_MatchThePerChequeReads_ForTheWholeSnapshot` | القراءة الجماعية تُرجع نفس أحداث/summary كل شيك مثل القراءة الفردية |
 | `src/__tests__/notification-bell-load.test.tsx` | عند التركيب: قراءة مخزّنة واحدة و**لا** `refresh`؛ وبعد `refreshToken` يتغيّر: `refresh` واحد |
@@ -83,7 +85,7 @@
 | --- | --- |
 | تسرب معاملة (`DbTransaction`) إلى العملية التالية على الاتصال المشترك | `ExecuteOperationAsync` يُلزم المستودع بإنهاء معاملته: يُرجع تراجعاً صريحاً ويُطلق استثناءً إن أُغلقت العملية ومعاملة مفتوحة |
 | فتح اتخاذ القرار في نافذة قراءة متسقة | أحداث الشيكات تُقرأ بنفس النطاق قبل بناء DTOs؛ لا تُكتب بيانات داخل لقطات |
-| استعادة/إعادة مفتاح مع اتصال دافئ مفتوح | الاتصال يُغلق داخل `SqliteOfficeDatabase.Dispose()` وقبل كل عملية file-level |
+| استعادة/إعادة مفتاح أو نقل ملف القاعدة أثناء نطاق مفتوح | الاتصال لا يعيش أبعد من النطاق، ويُغلق قبل كل عملية file-level |
 | إشعارات قديمة بعد تغيير بيانات | `refreshToken` يرتفع مع كل لقطة محدّثة ومع فتح القاعدة، فيُعاد الحساب |
 
 ## 7. المراجع

@@ -8,7 +8,7 @@ namespace NotaryPro.Domain.Tests.Web;
 ///
 /// 1. Every repository read used to open, decrypt and verify a new SQLCipher
 ///    connection (<c>Pooling=False</c> plus a cipher/legacy check per open). A
-///    snapshot now runs on one warm authenticated connection, so the number of
+///    snapshot now runs on one authenticated scope connection, so the number of
 ///    encrypted connections stays flat as office data grows.
 /// 2. Every settlement cheque used to cost two extra queries inside the
 ///    snapshot (N+1). The bulk readers must return the same event history for
@@ -20,7 +20,7 @@ public sealed class PerformanceBaselineTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Snapshot_ReusesOneAuthenticatedConnection_InsteadOfOnePerRepositoryRead()
+    public async Task Snapshot_UsesOneAuthenticatedConnection_InsteadOfOnePerRepositoryRead()
     {
         var rootDir = NewRootDirectory();
         try
@@ -32,18 +32,19 @@ public sealed class PerformanceBaselineTests
             var (_, runtime) = await vault.InitOrUnlockAsync(ValidPassphrase, requireNewDatabase: true, Ct);
             await SyntheticUatSeedService.SeedAsync(runtime, Ct);
 
-            // Warm the shared connection, then measure a full snapshot.
-            _ = await WorkspaceSnapshotBuilder.BuildAsync(runtime, Ct);
             var before = runtime.Database.OpenedQueryConnectionCount;
-
             var snapshot = await WorkspaceSnapshotBuilder.BuildAsync(runtime, Ct);
             var openedDuringSnapshot = runtime.Database.OpenedQueryConnectionCount - before;
 
             Assert.Equal(2, snapshot.Accounts.Count);
             Assert.NotEmpty(snapshot.OpnLedgerEntries);
             // About 30 repository reads used to open about 30 encrypted
-            // connections; the whole snapshot now fits in the warm one.
-            Assert.Equal(0, openedDuringSnapshot);
+            // connections. The whole snapshot must open exactly one, and it
+            // must be opened by the snapshot itself.
+            Assert.Equal(1, openedDuringSnapshot);
+            Assert.Contains(
+                runtime.Database.OpenedQueryConnectionSites.Keys,
+                site => site.Contains("WorkspaceSnapshotBuilder", StringComparison.Ordinal));
         }
         finally
         {
@@ -52,7 +53,7 @@ public sealed class PerformanceBaselineTests
     }
 
     [Fact]
-    public async Task RepeatedRepositoryReads_DoNotReopenTheEncryptedDatabase()
+    public async Task ManyRepositoryReads_InsideOneScope_OpenTheEncryptedDatabaseOnce()
     {
         var rootDir = NewRootDirectory();
         try
@@ -62,13 +63,41 @@ public sealed class PerformanceBaselineTests
                 Path.Combine(rootDir, "backups"));
 
             var (_, runtime) = await vault.InitOrUnlockAsync(ValidPassphrase, requireNewDatabase: true, Ct);
-            await runtime.Workspace.GetFilesAsync(Ct);
-            var afterFirstRead = runtime.Database.OpenedQueryConnectionCount;
+            var before = runtime.Database.OpenedQueryConnectionCount;
 
-            for (var i = 0; i < 25; i++)
-                await runtime.Workspace.GetFilesAsync(Ct);
+            await runtime.Database.WithSharedConnectionAsync(async token =>
+            {
+                for (var i = 0; i < 25; i++)
+                    _ = await runtime.Workspace.GetFilesAsync(token);
+            }, Ct);
 
-            Assert.Equal(afterFirstRead, runtime.Database.OpenedQueryConnectionCount);
+            Assert.Equal(1, runtime.Database.OpenedQueryConnectionCount - before);
+        }
+        finally
+        {
+            DeleteDirectory(rootDir);
+        }
+    }
+
+    [Fact]
+    public async Task ScopeConnection_IsClosedWhenTheScopeEnds()
+    {
+        var rootDir = NewRootDirectory();
+        try
+        {
+            var databasePath = Path.Combine(rootDir, "office.db");
+            using (var vault = new WorkspaceVaultManager(
+                       databasePath,
+                       Path.Combine(rootDir, "backups")))
+            {
+                var (_, runtime) = await vault.InitOrUnlockAsync(ValidPassphrase, requireNewDatabase: true, Ct);
+                _ = await WorkspaceSnapshotBuilder.BuildAsync(runtime, Ct);
+
+                // No native SQLCipher handle may survive the scope, otherwise
+                // backup, restore, rekey and operator file moves can collide.
+                using var move = new FileStream(
+                    databasePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            }
         }
         finally
         {
@@ -89,7 +118,7 @@ public sealed class PerformanceBaselineTests
             var (_, runtime) = await vault.InitOrUnlockAsync(ValidPassphrase, requireNewDatabase: true, Ct);
             await SyntheticUatSeedService.SeedAsync(runtime, Ct);
 
-            // Prove the warm connection was authenticated against the real key.
+            // Prove the scope connection was authenticated against the real key.
             Assert.NotEmpty((await WorkspaceSnapshotBuilder.BuildAsync(runtime, Ct)).Parties);
 
             await vault.LockAsync(Ct);

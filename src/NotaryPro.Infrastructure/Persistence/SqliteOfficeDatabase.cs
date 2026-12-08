@@ -17,13 +17,15 @@ public sealed class SqliteOfficeDatabase : IDisposable
     private bool _initialized;
     private bool _disposed;
 
-    // PERF-01: one authenticated SQLCipher connection is opened per session and
-    // reused for every query instead of being reopened (and re-verified) for
-    // each repository call. It is only touched while the database gate is held,
-    // so no two flows can use it at the same time.
-    private SqliteConnection? _sharedConnection;
+    // PERF-01: one authenticated SQLCipher connection serves a whole read/write
+    // scope (for example one workspace snapshot with ~30 repository reads)
+    // instead of being reopened and re-verified for every repository call. The
+    // scope connection never outlives the scope, so no native file handle is
+    // held while the application is idle.
+    private SqliteConnection? _scopeConnection;
     private readonly AsyncLocal<int> _scopeDepth = new();
     private long _connectionsOpened;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> _openCallSites = new();
 
     public SqliteOfficeDatabase(string databasePath, string passphrase)
     {
@@ -106,7 +108,7 @@ public sealed class SqliteOfficeDatabase : IDisposable
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(operation);
-        return RunOnSharedConnectionAsync(operation, cancellationToken);
+        return RunWithSharedConnectionAsync(operation, cancellationToken);
     }
 
     internal Task WithContextAsync(
@@ -121,16 +123,23 @@ public sealed class SqliteOfficeDatabase : IDisposable
             cancellationToken);
 
     /// <summary>
-    /// Runs <paramref name="operation"/> against the single shared, already
-    /// authenticated SQLCipher connection. Every repository call made inside the
-    /// scope reuses that connection instead of opening, decrypting and
-    /// verifying a new one for each query (PERF-01).
+    /// Runs <paramref name="operation"/> on one shared, already authenticated
+    /// SQLCipher connection. Repository calls inside the scope reuse that
+    /// connection instead of opening, decrypting and verifying a new one for
+    /// every query (PERF-01).
     /// </summary>
     /// <remarks>
+    /// <para>
     /// The database gate is held for the whole outermost scope, so no other
-    /// request can observe or use the connection meanwhile, and every read in
-    /// the scope sees the same database state. Nested scopes in the same async
-    /// flow reuse the outer scope instead of waiting on the gate.
+    /// request can use the connection meanwhile and every read in the scope sees
+    /// the same database state. Nested scopes in the same async flow reuse the
+    /// outer scope instead of waiting on the gate.
+    /// </para>
+    /// <para>
+    /// The connection is closed when the outermost scope ends. No native
+    /// database handle survives idle time, so backup, restore, rekey and test or
+    /// operator file operations never collide with a cached handle.
+    /// </para>
     /// </remarks>
     public async Task WithSharedConnectionAsync(
         Func<CancellationToken, Task> operation,
@@ -156,9 +165,13 @@ public sealed class SqliteOfficeDatabase : IDisposable
 
         ObjectDisposedException.ThrowIf(_disposed, this);
         await _gate.WaitAsync(cancellationToken);
+        SqliteConnection? connection = null;
         try
         {
-            _ = SharedConnectionUnsafe();
+            if (!_initialized)
+                throw new InvalidOperationException("The encrypted local database has not been initialized.");
+
+            connection = OpenScopeConnectionUnsafe();
             _scopeDepth.Value = 1;
             try
             {
@@ -171,6 +184,7 @@ public sealed class SqliteOfficeDatabase : IDisposable
         }
         finally
         {
+            connection?.Dispose();
             _gate.Release();
         }
     }
@@ -188,7 +202,7 @@ public sealed class SqliteOfficeDatabase : IDisposable
         return result;
     }
 
-    private async Task<T> RunOnSharedConnectionAsync<T>(
+    private async Task<T> RunWithSharedConnectionAsync<T>(
         Func<OfficeDbContext, CancellationToken, Task<T>> operation,
         CancellationToken cancellationToken)
     {
@@ -203,7 +217,7 @@ public sealed class SqliteOfficeDatabase : IDisposable
         Func<OfficeDbContext, CancellationToken, Task<T>> operation,
         CancellationToken cancellationToken)
     {
-        var connection = _sharedConnection
+        var connection = _scopeConnection
             ?? throw new InvalidOperationException("The shared database connection is not available.");
 
         await using var context = CreateContext(connection);
@@ -225,29 +239,44 @@ public sealed class SqliteOfficeDatabase : IDisposable
     }
 
     /// <summary>
-    /// Opens and authenticates the shared connection once and keeps it warm for
-    /// later requests. The connection is only ever used while the database gate
-    /// is held, and it is closed when this instance is disposed.
+    /// Opens the scope connection: authenticated against SQLCipher exactly as a
+    /// standalone open would be, with the same cipher, legacy and header checks.
     /// </summary>
-    private SqliteConnection SharedConnectionUnsafe()
+    private SqliteConnection OpenScopeConnectionUnsafe()
     {
-        if (_sharedConnection is { State: System.Data.ConnectionState.Open } existing)
-            return existing;
-
-        _sharedConnection?.Dispose();
         var passphrase = _passphrase
             ?? throw new ObjectDisposedException(nameof(SqliteOfficeDatabase));
 
-        _sharedConnection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(DatabasePath, passphrase);
+        var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(DatabasePath, passphrase);
+        _scopeConnection = connection;
         Interlocked.Increment(ref _connectionsOpened);
-        return _sharedConnection;
+        var site = ResolveCallSite();
+        _openCallSites.AddOrUpdate(site, 1, static (_, count) => count + 1);
+        return connection;
     }
 
-    private void DiscardSharedConnectionUnsafe()
+    /// <summary>
+    /// Names the calling component for the diagnostics inventory. This is a
+    /// stack walk over already loaded frames, used once per connection open.
+    /// </summary>
+    private static string ResolveCallSite()
     {
-        var connection = _sharedConnection;
-        _sharedConnection = null;
-        connection?.Dispose();
+        var frames = new System.Diagnostics.StackTrace().GetFrames();
+        for (var i = 1; i < frames.Length && i < 12; i++)
+        {
+            var declaring = frames[i].GetMethod()?.DeclaringType;
+            if (declaring is null)
+                continue;
+
+            var name = declaring.FullName ?? declaring.Name;
+            if (name.StartsWith("NotaryPro.", StringComparison.Ordinal)
+                && !name.StartsWith("NotaryPro.Infrastructure.Persistence.SqliteOfficeDatabase", StringComparison.Ordinal))
+            {
+                return name;
+            }
+        }
+
+        return "NotaryPro.Infrastructure.Persistence.SqliteOfficeDatabase";
     }
 
     /// <summary>
@@ -339,9 +368,6 @@ public sealed class SqliteOfficeDatabase : IDisposable
 
         await _gate.WaitAsync(cancellationToken);
         string? temporaryPath = null;
-        // The warm query connection shares the WAL; close it so the online
-        // backup snapshots a checkpointed database.
-        DiscardSharedConnectionUnsafe();
         try
         {
             if (!_initialized)
@@ -477,18 +503,23 @@ public sealed class SqliteOfficeDatabase : IDisposable
     /// <summary>
     /// Number of encrypted connections opened for query work since this
     /// instance was created. Performance regression tests use it to prove a
-    /// snapshot no longer reopens a connection per repository call.
+    /// snapshot performs one open, not one per repository call.
     /// </summary>
     public long OpenedQueryConnectionCount => Interlocked.Read(ref _connectionsOpened);
+
+    /// <summary>
+    /// Diagnostic inventory of how many query connections each calling component
+    /// opened. Exposed so a performance regression names its source instead of
+    /// only raising a count.
+    /// </summary>
+    public IReadOnlyDictionary<string, int> OpenedQueryConnectionSites => _openCallSites;
 
     public void Dispose()
     {
         if (_disposed)
             return;
 
-        // Never leave a native handle open behind a discarded key.
-        DiscardSharedConnectionUnsafe();
-
+        _scopeConnection = null;
         _passphrase = null;
         _disposed = true;
     }
