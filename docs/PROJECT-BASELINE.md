@@ -88,7 +88,7 @@
 
 ## 9. المرجع الحاكم
 
-- [خارطة Linear SDC-OPN](`https://linear.app/younesrahal/project/sdc-opn-alttwyr-walthsyn-b186fab3428f`)
+- [خارطة Linear SDC-OPN](https://linear.app/younesrahal/project/sdc-opn-alttwyr-walthsyn-b186fab3428f)
 - [خطة UI/UX](UI-UX-RESEARCH-PLAN.md)
 - [المراجعة الأمنية](SECURITY-REVIEW.md)
 - [الثوابت المالية](FINANCIAL-INVARIANTS.md)
