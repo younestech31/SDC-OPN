@@ -7,9 +7,9 @@ using NotaryPro.Web.Hosting;
 namespace NotaryPro.Domain.Tests.Web;
 
 /// <summary>
-/// Exercises real Kestrel request-body enforcement on loopback. The content
-/// length advertises one byte above the route limit; Kestrel should reject
-/// from request framing without requiring a large synthetic upload.
+/// Exercises real Kestrel request-body enforcement on loopback. Content-Length
+/// values below and above route-specific limits validate the override and early
+/// rejection behavior without requiring a large synthetic upload.
 /// </summary>
 public sealed class RequestBodySizeLimitKestrelTests
 {
