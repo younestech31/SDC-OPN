@@ -165,6 +165,29 @@ public sealed class OfficeDepositTests
                 mutateReceipt.CommandText = "UPDATE ledger_entries SET amount_centimes = amount_centimes + 1 WHERE id IN (SELECT source_ledger_entry_id FROM office_deposits WHERE source_ledger_entry_id IS NOT NULL);";
                 Assert.Throws<SqliteException>(() => mutateReceipt.ExecuteNonQuery());
             }
+            using (var mutateDepositAmount = verification.CreateCommand())
+            {
+                mutateDepositAmount.CommandText = """
+                    UPDATE office_deposits
+                    SET original_amount_centimes = original_amount_centimes + 1
+                    WHERE id = $depositId;
+                    """;
+                mutateDepositAmount.Parameters.AddWithValue("$depositId", deposit.Id.ToString("D"));
+                Assert.Throws<SqliteException>(() => mutateDepositAmount.ExecuteNonQuery());
+            }
+
+            using (var readOriginalAmount = verification.CreateCommand())
+            {
+                readOriginalAmount.CommandText = """
+                    SELECT original_amount_centimes
+                    FROM office_deposits
+                    WHERE id = $depositId;
+                    """;
+                readOriginalAmount.Parameters.AddWithValue("$depositId", deposit.Id.ToString("D"));
+                Assert.Equal(
+                    deposit.OriginalAmount.Centimes,
+                    Convert.ToInt64(readOriginalAmount.ExecuteScalar(), System.Globalization.CultureInfo.InvariantCulture));
+            }
 
             using (var deleteReceipt = verification.CreateCommand())
             {
