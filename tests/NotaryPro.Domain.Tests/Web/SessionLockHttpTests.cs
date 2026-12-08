@@ -69,6 +69,9 @@ public sealed class SessionLockHttpTests
             using var anonymousWorkspace = await client.GetAsync("/api/workspace", Ct);
             Assert.Equal(HttpStatusCode.Unauthorized, anonymousWorkspace.StatusCode);
 
+            using var forgedWorkspace = await SendWorkspaceAsync(client, new string('c', 64));
+            Assert.Equal(HttpStatusCode.Unauthorized, forgedWorkspace.StatusCode);
+
             // FIN-R05 introduced a protected full-history endpoint. Verify that
             // it is covered by the same session gate for both treasury accounts.
             using var anonymousLedger = await client.GetAsync("/api/ledger/entries?accountCode=OPN", Ct);
