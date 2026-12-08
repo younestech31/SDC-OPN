@@ -18,8 +18,12 @@
 | CI بعد PR #37 على main | [#48112060087](https://github.com/younestech31/SDC-OPN/actions/runs/48112060087) — مكتمل وناجح 3/3 |
 | CI بعد PR #38 على main | [#48113885072](https://github.com/younestech31/SDC-OPN/actions/runs/48113885072) — مكتمل وناجح 3/3 |
 | CI بعد PR #39 على main | [#48119770905](https://github.com/younestech31/SDC-OPN/actions/runs/48119770905) — مكتمل وناجح 3/3 |
+| CI PR #40 | [#48120680462](https://github.com/younestech31/SDC-OPN/actions/runs/48120680462) — Linux/Windows/React ناجحة 3/3 |
+| CI بعد PR #40 على main | [#48122398448](https://github.com/younestech31/SDC-OPN/actions/runs/48122398448) — مكتمل وناجح 3/3 |
 | CI PR #41 | [#48124986388](https://github.com/younestech31/SDC-OPN/actions/runs/48124986388) — Linux/Windows/React ناجحة 3/3 |
 | CI بعد PR #41 على main | [#48126629337](https://github.com/younestech31/SDC-OPN/actions/runs/48126629337) — قيد التنفيذ عند آخر مراجعة |
+| جرد SEC-02 | `docs/SEC-02-ROUTE-INVENTORY.md` — 60 protected route (15 GET/43 POST/2 DELETE)؛ Kestrel auth coverage للـ15 GET في PR #41 |
+| Schema | v21 |
 | النواة | .NET 10 / ASP.NET Core / SQLite + SQLCipher v4 |
 | الواجهة المرجعية | React 19 + Vite |
 | تطبيق Windows الحالي | WPF أصلي منفصل؛ WebView2-hosting لم ينفذ بعد (M11 / YOU-107) |
@@ -61,10 +65,11 @@
 | #33 | مدمج — `ae32dd4` | جرد مسارات SEC-02 ودورة حياة الجلسة؛ لا يغير التنفيذ أو المخطط |
 | #34 | مدمج — `4d21ee7` | Kestrel HTTP session tests للمسار `GET /api/ledger/entries` وحسابي OPN/SDC |
 | #35 | مدمج — `27aa895`؛ CI #48108235005 (run 311) 3/3 | حارس CI لـ60 مساراً محمياً و7 مسارات عامة، ومنع حقن WorkspaceVaultManager الخام داخل المجموعة المحمية |
-| #37 | مدمج — `18e2474`؛ CI #48110472422 (run 316) 3/3 | تحويل خمسة wrappers لا تتطلب جلسة من public إلى internal مع اختبار انعكاسي لحماية السطح العام |
 | #36 | مدمج — `9d43f0c`؛ CI #48110763395 (run 318) 3/3 | مزامنة README وخط الأساس وخارطة التنفيذ والمتتبع وجرد SEC-02 حتى PR #38 |
-| #37 | مدمج — `18e2474`؛ CI #48110472422 (run 316) 3/3 | تحويل خمسة wrappers sessionless من public إلى internal |
+| #37 | مدمج — `18e2474`؛ CI #48110472422 (run 316) 3/3 | تحويل خمسة wrappers sessionless من public إلى internal واختبار انعكاسي |
 | #38 | مدمج — `5a0217e`؛ CI #48112185696 (run 321) 3/3 | توسيع Kestrel session checks لفئات catalog/attachments/download/PDF/DELETE/410 |
+| #39 | مدمج — `4fc4c14`؛ CI #48115566234 (run 330) 3/3 | اختبار Content-Length وحدود Kestrel 40/36/90 MiB دون إرسال body كبير |
+| #40 | مدمج — `a9933beb`؛ CI #48120680462 (run 335) 3/3 | مزامنة الوثائق بعد PR #39 فقط |
 | #41 | مدمج — `24db8209`؛ CI #48124986388 (run 340) 3/3 | اختبارات Kestrel للمصادقة على أنماط GET المحمية الـ15 بحالات missing/forged/valid |
 
 PR #20–#25 ليست PRs مدمجة؛ هذه أرقام Issues أمنية مفتوحة. الإشارات التاريخية إلى PR #30/#31 والالتزام 12819950 في سياق DepositNet تخص مستودع ComptaOPN السابق، ولا تصف PRs الحالية في SDC-OPN.
