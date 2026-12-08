@@ -55,6 +55,8 @@ public static class ApiExceptionMapper
 
         return exception switch
         {
+            BackupExportSizeLimitExceededException limit => new(StatusCodes.Status413PayloadTooLarge,
+                $"حجم قاعدة البيانات يتجاوز الحد الأقصى لتصدير نسخة قابلة للاستعادة عبر الواجهة ({limit.MaximumSizeBytes / (1024 * 1024)} ميغابايت). لم تُنشر نسخة غير قابلة للاستعادة."),
             UnauthorizedAccessException => new(StatusCodes.Status401Unauthorized,
                 "تعذر التحقق من الصلاحية أو الوصول إلى المورد المطلوب."),
             KeyNotFoundException or OfficeFileNotFoundException => new(StatusCodes.Status404NotFound,
