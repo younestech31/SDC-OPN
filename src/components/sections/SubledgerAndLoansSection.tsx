@@ -1,5 +1,6 @@
 import { financialMutationError } from '../../utils/financialMutationError.js';
 import React, { useMemo, useState } from 'react';
+import { useUnsavedDraft } from '../UnsavedWorkContext.js';
 import { comptaApi } from '../../api/client.js';
 import type { LoanChequeEventType, PartyType, WorkspaceSnapshotDto } from '../../types/compta.js';
 import { LABELS, formatDzd, formatDzdCurrency, formatTimestampFr, isolateLtr, todayIso } from '../../utils/format.js';
@@ -64,6 +65,16 @@ export const SubledgerAndLoansSection: React.FC<Props> = ({ snapshot, mode = 'cl
   const [collectSdcReceiptId, setCollectSdcReceiptId] = useState('');
 
   const [busy, setBusy] = useState(false);
+
+  // UX-04: warn before leaving with an unfinished party/allocation/hold/loan form.
+  useUnsavedDraft({
+    partyName, partyNotes, clientPartyId, sourceLedgerId, entryAmount, entryFileId, entryPromoterId,
+    entryRightsHolderId, projectRef, unitRef, entryRef, entryNotes,
+    holdSourceId, holdAmount, holdReason, releaseAmount, releaseReason,
+    reverseReason, reverseAmount, bankPartyId, chequeNumber, approvedLoan, releasedLoan,
+    chequeAmount, borrowerPartyId, loanFileId, loanPromoterId, loanRef, loanProject, loanUnit,
+    loanEventRef, loanEventNotes,
+  });
 
   const postedSdcDisbursements = useMemo(
     () => snapshot.sdcLedgerEntries.filter((e) => e.status === 'Posted' && e.direction === 'Disbursement'),

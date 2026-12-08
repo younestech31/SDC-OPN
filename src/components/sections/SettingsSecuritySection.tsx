@@ -4,6 +4,8 @@ import type { AuditLogEntryDto, OfficeProfileDto, WorkspaceSnapshotDto } from '.
 import { comptaApi } from '../../api/client.js';
 import { formatTimestampFr, isolateLtr } from '../../utils/format.js';
 import { CodeValue } from '../BidiPrimitives.js';
+import { ConfirmDialog } from '../ConfirmDialog.js';
+import { useUnsavedDraft } from '../UnsavedWorkContext.js';
 
 interface Props {
   snapshot: WorkspaceSnapshotDto;
@@ -28,6 +30,8 @@ export const SettingsSecuritySection: React.FC<Props> = ({ snapshot, onUpdated, 
 
   // Seed state
   const [seeding, setSeeding] = useState(false);
+  const [seedConfirmOpen, setSeedConfirmOpen] = useState(false);
+
 
   // Audit log viewer (MVP-04)
   const [auditLog, setAuditLog] = useState<AuditLogEntryDto[] | null>(null);
@@ -36,6 +40,17 @@ export const SettingsSecuritySection: React.FC<Props> = ({ snapshot, onUpdated, 
   const [auditActor, setAuditActor] = useState('');
   const [auditFrom, setAuditFrom] = useState('');
   const [auditTo, setAuditTo] = useState('');
+
+  // UX-04: warn before leaving with typed-but-unsaved settings input.
+  useUnsavedDraft({
+    officeName: profile.officeName ?? '',
+    officeAddress: profile.address ?? '',
+    officeNotary: profile.notaryName ?? '',
+    officeWilaya: profile.wilaya ?? '',
+    officeTaxId: profile.taxId ?? '',
+    currentPass, newPass, confirmPass,
+    auditAction, auditActor, auditFrom, auditTo,
+  });
 
   const filteredAudit = useMemo(() => {
     if (!auditLog) return [];
@@ -108,12 +123,10 @@ export const SettingsSecuritySection: React.FC<Props> = ({ snapshot, onUpdated, 
   };
 
   const handleSeed = async () => {
-    if (!window.confirm('سيُضاف 30 تراكماً اصطناعياً و12 ملفاً ومدفوعات محدَّدة بأسماء SYN-. هل تريد المتابعة؟')) {
-      return;
-    }
     setSeeding(true);
     try {
       const result = await comptaApi.seedSynthetic();
+      setSeedConfirmOpen(false);
       onUpdated(result.snapshot, 'تمت إضافة البيانات الاصطناعية بنجاح.');
     } catch (err) {
       onError((err as Error).message);
@@ -139,6 +152,27 @@ export const SettingsSecuritySection: React.FC<Props> = ({ snapshot, onUpdated, 
 
   return (
     <div className="space-y-6">
+      {seedConfirmOpen && (
+        <ConfirmDialog
+          title="إضافة بيانات UAT اصطناعية؟"
+          description={
+            <div className="space-y-2">
+              <p>
+                ستُضاف ملفان وأطراف وحركات اصطناعية موسومة «اصطناعي» إلى قاعدة فارغة فقط. يرفض الخادم
+                العملية إذا وُجد أي ملف أو طرف أو حركة OPN/SDC، ولا يستبدل أي دفتر قائم.
+              </p>
+              <p className="font-semibold text-amber-900">
+                هذه بيانات تجربة، وليست بديلاً عن نسخة احتياطية قبل أي عمل حقيقي.
+              </p>
+            </div>
+          }
+          confirmLabel="إضافة البيانات"
+          busy={seeding}
+          onConfirm={handleSeed}
+          onCancel={() => setSeedConfirmOpen(false)}
+        />
+      )}
+
       {/* 1) Office identity (MVP-01 header metadata) */}
       <div className="bg-white border border-[#E2E8F0] rounded-xl p-5">
         <div className="flex items-center gap-2 mb-1">
@@ -323,17 +357,21 @@ export const SettingsSecuritySection: React.FC<Props> = ({ snapshot, onUpdated, 
             <h3 className="text-sm font-bold text-[#1F2937]">4. البيانات الاصطناعية للتجربة</h3>
           </div>
           <p className="text-xs text-[#64748B] leading-relaxed">
-            30 تراكماً SYN-01..30 بحصص قبض/صرف (بما فيها قبض معلّق بمرجع مستهلك) + 12 ملفاً، بموازنة حسابية
-            مبدئية 0 صفر للجميع. لا يُستبدل أي دفتر موجود.
+            ملفان اصطناعيان، خمسة أطراف موسومة «اصطناعي»، وحركات OPN وSDC مع وديعة ضريبية ودفعة مرقٍّ
+            تجريبية. تُقبل العملية فقط إذا كانت القاعدة فارغة تماماً من الملفات والأطراف وحركات OPN وSDC؛
+            وإلا يرفضها الخادم ولا يغيّر أي بيانات قائمة.
           </p>
           <button
             type="button"
-            onClick={handleSeed}
+            onClick={() => setSeedConfirmOpen(true)}
             disabled={seeding}
             className="w-full px-4 py-2.5 text-sm font-semibold rounded-lg border border-[#15803D] text-[#15803D] hover:bg-emerald-50 disabled:opacity-50"
           >
-            {seeding ? 'جاري الإضافة...' : 'إضافة 30 تراكماً و12 ملفاً اصطناعياً'}
+            {seeding ? 'جاري الإضافة...' : 'إضافة بيانات UAT الاصطناعية'}
           </button>
+          <p className="text-[11px] text-[#64748B]">
+            تظهر هذه الأداة للتجربة والفحص فقط؛ لا تُستخدم في قاعدة تحتوي عملاء أو حركات حقيقية.
+          </p>
         </div>
 
         {/* Audit log */}

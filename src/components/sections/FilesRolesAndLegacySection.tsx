@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useUnsavedDraft } from '../UnsavedWorkContext.js';
 import { comptaApi } from '../../api/client.js';
 import type {
   FundPool,
@@ -49,6 +50,9 @@ export const FilesRolesAndLegacySection: React.FC<Props> = ({ snapshot, onUpdate
   const [legRole, setLegRole] = useState<LegacyPartyRole>('Buyer');
 
   const [busy, setBusy] = useState(false);
+
+  // UX-04: warn before leaving with an unfinished file/role/movement form.
+  useUnsavedDraft({ fileRef, fileTitle, rolePartyId, roleFileId, movFileId, movAmount, movRef, movNotes, settleNote, legFileId, legName, legRole });
 
   const filteredFiles = useMemo(() => {
     const q = fileSearch.trim().toLowerCase();

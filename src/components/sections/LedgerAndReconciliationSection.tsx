@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useUnsavedDraft } from '../UnsavedWorkContext.js';
 import { comptaApi } from '../../api/client.js';
 import type { AccountCode, LedgerDirection, LedgerEntryDto, WorkspaceSnapshotDto } from '../../types/compta.js';
 import { LABELS, formatDateFr, formatDzdCurrency, formatInteger, isolateLtr, todayIso, monthStartIso } from '../../utils/format.js';
@@ -41,6 +42,9 @@ const AccountLedgerPanel: React.FC<{
   const [selectedId, setSelectedId] = useState<string>('');
   const [evidenceRef, setEvidenceRef] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // UX-04: warn before leaving with an unfinished ledger entry form.
+  useUnsavedDraft({ amount, reference, notes, paymentMethod, evidenceRef, occurredOn });
 
   // Search & filter: date range / amount / reference
   const [filterFrom, setFilterFrom] = useState('');
