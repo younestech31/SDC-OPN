@@ -10,10 +10,11 @@ namespace NotaryPro.Web.Services;
 public static class WorkspaceSnapshotBuilder
 {
     /// <summary>
-    /// Builds the full workspace snapshot. All reads run inside one consistent
-    /// read scope on one shared authenticated SQLCipher connection (PERF-01):
-    /// the ~30 repository reads neither reopen, decrypt and re-verify the
-    /// encrypted database nor observe a half-applied write between reads.
+    /// Builds the full workspace snapshot. All reads run inside one shared
+    /// authenticated SQLCipher connection scope (PERF-01): the ~30 repository
+    /// reads neither reopen, decrypt and re-verify the encrypted database nor
+    /// observe a half-applied write, because the database gate is held for the
+    /// whole scope and no other request can write meanwhile.
     /// </summary>
     public static Task<WorkspaceSnapshotDto> BuildAsync(
         UnlockedWorkspaceRuntime runtime,
@@ -21,7 +22,7 @@ public static class WorkspaceSnapshotBuilder
     {
         ArgumentNullException.ThrowIfNull(runtime);
 
-        return runtime.Database.WithConsistentReadAsync(
+        return runtime.Database.WithSharedConnectionAsync(
             token => BuildWithinSharedConnectionAsync(runtime, token),
             cancellationToken);
     }
