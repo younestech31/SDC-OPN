@@ -149,3 +149,10 @@
 ## 8. ما لا يزال غير مثبت
 
 لا يوجد بعد اختبار restore فعلي متكامل قريب من 64 MiB، أو قياس ذاكرة/قرص، أو انقطاع شبكة/طاقة أثناء الاستبدال، أو filesystem failure فعلي على Windows، أو USB، أو تثبيت Windows نظيف. لا يُعد CI على Windows runner قبولاً لجهاز المكتب. تبقى تغطية بقية POST، browser/WebView2 والمراجعة الأمنية المستقلة مفتوحة.
+
+
+## 9. تغطية مصادقة جميع POST المحمية — PR #48
+
+اختبار `SessionLockHttpTests` يحدد 43 قالب route من مجموعة `api.MapPost` في `Program.cs` ويستبدل معاملات GUID بقيم اصطناعية، ثم يرسل لكل مسار طلباً بلا Authorization وآخر برمز bearer مزور. يجب أن تكون النتيجة 401 للحالتين. الاختبار لا يرسل token صالحاً لهذه المجموعة ولا يختبر سلوك الأعمال أو التحقق من كل نموذج طلب؛ لذلك تبقى اختبارات positive-path بحسب مخاطر handler منفصلة.
+
+CI للـPR #48 [48167897730](https://github.com/younestech31/SDC-OPN/actions/runs/48167897730) نجح Linux وWindows وReact 3/3.
