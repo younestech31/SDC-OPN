@@ -67,8 +67,10 @@ public sealed class SessionLockHttpTests
 
             // SEC-02: every authenticated POST route must reject missing and
             // forged bearer tokens before its handler can mutate the workspace.
-            // Empty synthetic JSON bodies are sufficient to reach the group
-            // authorization filter; no route handler is allowed to execute.
+            // Empty synthetic JSON bodies keep validation intentionally incomplete.
+            // Missing/forged tokens must stop at the auth filter; the valid token
+            // must pass that filter (the disposable test DB may receive harmless
+            // validation failures or route-local synthetic state only).
             var protectedPostRoutes = new[]
             {
                 "/backup/export",
@@ -134,6 +136,11 @@ public sealed class SessionLockHttpTests
                 Assert.Equal(
                     HttpStatusCode.Unauthorized,
                     forgedPost.StatusCode);
+                using var validSessionPost = await SendProtectedAsync(
+                    client, HttpMethod.Post, $"/api{route}", first, new { });
+                Assert.NotEqual(
+                    HttpStatusCode.Unauthorized,
+                    validSessionPost.StatusCode);
             }
 
             // Synthetic UAT data must be unavailable in Production even to a
