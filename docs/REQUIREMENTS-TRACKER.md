@@ -1,7 +1,7 @@
 # سجل المتطلبات — SDC-OPN
 
 > سجل التتبع الإلزامي (المرحلة 1.3): معرف فريد · أولوية · وصف · ملفات · اختبارات · حالة · PR/التزام.
-> **لا يُسجَّل «مكتمل» بكتابة الكود وحدها.** آخر تحديث: 8 ديسمبر 2026 (main عند `517da582`، PR #30 مدمج؛ CI PR #30 3/3).
+> **لا يُسجَّل «مكتمل» بكتابة الكود وحدها.** آخر تحديث: 8 ديسمبر 2026 (main عند `18e2474` بعد PR #37؛ آخر تغيير وظيفي `517da582`؛ CI PR #33/#34/#35/#37 ناجح 3/3، وCI main بعد PR #37 رقم #48112060087 كان جارياً عند آخر تحقق).
 
 > ## ⚠️ فصل المعرّفات — إلزامي
 >
@@ -44,6 +44,9 @@
 | SEC-02d | إعادة التحقق من الجلسة المحمية داخل بوابة دورة الحياة | `SessionBoundWorkspace` و`WorkspaceVaultManager` ومرشح `/api` | إعادة إنتاج حتمية وتحقق HTTP وCI؛ مراجعة بقية دورة الحياة ومراجعة مستقلة مفتوحتان | قيد المراجعة | PR #19 / [Issue #20](https://github.com/younestech31/SDC-OPN/issues/20) |
 | SEC-02e | حماية عمل استجابة دورة الحياة وتدقيق إعادة المفتاح من الاستبدال المتزامن | `WorkspaceVaultManager`, `Program.cs` | إعادة إنتاج اصطناعية، تسلسل وقفل وإلغاء وHTTP؛ مراجعة مستقلة وسباق HTTP والتسليم مفتوحة | قيد المراجعة | PR #19 / [Issue #22](https://github.com/younestech31/SDC-OPN/issues/22) |
 | SEC-02f | عدم تطبيق ردود طلبات محمية متأخرة بعد تغيير جلسة الواجهة | `src/api/client.ts`, `App.tsx` | رد JSON وblob مؤجلان وواجهة jsdom؛ دورة الحياة ونوافذ جدولة المستهلك والمتصفح والمراجعة مفتوحة | قيد المراجعة | PR #19 / [Issue #25](https://github.com/younestech31/SDC-OPN/issues/25) |
+| SEC-02g | كشف انحراف مسارات API العامة والمحميّة عن جرد SEC-02 | `Program.cs`, `docs/SEC-02-ROUTE-INVENTORY.md`, `ProtectedRouteInventoryTests.cs` | إثبات مجموعة `/api` المحمية مرة واحدة؛ تعداد 60 route محمياً (15 GET/43 POST/2 DELETE)، و7 مسارات عامة/دورة حياة (2 GET/5 POST)، ومقارنة جميعها بالوثيقة داخل CI | PR #35 مدمج؛ CI #48108235005 ناجح 3/3؛ drift guard ساكن لا يمثل اختبار مصادقة HTTP شاملاً | PR #35 |
+| SEC-02h | عدم تصدير أغلفة تشغيل الخزينة التي لا تتحقق من جلسة HTTP كواجهات عامة | `WorkspaceVaultManager.cs`, `WorkspaceVaultApiVisibilityTests.cs` | خمس واجهات compatibility أصبحت internal؛ اختبار انعكاسي يمنع رجوعها إلى public؛ واجهات session-bound تبقى المسار التشغيلي لـHTTP | PR #37 مدمج؛ CI #48110472422 ناجح 3/3 | PR #37 |
+| SEC-02i | اختبار مصادقة HTTP لفئات download/blob وDELETE وcatalog و410 | `SessionLockHttpTests.cs` | missing/forged tokens =>401؛ valid token reaches handler and yields 200/404/410 as appropriate | PR #38 مفتوح؛ CI #48112185696 قيد التنفيذ؛ لا يغطي كل الـ60 route | PR #38 |
 | SEC-05 | تحقق النسخ/الاستعادة: سلامة الوجهة، مخطط قديم، انقطاع وجهاز نظيف | `SqliteBackupRestoreService`, `WorkspaceVaultManager` | اختبارات PR #8 و#19 مدمجة؛ القبول التشغيلي (Windows نظيف، انقطاع، القيود والمحفزات) مفتوح | جزئي (مدمج) | PR #8؛ PR #19 (`88ac61d`) |
 | SEC-06 | نظام المرفقات — الخلفية (تخزين مشفّر/تحقق/ربط/نسخ تلقائي) | `attachments` v20 + `AttachmentValidator` + endpoints | `AttachmentSystemTests` + اختبارات مخطط v20 | مكتمل (خلفية) | PR #10 |
 | SEC-06b | واجهة رفع/تنزيل المرفقات (وحدة الملفات — لوحات بقية الوحدات تالية) | `AttachmentPanel.tsx` + client | 5 حقائق vitest | مكتمل (واجهة الملفات) | PR #11 / `ec19fb9` |
