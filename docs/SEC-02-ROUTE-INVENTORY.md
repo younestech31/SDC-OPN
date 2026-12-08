@@ -1,7 +1,7 @@
 # SEC-02 — جرد مسارات HTTP والجلسات ودورة حياة الخزينة
 
 **الحالة:** جرد ساكن أولي لمصدر main، وليس قبولاً أمنياً مستقلاً.  
-**خط الأساس:** main عند 517da582 (بعد PR #30 و#32، 8 ديسمبر 2026).  
+**خط الأساس:** تعريفات routes في `Program.cs` دون تغيير وظيفي منذ `517da582`؛ آخر HEAD على main هو `18e2474` بعد PR #37 (تقليص واجهات داخلية فقط)، 8 ديسمبر 2026. PR #33 أضاف الجرد، وPR #34 اختبر `GET /api/ledger/entries`، وPR #35 يختبر drift للجرد من CI، وPR #37 ضيّق خمسة wrappers sessionless إلى internal.  
 **المستودع:** https://github.com/younestech31/SDC-OPN  
 **Linear:** M10 / YOU-104.
 
@@ -14,7 +14,7 @@
 | الصفحة الرئيسية / | 1 | تسليم واجهة التطبيق؛ ليست API مالية |
 | مجموع المجموعة المحمية | 60 | 15 GET، و43 POST، و2 DELETE |
 
-الأعداد مستخرجة من تعريفات MapGet/MapPost/MapDelete في Program.cs عند خط الأساس أعلاه بعد دمج PR #30 الذي أضاف GET /api/ledger/entries. يجب إعادة توليد هذا الجرد عند إضافة أو إزالة route؛ لا يعتبر بديلاً عن اختبار HTTP على كل endpoint.
+الأعداد مستخرجة من تعريفات MapGet/MapPost/MapDelete في Program.cs بعد دمج PR #30 الذي أضاف GET /api/ledger/entries. تحققنا عند HEAD `27aa895` من 60 route (15 GET و43 POST و2 DELETE)، وكل المسارات المعرّفة موجودة في هذا الجرد. PR #35 مدمج ويضيف اختبار CI يثبت وجود مجموعة `/api` المحمية مرة واحدة، ويمنع انحراف 60 route محمياً عن هذا الجرد، كما يثبت أن المسارات العامة/دورة الحياة خارج المجموعة 7 فقط (2 GET و5 POST) وموجودة في الوثيقة. لا يعد هذا الاختبار بديلاً عن HTTP tests للمصادقة على كل endpoint.
 
 ## 2. مسارات عامة ودورة الحياة
 
@@ -61,14 +61,14 @@
 
 ## 5. أسطح API داخلية غير مربوطة بتوكن HTTP — مراجعة مطلوبة
 
-توجد في WorkspaceVaultManager طرق عامة/legacy لا تحمل bearer token في توقيعها، منها:
-- ExecuteWithRuntimeAsync
-- InitOrUnlockAsync (tuple-returning compatibility API)
-- RestoreFromBase64Async (tuple-returning compatibility API)
-- ExportBackupAsync
-- RekeyAsync
+قبل PR #37 كانت توجد في WorkspaceVaultManager طرق عامة/legacy لا تحمل bearer token في توقيعها. PR #37 حوّل خمسة wrappers منها إلى `internal`، وهي:
+- `ExecuteWithRuntimeAsync`
+- `InitOrUnlockAsync` (tuple-returning compatibility API)
+- `RestoreFromBase64Async` (tuple-returning compatibility API)
+- `ExportBackupAsync`
+- `RekeyAsync`
 
-المسارات HTTP الحالية تستعمل callbacks/gated wrappers المخصصة عند الحاجة، لكن إبقاء طرق عامة غير مربوطة يزيد خطر إساءة استخدامها من caller جديد. يلزم جرد references الفعلية لها؛ ثم تضييق visibility أو إزالة الاستخدامات القديمة أو إضافة API داخلي باسم واضح يصرح بحدود التفويض. لا تُحذف قبل مراجعة تطبيق Desktop والاختبارات وسيناريوهات الاستعادة.
+أصبحت هذه الخمس `internal` في PR #37 (CI 3/3)، مع الاحتفاظ بها لاختبارات التجميعة عبر `InternalsVisibleTo`. يستمر HTTP في استخدام `SessionBoundWorkspace` والواجهات المقيدة بالجلسة. لا نحذف wrappers حتى لا نكسر اختبارات lifecycle/restore؛ يبقى فحص أي APIs أخرى عامة وتقييم التهديدات المنفصلة لـ rekey/restore.
 
 ## 6. نقاط مراجعة مفتوحة
 
@@ -78,7 +78,7 @@
 | SEC-02b | يجب إثبات عدم وجود handler داخل المجموعة يستخدم runtime من دون SessionBoundWorkspace أو مسار معتمد | تحليل call-site واختبارات token قديم/فارغ/منتهي/صحيح لكل route |
 | SEC-02c | rekey يعتمد current passphrase ويعمل تحت lifecycle gate، لكن لا يمرر bearer token إلى الدالة من endpoint | قرار threat model: هل كلمة المرور الحالية تكفي، أم يجب اشتراط token الجلسة النشطة؟ ثم اختبار قرار واضح |
 | SEC-02d | restore مصمم كمسار فتح/استعادة بعبارة المرور ولا يحمل token | اختبار الاستعادة من شاشة مغلقة/مفتوحة والتزامن مع requests قديمة وتأكيد نتيجة الخادم |
-| SEC-02e | طرق WorkspaceVaultManager العامة القديمة غير المقيدة بتوكن ما زالت موجودة | جرد جميع references؛ تضييق الواجهات أو جعلها داخلية/خاصة حيث يمكن دون كسر Desktop |
+| SEC-02e | خمسة wrappers sessionless أصبحت internal في PR #37؛ تبقى APIs دورة الحياة الأخرى العامة بحاجة إلى threat-model ومراجعة references | اختبار الظهور العام + مراجعة ما تبقى من APIs والسيناريوهات |
 | SEC-02f | انتهاء صلاحية الجلسة أثناء عمل بدأ تحت gate لا يوقف العملية؛ وإرسال الرد عبر شبكة لاحقاً ليس ذرياً مع lifecycle gate | توثيق هذه الحدود واختبارها؛ لا ادعاء بإلغاء عمليات الخادم أو تصفير الذاكرة |
 | SEC-02g | sessionGeneration يرفض استجابة protected قديمة، لكنه لا يلغي طلباً جارياً ولا يضمن ترتيب الردود من الجلسة نفسها | اختبارات browser/network فعلية وreview لكل state consumer |
 | SEC-02h | عملية audit best-effort؛ فقد الرد أو فشل audit لا يعني rollback للعملية | اختبارات result/audit منفصلة وتوثيق الدلالات |
@@ -86,7 +86,7 @@
 
 ## 7. خطة القبول المطلوبة لإغلاق SEC-02
 
-- توليد قائمة آلية بكل route (method + pattern + metadata) ومقارنتها بهذا الجرد في CI، حتى لا يظهر route جديد دون تصنيف.
+- توليد قائمة آلية بكل route (method + pattern + metadata) ومقارنتها بهذا الجرد في CI؛ drift guard ساكن مدمج في PR #35، ويلزم إبقاؤه متزامناً مع أي تغيير.
 - Kestrel integration tests: كل فئة route مع bearer token صحيح، غائب، خاطئ، قديم، منتهي، واستبدال الجلسة بين الفحص والتنفيذ.
 - اختبار GET وPOST وDELETE وdownload/blob وstatic/catalog و410 endpoints.
 - interleavings على lock/unlock/restore/rekey أثناء read/write/export؛ لا callback على runtime مستبدل أو متخلص منه.
