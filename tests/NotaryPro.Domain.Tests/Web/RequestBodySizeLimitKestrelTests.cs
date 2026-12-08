@@ -74,11 +74,11 @@ public sealed class RequestBodySizeLimitKestrelTests
                 using var socket = new TcpClient();
                 await socket.ConnectAsync(address.Host, address.Port, Ct);
                 await using var stream = socket.GetStream();
-                var request = $"POST {testCase.Path} HTTP/1.1\\r\\n"
-                    + $"Host: {address.Host}:{address.Port}\\r\\n"
-                    + "Content-Type: application/json\\r\\n"
-                    + $"Content-Length: {checked(testCase.Limit + 1)}\\r\\n"
-                    + "Connection: close\\r\\n\\r\\n";
+                var request = $"POST {testCase.Path} HTTP/1.1\r\n"
+                    + $"Host: {address.Host}:{address.Port}\r\n"
+                    + "Content-Type: application/json\r\n"
+                    + $"Content-Length: {checked(testCase.Limit + 1)}\r\n"
+                    + "Connection: close\r\n\r\n";
                 var bytes = Encoding.ASCII.GetBytes(request);
                 await stream.WriteAsync(bytes, Ct);
                 await stream.FlushAsync(Ct);
