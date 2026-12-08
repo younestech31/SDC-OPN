@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useUnsavedDraft } from '../UnsavedWorkContext.js';
 import { comptaApi } from '../../api/client.js';
-import type { AccountCode, LedgerDirection, LedgerEntryDto, WorkspaceSnapshotDto } from '../../types/compta.js';
+import type { AccountCode, LedgerDirection, LedgerEntryDto, LedgerEntryPageDto, WorkspaceSnapshotDto } from '../../types/compta.js';
 import { LABELS, formatDateFr, formatDzdCurrency, formatInteger, isolateLtr, todayIso, monthStartIso } from '../../utils/format.js';
 import { AmountInput, CodeValue, DateValue, DzdAmount } from '../BidiPrimitives.js';
 import { selectWorkspaceIndicators } from '../../utils/workspaceIndicators.js';
@@ -53,6 +53,14 @@ const AccountLedgerPanel: React.FC<{
   const [filterReference, setFilterReference] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'PendingEvidence'>('all');
 
+  // FIN-R05: the snapshot only carries the latest 500 entries per account while
+  // the pending counter covers the whole account. "Full history" switches the
+  // table to a server query so every entry (and every pending one) is reachable.
+  const [fullHistory, setFullHistory] = useState(false);
+  const [serverPage, setServerPage] = useState(1);
+  const [serverPageData, setServerPageData] = useState<LedgerEntryPageDto | null>(null);
+  const [serverBusy, setServerBusy] = useState(false);
+
   useEffect(() => {
     if (!navigation || navigation.account !== accountCode) return;
     setStatusFilter(navigation.pendingOnly ? 'PendingEvidence' : 'all');
@@ -86,6 +94,63 @@ const AccountLedgerPanel: React.FC<{
       return true;
     });
   }, [entries, filterFrom, filterTo, filterAmount, filterReference, statusFilter]);
+
+  const serverQueryParams = useMemo(
+    () => ({
+      reference: filterReference.trim() || undefined,
+      status: statusFilter === 'PendingEvidence' ? 'PendingEvidence' : undefined,
+      occurredFrom: filterFrom || undefined,
+      occurredTo: filterTo || undefined,
+      amount: filterAmount.trim() || undefined,
+    }),
+    [filterReference, filterFrom, filterTo, filterAmount, statusFilter]
+  );
+
+  // Only the newest request may fill the table: paging quickly, or editing a
+  // filter while a page is in flight, must not let an older reply win.
+  const serverRequestSeq = useRef(0);
+
+  // Server-backed page loader. Any failure is surfaced and leaves the previous
+  // page visible rather than silently showing a partial result as complete.
+  const loadServerPage = useCallback(
+    async (page: number) => {
+      const seq = ++serverRequestSeq.current;
+      setServerBusy(true);
+      try {
+        const data = await comptaApi.queryLedgerEntries({
+          accountCode,
+          ...serverQueryParams,
+          page,
+          pageSize: 50,
+        });
+        if (seq !== serverRequestSeq.current) return;
+        setServerPageData(data);
+        setServerPage(data.page);
+      } catch (err) {
+        if (seq !== serverRequestSeq.current) return;
+        onError(err instanceof Error ? err.message : 'تعذر تحميل سجل الحركات الكامل.');
+      } finally {
+        if (seq === serverRequestSeq.current) setServerBusy(false);
+      }
+    },
+    [accountCode, serverQueryParams, onError]
+  );
+
+  // Filter edits are debounced: each server query is several whole-account
+  // aggregates on the single gated connection, so firing one per keystroke
+  // would stall ledger mutations.
+  useEffect(() => {
+    if (!fullHistory) return;
+    const handle = setTimeout(() => {
+      void loadServerPage(1);
+    }, 300);
+    return () => clearTimeout(handle);
+  }, [fullHistory, loadServerPage]);
+
+  const visibleEntries: LedgerEntryDto[] = fullHistory
+    ? (serverPageData?.entries ?? [])
+    : filteredEntries;
+  const pageCount = serverPageData ? Math.max(1, Math.ceil(serverPageData.totalCount / serverPageData.pageSize)) : 1;
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -309,6 +374,58 @@ const AccountLedgerPanel: React.FC<{
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#475569]">
+        <div className="flex items-center gap-2">
+          <label className="inline-flex items-center gap-1.5 font-semibold">
+            <input
+              type="checkbox"
+              checked={fullHistory}
+              onChange={(e) => {
+                setFullHistory(e.target.checked);
+                setServerPage(1);
+                if (!e.target.checked) setServerPageData(null);
+              }}
+            />
+            البحث في كامل السجل (خادم)
+          </label>
+          <span className="text-[#94A3B8]">
+            {fullHistory
+              ? 'يبحث في كامل تاريخ الحساب، لا في نافذة العرض.'
+              : 'نافذة العرض: أحدث 500 حركة فقط.'}
+          </span>
+        </div>
+        <div className="tabular-nums">
+          {fullHistory && serverPageData
+            ? `المطابق: ${formatInteger(serverPageData.totalCount)} — صفحة ${formatInteger(serverPageData.page)}/${formatInteger(pageCount)}`
+            : `المطابق داخل النافذة: ${formatInteger(filteredEntries.length)} من أصل ${formatInteger(entries.length)} حركة معروضة`}
+          {fullHistory && serverPageData && (
+            <span className="mx-2 text-[#94A3B8]">
+              | معلّق في الحساب كله: {formatInteger(serverPageData.totalPendingCount)}
+            </span>
+          )}
+        </div>
+        {fullHistory && (
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={serverBusy || serverPage <= 1}
+              onClick={() => void loadServerPage(serverPage - 1)}
+              className="px-2 py-1 rounded border border-[#CBD5E1] bg-white text-[11px] disabled:opacity-40"
+            >
+              السابق
+            </button>
+            <button
+              type="button"
+              disabled={serverBusy || serverPage >= pageCount}
+              onClick={() => void loadServerPage(serverPage + 1)}
+              className="px-2 py-1 rounded border border-[#CBD5E1] bg-white text-[11px] disabled:opacity-40"
+            >
+              التالي
+            </button>
+          </div>
+        )}
+      </div>
+
       <div className="overflow-x-auto border border-[#E2E8F0] rounded-lg max-h-72 overflow-y-auto">
         <table className="w-full text-xs text-right border-collapse">
           <thead className="bg-slate-50 text-[#475569] border-b border-[#E2E8F0] sticky top-0">
@@ -326,16 +443,18 @@ const AccountLedgerPanel: React.FC<{
             </tr>
           </thead>
           <tbody>
-            {filteredEntries.length === 0 ? (
+            {visibleEntries.length === 0 ? (
               <tr>
                 <td colSpan={10} className="p-4 text-center text-[#64748B]">
-                  {entries.length === 0
-                    ? `لا توجد حركات مسجلة في حساب ${accountCode} بعد.`
-                    : 'لا توجد حركات مطابقة لمعايير البحث.'}
+                  {serverBusy
+                    ? 'جارٍ تحميل سجل الحركات الكامل...'
+                    : entries.length === 0 && !fullHistory
+                      ? `لا توجد حركات مسجلة في حساب ${accountCode} بعد.`
+                      : 'لا توجد حركات مطابقة لمعايير البحث.'}
                 </td>
               </tr>
             ) : (
-              filteredEntries.map((entry) => (
+              visibleEntries.map((entry) => (
                 <tr
                   key={entry.id}
                   onClick={() => setSelectedId(entry.id)}
@@ -347,10 +466,14 @@ const AccountLedgerPanel: React.FC<{
                   <td className="p-2.5 font-medium">{LABELS.direction[entry.direction]}</td>
                   <td className="p-2.5 font-bold amount-cell"><DzdAmount centimes={entry.amountCentimes} /></td>
                   <td className="p-2.5 tabular-nums text-[#475569] whitespace-nowrap">
-                    <DzdAmount centimes={entry.previousBalanceCentimes} />
+                    {entry.previousBalanceCentimes === null
+                      ? <span className="text-[#94A3B8]" title="لا يوجد سياق رصيد متصل لهذه الصفحة المفلترة">—</span>
+                      : <DzdAmount centimes={entry.previousBalanceCentimes} />}
                   </td>
                   <td className="p-2.5 tabular-nums font-semibold text-[#203A5C] whitespace-nowrap">
-                    <DzdAmount centimes={entry.newBalanceCentimes} />
+                    {entry.newBalanceCentimes === null
+                      ? <span className="text-[#94A3B8]" title="لا يوجد سياق رصيد متصل لهذه الصفحة المفلترة">—</span>
+                      : <DzdAmount centimes={entry.newBalanceCentimes} />}
                   </td>
                   <td className="p-2.5 whitespace-nowrap text-[#475569]">{entry.paymentMethod || '—'}</td>
                   <td
