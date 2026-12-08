@@ -36,6 +36,7 @@ public sealed class ProtectedRouteInventoryTests
         var allProtectedMapCalls = Regex.Matches(protectedMappings, @"\bapi\.Map[A-Za-z]+\s*\(");
         Assert.Contains(".AddEndpointFilter(", protectedMappings);
         Assert.Contains("ValidateSessionTokenAsync", protectedMappings);
+        Assert.DoesNotContain("WorkspaceVaultManager", protectedMappings); // Protected handlers must use the per-request session-bound wrapper, never the raw singleton vault.
 
         var matches = Regex.Matches(
             protectedMappings,
