@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using NotaryPro.Web.Services;
 
 namespace NotaryPro.Domain.Tests.Web;
@@ -63,6 +64,77 @@ public sealed class SessionLockHttpTests
             Assert.Equal(HttpStatusCode.OK, init.StatusCode);
             using var initialized = JsonDocument.Parse(await init.Content.ReadAsStringAsync(Ct));
             var first = initialized.RootElement.GetProperty("token").GetString()!;
+
+            // SEC-02: every authenticated POST route must reject missing and
+            // forged bearer tokens before its handler can mutate the workspace.
+            // Empty synthetic JSON bodies are sufficient to reach the group
+            // authorization filter; no route handler is allowed to execute.
+            var protectedPostRoutes = new[]
+            {
+                "/backup/export",
+                "/workspace/seed-synthetic",
+                "/settings/office-profile",
+                "/notifications/refresh",
+                "/notifications/{id:guid}/read",
+                "/notifications/read-all",
+                "/templates",
+                "/templates/{id:guid}/versions",
+                "/templates/versions/{versionId:guid}/approve",
+                "/templates/{id:guid}/render",
+                "/documents/preview",
+                "/documents/issue",
+                "/documents/{id:guid}/revise",
+                "/attachments",
+                "/ledger/entries",
+                "/ledger/entries/{entryId}/post",
+                "/reconciliation/statements",
+                "/reconciliation/statements/{statementId}/lines",
+                "/reconciliation/lines/{statementLineId}/match",
+                "/parties",
+                "/party-file-roles",
+                "/subledger/entries",
+                "/subledger/entries/{originalEntryId}/reverse",
+                "/subledger/holds",
+                "/subledger/holds/{holdId}/release",
+                "/loan-cheques",
+                "/loan-cheques/{chequeId}/events",
+                "/deposits",
+                "/deposits/{depositId}/verify-tax",
+                "/deposits/{depositId}/prepare-settlement",
+                "/settlement-cheques/{chequeId}/events",
+                "/promoter/eligibility",
+                "/promoter/batches",
+                "/promoter/batches/{batchId}/review-line",
+                "/promoter/batches/{batchId}/approve",
+                "/promoter/batches/{batchId}/cancel",
+                "/promoter/batches/{batchId}/issue-cheque",
+                "/promoter/cheques/{chequeId}/events",
+                "/files",
+                "/files/{fileId}/status",
+                "/movements",
+                "/movements/{movementId}/settle",
+                "/legacy-parties"
+            };
+
+            Assert.Equal(43, protectedPostRoutes.Length);
+            foreach (var routeTemplate in protectedPostRoutes)
+            {
+                var route = Regex.Replace(
+                    routeTemplate,
+                    @"\\{[A-Za-z][A-Za-z0-9]*(?::guid)?\\}",
+                    _ => Guid.NewGuid().ToString("D"));
+                using var anonymousPost = await SendProtectedAsync(
+                    client, HttpMethod.Post, $"/api{route}", null, new { });
+                Assert.Equal(
+                    HttpStatusCode.Unauthorized,
+                    anonymousPost.StatusCode);
+
+                using var forgedPost = await SendProtectedAsync(
+                    client, HttpMethod.Post, $"/api{route}", new string('f', 64), new { });
+                Assert.Equal(
+                    HttpStatusCode.Unauthorized,
+                    forgedPost.StatusCode);
+            }
 
             // Synthetic UAT data must be unavailable in Production even to a
             // valid session: it would otherwise add demo OPN/SDC records.
