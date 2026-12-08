@@ -107,7 +107,7 @@ dotnet run --project src/NotaryPro.Desktop/NotaryPro.Desktop.csproj
 
 ## حدود الاستخدام
 
-**لا تدخل بيانات المكتب الحقيقية في النسخة الحالية.** آخر HEAD على `main` هو `e088cc85c6f431de64bf8ddcc426010f3d2e58c7` بعد دمج PR #46 بتاريخ 8 ديسمبر 2026. المستودع يحتوي 187 commit منذ أول commit و40 PR مدمجة متاحة (#1–#19 و#26–#46). Schema v21. أحدث CI على HEAD [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) اجتاز وظائف Linux وWindows وReact بنتيجة 3/3. هذا لا يغلق قبول النسخ والاستعادة أو الأمن المستقل أو Windows/WebView2 أو مطابقة الإجراء المهني. يجب إغلاق بوابات M9–M16 ومراجعة المستخدم قبل أي بيانات حقيقية.
+**لا تدخل بيانات المكتب الحقيقية في النسخة الحالية.** مستودع `main` عند `f60d9e3af45196b3b469f2b87f0f74879308063d` بعد PR #48؛ آخر تغيير على سلوك التطبيق PR #46 (`e088cc85`)، وPR #47 توثيقي و#48 اختبارات Kestrel فقط. المستودع الآن يضم 187 commit و42 PR مدمجة متاحة (#1–#19 و#26–#48)، وSchema v21. CI الخاص بـPR #47 و#48 ناجح 3/3. هذا لا يغلق قبول النسخ والاستعادة أو الأمن المستقل أو Windows/WebView2 أو مطابقة الإجراء المهني. يجب إغلاق بوابات M9–M16 ومراجعة المستخدم قبل أي بيانات حقيقية.
 
 تسجيل شيك المرقي أو تسليمه حدث مرجعي فقط. لا يثبت الصرف إلا بربط حدث الصرف بقيد دفع SDC مرحّل؛ ولا يمثل ذلك تكاملاً مصرفياً أو إثبات تحصيل من البنك. كما أن طباعة التقرير لا تعني اعتماده وثيقة رسمية.
 
@@ -116,8 +116,8 @@ SQLite3MC تنفيذ متوافق مع صيغة SQLCipher 4، وليس إصدا�
 
 ## خط الأساس بعد PR #42–#46 — 8 ديسمبر 2026
 
-- HEAD: `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، Schema v21، 187 commit، و40 PR مدمجة متاحة.
-- CI على HEAD: [48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) — Linux .NET/SQLCipher وWindows Full Solution وReact/Vitest: 3/3.
+- main repository HEAD: `f60d9e3af45196b3b469f2b87f0f74879308063d` (PR #48 tests-only); آخر product behavior HEAD: `e088cc85` (PR #46). Schema v21، 187 commit و42 PR مدمجة متاحة.
+- CI PR #47 و#48: Linux .NET/SQLCipher وWindows Full Solution وReact/Vitest — 3/3 لكل PR.
 - PR #44 يختبر رفض جسم مرفقات chunked بحجم يتجاوز 36 MiB ببایت واحد؛ لا يثبت restore كامل قرب 64 MiB.
 - PR #45 يقصر seed الاصطناعي على Development مع opt-in صريح: `COMPTA_ENABLE_SYNTHETIC_UAT_SEED=true`.
 - PR #46 يضع حارساً في الواجهة قبل FileReader لملفات restore الأكبر من 64 MiB، مع اختبارات الحدود والسباقات؛ ليس بديلاً عن تحقق الخادم.
