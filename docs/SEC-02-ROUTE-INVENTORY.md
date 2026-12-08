@@ -1,7 +1,7 @@
 # SEC-02 — جرد مسارات HTTP والجلسات ودورة حياة الخزينة
 
 **الحالة:** جرد ساكن أولي لمصدر main، وليس قبولاً أمنياً مستقلاً.  
-**خط الأساس:** تعريفات routes في `Program.cs` دون تغيير وظيفي منذ `517da582`؛ آخر HEAD على main هو `18e2474` بعد PR #37 (تقليص واجهات داخلية فقط)، 8 ديسمبر 2026. PR #33 أضاف الجرد، وPR #34 اختبر `GET /api/ledger/entries`، وPR #35 يختبر drift للجرد من CI، وPR #37 ضيّق خمسة wrappers sessionless إلى internal.  
+**خط الأساس:** تعريفات routes في `Program.cs` دون تغيير وظيفي منذ `517da582`؛ آخر HEAD على main هو `5a0217e` بعد PR #38 (اختبارات Kestrel إضافية فقط)، 8 ديسمبر 2026. PR #33 أضاف الجرد، وPR #34 اختبر `GET /api/ledger/entries`، وPR #35 يحرس drift في CI، وPR #37 ضيّق خمسة wrappers إلى internal، وPR #38 وسّع Kestrel لفئات catalog/attachments/download/PDF/DELETE/410.  
 **المستودع:** https://github.com/younestech31/SDC-OPN  
 **Linear:** M10 / YOU-104.
 
@@ -69,6 +69,8 @@
 - `RekeyAsync`
 
 أصبحت هذه الخمس `internal` في PR #37 (CI 3/3)، مع الاحتفاظ بها لاختبارات التجميعة عبر `InternalsVisibleTo`. يستمر HTTP في استخدام `SessionBoundWorkspace` والواجهات المقيدة بالجلسة. لا نحذف wrappers حتى لا نكسر اختبارات lifecycle/restore؛ يبقى فحص أي APIs أخرى عامة وتقييم التهديدات المنفصلة لـ rekey/restore.
+
+اختبارات Kestrel الحالية: `SessionLockHttpTests.cs` تتحقق من missing/forged tokens على catalog وattachments list/content وDELETE للattachments/templates وPDF downloads؛ الجلسة الصحيحة تصل إلى handler ويكون الرد 200/404 بحسب المورد. مسار template render القديم يرجع 410 للجلسة الصحيحة ويظل محمياً ضد token مفقود/مزور. أُضيفت هذه التغطية في PR #38 (CI 3/3)، لكنها لا تمثل تغطية كل route أو browser/network فعلي.
 
 ## 6. نقاط مراجعة مفتوحة
 
