@@ -242,19 +242,16 @@ public sealed class AttachmentSystemTests
     [Fact]
     public async Task NearLimitBackup_RestoresRealEncryptedAttachmentBytesAndHash()
     {
-        const int payloadBytes = 60 * 1024 * 1024;
+        const int payloadBytesPerAttachment = 20 * 1024 * 1024;
+        const int attachmentCount = 3;
+        const long totalPayloadBytes = (long)payloadBytesPerAttachment * attachmentCount;
         const long maximumBackupBytes = 64L * 1024 * 1024;
         var root = Path.Combine(Path.GetTempPath(), $"SYN-large-backup-restore-{Guid.NewGuid():N}");
         Directory.CreateDirectory(root);
         var sourcePath = Path.Combine(root, "source.db");
         var backupPath = Path.Combine(root, "backup.db");
         var restoredPath = Path.Combine(root, "restored.db");
-        var attachmentId = Guid.NewGuid();
-
-        // Random synthetic bytes avoid a trivially compressible/empty test payload.
-        var content = GC.AllocateUninitializedArray<byte>(payloadBytes);
-        RandomNumberGenerator.Fill(content);
-        var digest = Convert.ToHexStringLower(SHA256.HashData(content));
+        var payloads = new List<(Guid Id, byte[] Content, string Digest)>();
 
         try
         {
@@ -262,17 +259,29 @@ public sealed class AttachmentSystemTests
             {
                 await source.InitializeAsync(CancellationToken);
                 var repository = new SqliteAttachmentRepository(source);
-                await repository.AddAsync(new AttachmentData(
-                    attachmentId,
-                    "file",
-                    "SYN-LARGE-RESTORE-FILE",
-                    "SYN-large-evidence.bin",
-                    "application/octet-stream",
-                    content.LongLength,
-                    digest,
-                    content,
-                    1_800_000_000_100L),
-                    CancellationToken);
+
+                // Each attachment remains below the product's 25 MiB per-file
+                // limit; together they make a realistic ~60 MiB encrypted database.
+                for (var index = 0; index < attachmentCount; index++)
+                {
+                    var content = GC.AllocateUninitializedArray<byte>(payloadBytesPerAttachment);
+                    RandomNumberGenerator.Fill(content);
+                    var digest = Convert.ToHexStringLower(SHA256.HashData(content));
+                    var id = Guid.NewGuid();
+                    payloads.Add((id, content, digest));
+
+                    await repository.AddAsync(new AttachmentData(
+                        id,
+                        "file",
+                        $"SYN-LARGE-RESTORE-FILE-{index + 1}",
+                        $"SYN-large-evidence-{index + 1}.bin",
+                        "application/octet-stream",
+                        content.LongLength,
+                        digest,
+                        content,
+                        1_800_000_000_100L + index),
+                        CancellationToken);
+                }
 
                 await source.CreateEncryptedBackupAsync(
                     backupPath,
@@ -281,7 +290,7 @@ public sealed class AttachmentSystemTests
             }
 
             var backupLength = new FileInfo(backupPath).Length;
-            Assert.InRange(backupLength, payloadBytes, maximumBackupBytes);
+            Assert.InRange(backupLength, totalPayloadBytes, maximumBackupBytes);
             Assert.False(File.Exists(backupPath + "-wal"));
             Assert.False(File.Exists(backupPath + "-shm"));
 
@@ -297,18 +306,23 @@ public sealed class AttachmentSystemTests
             {
                 await restored.InitializeAsync(CancellationToken);
                 var repository = new SqliteAttachmentRepository(restored);
-                var attachment = await repository.GetByIdAsync(attachmentId, CancellationToken);
 
-                Assert.NotNull(attachment);
-                Assert.Equal(payloadBytes, attachment.SizeBytes);
-                Assert.Equal(digest, attachment.Sha256);
-                Assert.Equal(digest, Convert.ToHexStringLower(SHA256.HashData(attachment.Content)));
-                Assert.Equal(content, attachment.Content);
+                foreach (var payload in payloads)
+                {
+                    var attachment = await repository.GetByIdAsync(payload.Id, CancellationToken);
+
+                    Assert.NotNull(attachment);
+                    Assert.Equal(payloadBytesPerAttachment, attachment.SizeBytes);
+                    Assert.Equal(payload.Digest, attachment.Sha256);
+                    Assert.Equal(payload.Digest, Convert.ToHexStringLower(SHA256.HashData(attachment.Content)));
+                    Assert.Equal(payload.Content, attachment.Content);
+                }
             }
         }
         finally
         {
-            Array.Clear(content);
+            foreach (var payload in payloads)
+                Array.Clear(payload.Content);
             Directory.Delete(root, recursive: true);
         }
     }
