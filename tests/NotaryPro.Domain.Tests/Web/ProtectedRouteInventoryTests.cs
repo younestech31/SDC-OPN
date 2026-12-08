@@ -23,6 +23,8 @@ public sealed class ProtectedRouteInventoryTests
         var inventory = File.ReadAllText(inventoryPath);
 
         const string protectedGroupMarker = "var api = app.MapGroup(\"/api\")";
+        var groupDeclarations = Regex.Matches(program, @"\bvar\s+api\s*=\s*app\.MapGroup\(\""/api\""\)");
+        Assert.Equal(1, groupDeclarations.Count);
         const string endOfProtectedGroupMarker = "// --- Static SPA Hosting";
         var groupStart = program.IndexOf(protectedGroupMarker);
         Assert.True(groupStart >= 0, "The authenticated /api route group marker changed; review the test boundary.");
@@ -31,6 +33,7 @@ public sealed class ProtectedRouteInventoryTests
         Assert.True(groupEnd > groupStart, "The end of the authenticated API mapping section was not found.");
 
         var protectedMappings = program[groupStart..groupEnd];
+        var allProtectedMapCalls = Regex.Matches(protectedMappings, @"\bapi\.Map[A-Za-z]+\s*\(");
         Assert.Contains(".AddEndpointFilter(", protectedMappings);
         Assert.Contains("ValidateSessionTokenAsync", protectedMappings);
 
@@ -39,9 +42,20 @@ public sealed class ProtectedRouteInventoryTests
             @"\bapi\.Map(?<method>Get|Post|Delete)\s*\(\s*""(?<path>[^""]+)""");
 
         Assert.Equal(60, matches.Count);
+        Assert.Equal(matches.Count, allProtectedMapCalls.Count); // no unrecognized Map* method inside the protected group
         Assert.Equal(15, matches.Count(match => match.Groups["method"].Value == "Get"));
         Assert.Equal(43, matches.Count(match => match.Groups["method"].Value == "Post"));
         Assert.Equal(2, matches.Count(match => match.Groups["method"].Value == "Delete"));
+
+        // Also inventory the deliberate public/lifecycle API surface. This catches
+        // accidental app.Map*("/api/...") endpoints added outside the protected group.
+        var publicApiMappings = Regex.Matches(
+            program[..groupStart],
+            @"\bapp\.Map(?<method>Get|Post|Delete|Put|Patch|Head|Options|Methods)\s*\(\s*""(?<path>/api/[^""]+)""");
+        Assert.Equal(7, publicApiMappings.Count);
+        Assert.Equal(2, publicApiMappings.Count(match => match.Groups["method"].Value == "Get"));
+        Assert.Equal(5, publicApiMappings.Count(match => match.Groups["method"].Value == "Post"));
+        Assert.All(publicApiMappings, match => Assert.Contains(match.Groups["path"].Value, inventory));
 
         Assert.Contains("| 60 |", inventory);
         Assert.Contains("15 GET", inventory);
