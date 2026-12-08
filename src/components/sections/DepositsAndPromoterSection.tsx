@@ -937,6 +937,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
                         <td className="p-2 text-center">
                           <input
                             type="checkbox"
+                            aria-label={`اختيار مستحق ${item.clientName || item.fundingPartyName || 'غير مسمى'} — ${item.officeFileReference} — ${item.fundingReference || item.sourceReference}`}
                             checked={checked}
                             onChange={(e) =>
                               setSelectedCandidateKeys((prev) =>
@@ -1106,18 +1107,22 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
                       {selectedBatch.lines.map((line) => (
                         <tr
                           key={line.id}
-                          onClick={() => {
-                            setSelectedLineId(line.id);
-                            setReviewDecision(line.decision);
-                            setReviewProposed((line.proposedAmountCentimes / 100).toFixed(2));
-                            setReviewReason(line.reviewReason ?? '');
-                          }}
-                          className={`border-b border-slate-100 cursor-pointer hover:bg-slate-50 ${
+                          className={`border-b border-slate-100 hover:bg-slate-50 ${
                             selectedBatchLine?.id === line.id ? 'bg-blue-50/70' : ''
                           }`}
                         >
                           <td className="p-2 font-medium">
-                            {line.lineKind === 'DepositNet' ? 'صافي وديعة' : 'تخصيص زبون'}
+                            <button type="button" aria-pressed={selectedBatchLine?.id === line.id}
+                              aria-label={`اختيار سطر ${line.lineKind === 'DepositNet' ? 'صافي وديعة' : 'تخصيص زبون'} — ${line.clientName || line.sourceReference} — ${line.officeFileReference}`}
+                              onClick={() => {
+                                setSelectedLineId(line.id);
+                                setReviewDecision(line.decision);
+                                setReviewProposed((line.proposedAmountCentimes / 100).toFixed(2));
+                                setReviewReason(line.reviewReason ?? '');
+                              }}
+                              className="underline rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#203A5C]">
+                              {line.lineKind === 'DepositNet' ? 'صافي وديعة' : 'تخصيص زبون'}
+                            </button>
                           </td>
                           <td className="p-2">{line.clientName ?? <CodeValue value={line.sourceReference} />}</td>
                           <td className="p-2"><CodeValue value={line.officeFileReference} /></td>

@@ -44,6 +44,8 @@ describe('promoter eligibility criteria and request races', () => {
     const createSpy = vi.spyOn(comptaApi, 'createPromoterBatch');
     await selectPromoter('p1'); await extract();
     expect(draftButton()).toBeDefined();
+    const checkbox = container.querySelector('input[aria-label="اختيار مستحق SYN client — SYN file — SYN ref"]') as HTMLInputElement;
+    expect(checkbox.checked).toBe(true);
     if (field === 'promoter') await selectPromoter('p2');
     if (field === 'start') await changeDate(0, '2025-01-01');
     if (field === 'end') await changeDate(1, '2025-12-31');
