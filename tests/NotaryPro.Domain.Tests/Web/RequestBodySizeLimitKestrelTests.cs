@@ -64,9 +64,16 @@ public sealed class RequestBodySizeLimitKestrelTests
 
             var cases = new[]
             {
-                (Path: "/api/backup/restore", Limit: RequestBodySizeLimitMiddleware.RestoreRequestBodyLimitBytes),
-                (Path: "/api/attachments", Limit: RequestBodySizeLimitMiddleware.AttachmentRequestBodyLimitBytes),
-                (Path: "/api/ledger/entries", Limit: RequestBodySizeLimitMiddleware.DefaultRequestBodyLimitBytes)
+                // A request above the ordinary 40 MiB limit but below the
+                // restore-specific 90 MiB limit must receive 100 Continue.
+                (Path: "/api/backup/restore", Length: RequestBodySizeLimitMiddleware.RestoreRequestBodyLimitBytes - 1,
+                    ExpectedStatus: " 100 "),
+                (Path: "/api/backup/restore", Length: RequestBodySizeLimitMiddleware.RestoreRequestBodyLimitBytes + 1,
+                    ExpectedStatus: " 413 "),
+                (Path: "/api/attachments", Length: RequestBodySizeLimitMiddleware.AttachmentRequestBodyLimitBytes + 1,
+                    ExpectedStatus: " 413 "),
+                (Path: "/api/ledger/entries", Length: RequestBodySizeLimitMiddleware.DefaultRequestBodyLimitBytes + 1,
+                    ExpectedStatus: " 413 ")
             };
 
             foreach (var testCase in cases)
@@ -77,21 +84,23 @@ public sealed class RequestBodySizeLimitKestrelTests
                 var request = $"POST {testCase.Path} HTTP/1.1\r\n"
                     + $"Host: {address.Host}:{address.Port}\r\n"
                     + "Content-Type: application/json\r\n"
-                    + $"Content-Length: {checked(testCase.Limit + 1)}\r\n"
+                    + $"Content-Length: {testCase.Length}\r\n"
+                    + "Expect: 100-continue\r\n"
                     + "Connection: close\r\n\r\n";
                 var bytes = Encoding.ASCII.GetBytes(request);
                 await stream.WriteAsync(bytes, Ct);
                 await stream.FlushAsync(Ct);
 
                 // Kestrel validates Content-Length when the endpoint begins
-                // reading the body. No body bytes are sent: an oversized
-                // declared length must be rejected before upload allocation.
+                // reading the body. A 100 response proves the restore-specific
+                // limit is larger than the application-wide default; oversized
+                // requests must receive 413 without sending body bytes.
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
                 timeout.CancelAfter(TimeSpan.FromSeconds(10));
                 using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
                 var statusLine = await reader.ReadLineAsync(timeout.Token);
                 Assert.NotNull(statusLine);
-                Assert.Contains(" 413 ", statusLine, StringComparison.Ordinal);
+                Assert.Contains(testCase.ExpectedStatus, statusLine, StringComparison.Ordinal);
             }
         }
         finally
