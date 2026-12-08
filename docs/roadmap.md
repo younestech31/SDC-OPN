@@ -1,4 +1,7 @@
-# خارطة تطوير ComptaOPN
+> [!WARNING]
+> **وثيقة تاريخية غير مرجعية — لا تستخدم لتحديد الحالة الحالية أو خطة العمل.** تشير هذه النسخة إلى مستودع ComptaOPN وSchema v16 وHEAD قديم. المرجع الحالي هو [SDC-OPN README](../README.md)، و[PROJECT-BASELINE](PROJECT-BASELINE.md)، و[IMPLEMENTATION-ROADMAP](IMPLEMENTATION-ROADMAP.md)، وخطة Linear الحالية. احتُفظ بهذا الملف كسجل تاريخي فقط.
+
+# خارطة تطوير ComptaOPN (نسخة تاريخية — 5 ديسمبر 2026)
 
 **تاريخ التحديث:** 5 ديسمبر 2026  
 **المستودع:** [younestech31/ComptaOPN](https://github.com/younestech31/ComptaOPN)

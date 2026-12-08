@@ -1,7 +1,7 @@
 # خط الأساس المشروع — SDC-OPN
 
 > **مرجع الحالة الوحيد.** كل وثيقة أخرى تتبع هذا الملف ولا تناقضه.
-> **آخر HEAD مدمج على main:** 8 ديسمبر 2026، الالتزام `24db8209` بعد دمج PR #41 (اختبارات Kestrel فقط). **آخر تغيير وظيفي:** `517da582`؛ لم يغيّر PR #41 منطق المنتج أو Schema. Schema v21.
+> **آخر HEAD مدمج على main:** 8 ديسمبر 2026، الالتزام `e088cc85c6f431de64bf8ddcc426010f3d2e58c7` بعد دمج PR #46؛ Schema v21. **آخر تحقق CI:** run #48161994480 ناجح Linux/Windows/React 3/3.
 > **المصدر البرمجي الوحيد:** https://github.com/younestech31/SDC-OPN
 
 ## 1. الهوية والحالة
@@ -11,7 +11,7 @@
 | المنتج | SDC-OPN |
 | المستودع | younestech31/SDC-OPN |
 | الفرع | main |
-| آخر HEAD على main | `24db8209` — دمج PR #41 (توسيع اختبارات Kestrel لمسارات GET المحمية فقط) بتاريخ 8 ديسمبر 2026 |
+| آخر HEAD على main | `e088cc85c6f431de64bf8ddcc426010f3d2e58c7` — دمج PR #46 بتاريخ 8 ديسمبر 2026 |
 | CI PR #30 | [#48098113527](https://github.com/younestech31/SDC-OPN/actions/runs/48098113527) — Linux .NET/SQLCipher وWindows وReact: 3/3 ناجحة |
 | CI بعد PR #34 على main | [#48104776924](https://github.com/younestech31/SDC-OPN/actions/runs/48104776924) — مكتمل وناجح 3/3 |
 | CI بعد PR #35 على main | [#48109957867](https://github.com/younestech31/SDC-OPN/actions/runs/48109957867) — مكتمل وناجح 3/3 |
@@ -21,7 +21,7 @@
 | CI PR #40 | [#48120680462](https://github.com/younestech31/SDC-OPN/actions/runs/48120680462) — Linux/Windows/React ناجحة 3/3 |
 | CI بعد PR #40 على main | [#48122398448](https://github.com/younestech31/SDC-OPN/actions/runs/48122398448) — مكتمل وناجح 3/3 |
 | CI PR #41 | [#48124986388](https://github.com/younestech31/SDC-OPN/actions/runs/48124986388) — Linux/Windows/React ناجحة 3/3 |
-| CI بعد PR #41 على main | [#48126629337](https://github.com/younestech31/SDC-OPN/actions/runs/48126629337) — مكتمل وناجح Linux/Windows/React 3/3 |
+| CI بعد PR #46 على main | [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) — مكتمل وناجح Linux/Windows/React 3/3 |
 | جرد SEC-02 | `docs/SEC-02-ROUTE-INVENTORY.md` — 60 protected route (15 GET/43 POST/2 DELETE)؛ Kestrel auth coverage للـ15 GET في PR #41 |
 | Schema | v21 |
 | النواة | .NET 10 / ASP.NET Core / SQLite + SQLCipher v4 |
@@ -71,6 +71,11 @@
 | #39 | مدمج — `4fc4c14`؛ CI #48115566234 (run 330) 3/3 | اختبار Content-Length وحدود Kestrel 40/36/90 MiB دون إرسال body كبير |
 | #40 | مدمج — `a9933beb`؛ CI #48120680462 (run 335) 3/3 | مزامنة الوثائق بعد PR #39 فقط |
 | #41 | مدمج — `24db8209`؛ CI #48124986388 (run 340) 3/3 | اختبارات Kestrel للمصادقة على أنماط GET المحمية الـ15 بحالات missing/forged/valid |
+| #42 | مدمج — `2d1b0a0` | مزامنة baseline بعد PR #41؛ أصبح هذا التوثيق متقادماً بعد PR #44–#46 |
+| #43 | مدمج — `834f84d`؛ CI PR #43 #48131932527 وmain #48133524227 (3/3) | اختبارات Kestrel لـoffice-profile وثلاثة POST إشعارات؛ تغطية POST أوسع لكنها ليست شاملة |
+| #44 | مدمج — `ea2bbcb`؛ CI main #48150864501 (3/3) | جسم JSON chunked فعلي بلا Content-Length يتجاوز حد المرفقات 36 MiB ببایت واحد ويرفضه Kestrel |
+| #45 | مدمج — `c33a40b`؛ CI main #48153160568 (3/3) | تعطيل synthetic UAT seed خارج Development، واشتراط opt-in صريح داخله |
+| #46 | مدمج — `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`؛ CI main #48161994480 (3/3) | منع قراءة ملفات restore الأكبر من 64 MiB قبل استهلاك الذاكرة في واجهتي الاستعادة |
 
 PR #20–#25 ليست PRs مدمجة؛ هذه أرقام Issues أمنية مفتوحة. الإشارات التاريخية إلى PR #30/#31 والالتزام 12819950 في سياق DepositNet تخص مستودع ComptaOPN السابق، ولا تصف PRs الحالية في SDC-OPN.
 
@@ -89,7 +94,7 @@ PR #20–#25 ليست PRs مدمجة؛ هذه أرقام Issues أمنية مف�
 ## 6. فجوات العمل المفتوحة — المصدر: خارطة Linear M8–M16
 
 1. **P0 — النسخ والاستعادة SEC-05:** PR #32 وضع حدود 40/36/90 MiB وسقف 64 MiB، وPR #39 اختبر Content-Length والرفض المبكر فقط دون إرسال body كبير. ما زال رفع/استعادة ملف فعلي قرب 64 MiB وchunked Transfer-Encoding وstreaming وانقطاع الشبكة والتنظيف على Windows وقبول USB مفتوحاً. GitHub #21/#23/#24؛ Linear YOU-103/96.
-2. **P0 — الجلسات SEC-02:** PR #33–#38 أنجزت الجرد والضوابط الأساسية. PR #41 مدمج ويغطي Kestrel أنماط GET المحمية الـ15 بحالات missing/forged/valid؛ CI PR 3/3. المتبقي استكمال تغطية Kestrel لعمليات POST الـ43 (تصدير النسخة و410 render مغطّيان، وملف المكتب ينقصه forged-token؛ وعمليات POST المالية/التحريرية الأخرى لم تُراجع كلها). مسارا DELETE الاثنان مغطّيان بحالات missing/forged/valid في PR #38. تبقى expired/concurrency وbrowser/WebView2 وحسم rekey/restore والمراجعة المستقلة. GitHub #20/#22/#25؛ Linear YOU-104.
+2. **P0 — الجلسات SEC-02:** PR #41 يغطي أنماط GET المحمية الـ15 بحالات missing/forged/valid، وPR #38 يغطي DELETE الاثنين. PR #43 أضاف forged-token لـoffice-profile وتغطية missing/forged/valid لثلاثة POST إشعارات، لكنه لا يغطي كل عمليات POST الـ43. تبقى تغطية بقية POST، وexpired/concurrency وbrowser/WebView2 وحسم rekey/restore والمراجعة المستقلة. Linear YOU-104.
 3. **P0 — معمارية Windows:** WPF الحالي واجهة مالية أصلية منفصلة ولا يتضمن WebView2. هدف MVP هو WPF مضيف رقيق لواجهة React نفسها. Linear YOU-107.
 4. **P0 — السلامة المالية:** مراجعة مستقلة لـ FIN-01..FIN-17، سجل الأثر والتصحيحات والحجوزات والتكرار، وأي تحويل داخلي معتمد بين الحسابين يجب ألا يصنف إيراداً/مصروفاً أو يدمج الأرصدة. Linear YOU-108 وYOU-94/95.
 5. **P1 — الأداء:** PR #30 أزال قيد أحدث 500 من مسار البحث/التصفية الخادمي وأتاح كامل التاريخ مع totals. ما زالت قياسات cold/warm وP50/P95 وأحجام 0/1k/10k مفتوحة. Linear YOU-109.
@@ -117,3 +122,8 @@ PR #20–#25 ليست PRs مدمجة؛ هذه أرقام Issues أمنية مف�
 - محرك الوثائق: DOCUMENT-ENGINE.md
 - تدقيق الأداء PERF-01: PERF-01-PERFORMANCE-AUDIT.md
 - MVP Scope: mvp-scope.md
+
+
+## تحديث 8 ديسمبر 2026 — بعد PR #42–#46
+
+HEAD الحالي `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، Schema v21. أحدث CI بعد PR #46 هو [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) ونجح في الوظائف الثلاث Linux/Windows/React. PR #44 يختبر الجسم chunked لمسار المرفقات فوق حد 36 MiB فقط، وليس استعادة نسخة كاملة 64 MiB. PR #45 يحمي بيانات UAT الاصطناعية من التشغيل خارج Development دون opt-in. PR #46 يمنع قراءة ملفات restore التي تتجاوز 64 MiB في العميل قبل FileReader. تبقى M9 وM10 وM11 وM12 وM16 غير مكتملة وفق بواباتها التشغيلية.

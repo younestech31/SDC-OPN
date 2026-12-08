@@ -82,7 +82,7 @@ npm test
 ## ما لم يكتمل بعد — بوابات تمنع الاستخدام الفعلي
 
 - **النسخ والاستعادة SEC-05:** PR #32 وضع حدود HTTP (40 MiB عام، 36 MiB للمرفقات، 90 MiB للاستعادة) وسقف تصدير 64 MiB. PR #39 يختبر حدود Content-Length على Kestrel فقط؛ لا يرسل body فعلياً. ما زال رفع/استعادة ملف اصطناعي كامل قرب 64 MiB، واختبار Transfer-Encoding: chunked دون Content-Length، وstreaming/multipart، وقطع الاتصال، وأخطاء filesystem والتنظيف على Windows، وقبول USB مفتوحاً (GitHub #21/#23/#24؛ Linear YOU-103/96).
-- **أمن الجلسات SEC-02:** جرد 60 route محمياً (15 GET و43 POST و2 DELETE) و7 مسارات عامة. بعد PR #41 أصبحت أنماط GET المحمية الـ15 مغطاة عبر Kestrel بحالات الرمز المفقود/المزوّر/الصحيح؛ CI للـPR نجح 3/3. تبقى تغطية 43 POST بحاجة إلى استكمال منهجي؛ مسارا DELETE مغطّيان بالفعل، وPOST ملف المكتب يحتاج forged-token، إلى جانب expired token والتزامن وbrowser/network وWebView2 ومراجعة rekey/restore المستقلة (GitHub #20/#22/#25؛ Linear YOU-104). SEC-03/04/07/08/09 ما زالت جزئية.
+- **أمن الجلسات SEC-02:** جرد 60 route محمياً (15 GET و43 POST و2 DELETE) و7 مسارات عامة. بعد PR #41 أصبحت أنماط GET المحمية الـ15 مغطاة عبر Kestrel بحالات الرمز المفقود/المزوّر/الصحيح. PR #43 أضاف اختبار forged-token لـoffice-profile وحالات missing/forged/valid لثلاثة مسارات إشعارات POST، لكنه لا يغطي كل عمليات POST الـ43. PR #44 يثبت فرض حد المرفقات على جسم chunked فعلي؛ PR #45 يقيد seed الاصطناعي ببيئة Development وإعداد صريح؛ PR #46 يرفض ملفات restore الأكبر من 64 MiB قبل قراءتها في الواجهة. تبقى تغطية POST، expired token والتزامن وbrowser/network وWebView2 ومراجعة rekey/restore المستقلة مفتوحة. راجع Linear YOU-104 وYOU-103. SEC-03/04/07/08/09 ما زالت جزئية.
 - **معمارية Windows:** الواجهة الحالية WPF أصلية وليست مضيف WebView2 لواجهة React. هذا اختلاف صريح عن معمارية MVP المستهدفة، tracked في Linear M11 / YOU-107.
 - **الأداء:** PERF-01 مدمج، وPR #30 أضاف البحث والتصفية والترقيم الخادمي لكامل سجل OPN/SDC مع totals وتجنب overflow. ما زالت قياسات cold/warm وP50/P95 وحجم payload على قواعد 0/1k/10k مفتوحة (Linear YOU-109).
 - **UX/UI:** إعادة تنظيم الودائع والمرقين، المطابقة ثنائية اللوحة، البحث والتنقل، واختبارات الوصول والتجاوب تحتاج استكمالاً (Linear YOU-110 إلى YOU-114).
@@ -107,8 +107,17 @@ dotnet run --project src/NotaryPro.Desktop/NotaryPro.Desktop.csproj
 
 ## حدود الاستخدام
 
-**لا تدخل بيانات المكتب الحقيقية في النسخة الحالية.** آخر HEAD على `main` هو `24db8209` بعد دمج PR #41 (اختبارات Kestrel فقط، دون تغيير منطق التطبيق أو Schema). CI الخاص بـ PR #41 [#48124986388](https://github.com/younestech31/SDC-OPN/actions/runs/48124986388) نجح 3/3؛ تشغيل `main` بعد الدمج [#48126629337](https://github.com/younestech31/SDC-OPN/actions/runs/48126629337) اجتاز Linux/Windows/React 3/3. نجاح CI لا يغلق قبول النسخ والاستعادة أو الأمن المستقل أو Windows/WebView2 أو مطابقة الإجراء المهني. يجب إغلاق بوابات M9–M16 ومراجعة المستخدم قبل أي بيانات حقيقية.
+**لا تدخل بيانات المكتب الحقيقية في النسخة الحالية.** آخر HEAD على `main` هو `e088cc85c6f431de64bf8ddcc426010f3d2e58c7` بعد دمج PR #46 بتاريخ 8 ديسمبر 2026. المستودع يحتوي 187 commit منذ أول commit و40 PR مدمجة متاحة (#1–#19 و#26–#46). Schema v21. أحدث CI على HEAD [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) اجتاز وظائف Linux وWindows وReact بنتيجة 3/3. هذا لا يغلق قبول النسخ والاستعادة أو الأمن المستقل أو Windows/WebView2 أو مطابقة الإجراء المهني. يجب إغلاق بوابات M9–M16 ومراجعة المستخدم قبل أي بيانات حقيقية.
 
 تسجيل شيك المرقي أو تسليمه حدث مرجعي فقط. لا يثبت الصرف إلا بربط حدث الصرف بقيد دفع SDC مرحّل؛ ولا يمثل ذلك تكاملاً مصرفياً أو إثبات تحصيل من البنك. كما أن طباعة التقرير لا تعني اعتماده وثيقة رسمية.
 
 SQLite3MC تنفيذ متوافق مع صيغة SQLCipher 4، وليس إصدار Zetetic الرسمي ولا شهادة منه. لا تعتمد الوثائق الوظيفية أو نموذج النطاق بوصفهما رأياً محاسبياً أو قانونياً أو جبائياً معتمداً.
+
+
+## خط الأساس بعد PR #42–#46 — 8 ديسمبر 2026
+
+- HEAD: `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، Schema v21، 187 commit، و40 PR مدمجة متاحة.
+- CI على HEAD: [48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) — Linux .NET/SQLCipher وWindows Full Solution وReact/Vitest: 3/3.
+- PR #44 يختبر رفض جسم مرفقات chunked بحجم يتجاوز 36 MiB ببایت واحد؛ لا يثبت restore كامل قرب 64 MiB.
+- PR #45 يقصر seed الاصطناعي على Development مع opt-in صريح: `COMPTA_ENABLE_SYNTHETIC_UAT_SEED=true`.
+- PR #46 يضع حارساً في الواجهة قبل FileReader لملفات restore الأكبر من 64 MiB، مع اختبارات الحدود والسباقات؛ ليس بديلاً عن تحقق الخادم.
