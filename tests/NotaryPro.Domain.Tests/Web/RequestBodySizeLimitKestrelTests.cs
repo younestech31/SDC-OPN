@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
-using System.Net.Http.Headers;
+using System.Net.Sockets;
+using System.Text;
 using NotaryPro.Web.Hosting;
 
 namespace NotaryPro.Domain.Tests.Web;
@@ -61,13 +62,6 @@ public sealed class RequestBodySizeLimitKestrelTests
             var address = await listening.Task.WaitAsync(TimeSpan.FromSeconds(60), Ct);
             Assert.True(IPAddress.TryParse(address.Host, out var ip) && IPAddress.IsLoopback(ip));
 
-            using var handler = new HttpClientHandler { UseProxy = false };
-            using var client = new HttpClient(handler)
-            {
-                BaseAddress = address,
-                Timeout = TimeSpan.FromSeconds(30)
-            };
-
             var cases = new[]
             {
                 (Path: "/api/backup/restore", Limit: RequestBodySizeLimitMiddleware.RestoreRequestBodyLimitBytes),
@@ -77,22 +71,27 @@ public sealed class RequestBodySizeLimitKestrelTests
 
             foreach (var testCase in cases)
             {
-                using var request = new HttpRequestMessage(HttpMethod.Post, testCase.Path);
-                using var content = new ByteArrayContent([0x7B]); // A deliberately incomplete JSON object.
-                content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
-                content.Headers.ContentLength = checked(testCase.Limit + 1);
-                request.Content = content;
-                request.Version = HttpVersion.Version11;
-                request.VersionPolicy = HttpVersionPolicy.RequestVersionExact;
+                using var socket = new TcpClient();
+                await socket.ConnectAsync(address.Host, address.Port, Ct);
+                await using var stream = socket.GetStream();
+                var request = $"POST {testCase.Path} HTTP/1.1\\r\\n"
+                    + $"Host: {address.Host}:{address.Port}\\r\\n"
+                    + "Content-Type: application/json\\r\\n"
+                    + $"Content-Length: {checked(testCase.Limit + 1)}\\r\\n"
+                    + "Connection: close\\r\\n\\r\\n";
+                var bytes = Encoding.ASCII.GetBytes(request);
+                await stream.WriteAsync(bytes, Ct);
+                await stream.FlushAsync(Ct);
 
-                using var response = await client.SendAsync(
-                    request,
-                    HttpCompletionOption.ResponseHeadersRead,
-                    Ct);
-
-                Assert.Equal(
-                    HttpStatusCode.RequestEntityTooLarge,
-                    response.StatusCode);
+                // Kestrel validates Content-Length when the endpoint begins
+                // reading the body. No body bytes are sent: an oversized
+                // declared length must be rejected before upload allocation.
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+                timeout.CancelAfter(TimeSpan.FromSeconds(10));
+                using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
+                var statusLine = await reader.ReadLineAsync(timeout.Token);
+                Assert.NotNull(statusLine);
+                Assert.Contains(" 413 ", statusLine, StringComparison.Ordinal);
             }
         }
         finally
