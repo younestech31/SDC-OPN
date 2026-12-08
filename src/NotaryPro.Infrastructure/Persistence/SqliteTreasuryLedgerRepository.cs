@@ -187,13 +187,20 @@ public class SqliteTreasuryLedgerRepository : ITreasuryLedgerRepository
             }
 
             var totalCount = await scoped.CountAsync(token);
-            var records = await scoped
-                .OrderByDescending(item => item.OccurredOn)
-                .ThenByDescending(item => item.RecordedAtUtcUnixMs)
-                .ThenByDescending(item => item.Id)
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .ToListAsync(token);
+
+            // (page - 1) * pageSize overflows int for a huge page number, and a
+            // negative OFFSET is a broken query. A page past the end is defined
+            // as empty, not an error.
+            var skip = (long)(page - 1) * pageSize;
+            var records = skip >= totalCount
+                ? []
+                : await scoped
+                    .OrderByDescending(item => item.OccurredOn)
+                    .ThenByDescending(item => item.RecordedAtUtcUnixMs)
+                    .ThenByDescending(item => item.Id)
+                    .Skip((int)skip)
+                    .Take(pageSize)
+                    .ToListAsync(token);
 
             var statusCounts = await context.LedgerEntries.AsNoTracking()
                 .Where(item => item.TreasuryAccountId == accountId)
@@ -227,7 +234,7 @@ public class SqliteTreasuryLedgerRepository : ITreasuryLedgerRepository
                     accountId,
                     entries,
                     accountPostedBalance,
-                    (page - 1) * pageSize,
+                    skip,
                     token);
 
             return new TreasuryLedgerPage(
@@ -259,7 +266,7 @@ public class SqliteTreasuryLedgerRepository : ITreasuryLedgerRepository
         Guid accountId,
         IReadOnlyList<LedgerEntry> pageEntries,
         long accountPostedBalance,
-        int skip,
+        long skip,
         CancellationToken cancellationToken)
     {
         var result = new Dictionary<Guid, (long Previous, long New)>(pageEntries.Count);
@@ -275,7 +282,7 @@ public class SqliteTreasuryLedgerRepository : ITreasuryLedgerRepository
             .OrderByDescending(item => item.OccurredOn)
             .ThenByDescending(item => item.RecordedAtUtcUnixMs)
             .ThenByDescending(item => item.Id)
-            .Take(skip)
+            .Take((int)Math.Min(skip, int.MaxValue))
             .Select(item => new { item.Status, item.Direction, item.AmountCentimes })
             .ToListAsync(cancellationToken);
 

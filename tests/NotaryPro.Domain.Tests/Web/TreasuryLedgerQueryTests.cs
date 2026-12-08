@@ -307,6 +307,17 @@ public sealed class TreasuryLedgerQueryTests
                 new TreasuryLedgerQuery(TreasuryAccountCode.OPN, Page: 99, PageSize: 10), Ct);
             Assert.Empty(beyond.Entries);
             Assert.Equal(0, beyond.TotalCount);
+
+            // (page - 1) * pageSize must not overflow int: a huge page is simply
+            // empty with zero balance context, never a negative SQL OFFSET.
+            var huge = await repository.QueryAsync(
+                new TreasuryLedgerQuery(
+                    TreasuryAccountCode.OPN,
+                    Page: int.MaxValue,
+                    PageSize: TreasuryLedgerQueryLimits.MaxPageSize), Ct);
+            Assert.Empty(huge.Entries);
+            Assert.Equal(int.MaxValue, huge.Page);
+            Assert.Equal(0, huge.TotalCount);
         }
         finally { DeleteDatabaseFiles(path); }
     }
