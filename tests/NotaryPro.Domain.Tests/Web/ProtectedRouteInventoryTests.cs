@@ -48,9 +48,10 @@ public sealed class ProtectedRouteInventoryTests
         Assert.Equal(2, matches.Count(match => match.Groups["method"].Value == "Delete"));
 
         // Also inventory the deliberate public/lifecycle API surface. This catches
-        // accidental app.Map*("/api/...") endpoints added outside the protected group.
+        // accidental app.Map*("/api/...") endpoints added outside the protected group,
+        // including routes accidentally placed after the protected route declarations.
         var publicApiMappings = Regex.Matches(
-            program[..groupStart],
+            program,
             @"\bapp\.Map(?<method>Get|Post|Delete|Put|Patch|Head|Options|Methods)\s*\(\s*""(?<path>/api/[^""]+)""");
         Assert.Equal(7, publicApiMappings.Count);
         Assert.Equal(2, publicApiMappings.Count(match => match.Groups["method"].Value == "Get"));
