@@ -121,3 +121,11 @@ SQLite3MC تنفيذ متوافق مع صيغة SQLCipher 4، وليس إصدا�
 - PR #44 يختبر رفض جسم مرفقات chunked بحجم يتجاوز 36 MiB ببایت واحد؛ لا يثبت restore كامل قرب 64 MiB.
 - PR #45 يقصر seed الاصطناعي على Development مع opt-in صريح: `COMPTA_ENABLE_SYNTHETIC_UAT_SEED=true`.
 - PR #46 يضع حارساً في الواجهة قبل FileReader لملفات restore الأكبر من 64 MiB، مع اختبارات الحدود والسباقات؛ ليس بديلاً عن تحقق الخادم.
+
+
+## أدلة M12 بعد PR #51 — 8 ديسمبر 2026
+
+- `reports-account-isolation.test.tsx` يثبت أن تقرير OPN لا يعرض مراجع/إثباتات SDC والعكس، باستخدام بيانات اصطناعية مختلفة.
+- `OfficeDepositTests.SdcDeposit_RequiresExactPostedReceipt_AndPreventsReceiptReuse` يحاول تغيير `original_amount_centimes` مباشرة في SQLite بعد ربط مصدر قبض SDC؛ trigger يرفض التغيير ويثبت الاختبار بقاء المبلغ الأصلي.
+- PR #51 مدمج، وCI [48172527136](https://github.com/younestech31/SDC-OPN/actions/runs/48172527136) ناجح 3/3. تبقى مراجعة بصرية يدوية للتقارير، وقرار FIN-10 بشأن التزامن عبر العمليات، وموافقة المكتب والمراجعة المستقلة.
+- main عند `89c2a7a5`، 192 commit و45 PR مدمجة؛ CI بعد #51 [48174045762](https://github.com/younestech31/SDC-OPN/actions/runs/48174045762) كان قيد التنفيذ عند إعداد هذا التحديث.
