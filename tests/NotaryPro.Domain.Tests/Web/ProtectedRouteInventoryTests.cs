@@ -24,10 +24,10 @@ public sealed class ProtectedRouteInventoryTests
 
         const string protectedGroupMarker = "var api = app.MapGroup(\"/api\")";
         const string endOfProtectedGroupMarker = "// --- Static SPA Hosting";
-        var groupStart = program.IndexOf(protectedGroupMarker, StringComparison.Ordinal);
+        var groupStart = program.IndexOf(protectedGroupMarker);
         Assert.True(groupStart >= 0, "The authenticated /api route group marker changed; review the test boundary.");
 
-        var groupEnd = program.IndexOf(endOfProtectedGroupMarker, groupStart, StringComparison.Ordinal);
+        var groupEnd = program.IndexOf(endOfProtectedGroupMarker, groupStart);
         Assert.True(groupEnd > groupStart, "The end of the authenticated API mapping section was not found.");
 
         var protectedMappings = program[groupStart..groupEnd];
@@ -43,10 +43,10 @@ public sealed class ProtectedRouteInventoryTests
         Assert.Equal(43, matches.Count(match => match.Groups["method"].Value == "Post"));
         Assert.Equal(2, matches.Count(match => match.Groups["method"].Value == "Delete"));
 
-        Assert.Contains("60 endpoint", inventory, StringComparison.Ordinal);
-        Assert.Contains("15 GET", inventory, StringComparison.Ordinal);
-        Assert.Contains("43 POST", inventory, StringComparison.Ordinal);
-        Assert.Contains("2 DELETE", inventory, StringComparison.Ordinal);
+        Assert.Contains("60 endpoint", inventory);
+        Assert.Contains("15 GET", inventory);
+        Assert.Contains("43 POST", inventory);
+        Assert.Contains("2 DELETE", inventory);
 
         foreach (Match match in matches)
         {
@@ -54,7 +54,7 @@ public sealed class ProtectedRouteInventoryTests
             // ASP.NET route constraints such as {id:guid} are omitted in the
             // human-reviewed inventory, which records the public path shape.
             var documentedRoute = Regex.Replace(route, @":[^}/]+(?=})", string.Empty);
-            Assert.Contains(documentedRoute, inventory, StringComparison.Ordinal);
+            Assert.Contains(documentedRoute, inventory);
         }
     }
 
