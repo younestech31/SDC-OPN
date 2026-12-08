@@ -46,6 +46,8 @@
 
 ## 3. الاختبارات المضافة
 
+جميعها خضراء في تشغيل CI الكامل [48030739832](https://github.com/younestech31/SDC-OPN/actions/runs/48030739832) (Windows + Linux/SQLCipher + React)، بما فيها اختبارات الصور الاصطناعية وترقية المخطط.
+
 | الاختبار | ماذا يُثبت |
 | --- | --- |
 | `PerformanceBaselineTests.Snapshot_UsesOneAuthenticatedConnection_InsteadOfOnePerRepositoryRead` | لقطة كاملة تفتح **اتصالاً واحداً** (كانت ~30)، والمصدر المُسجَّل هو باني اللقطة |
