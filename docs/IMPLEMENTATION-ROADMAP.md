@@ -2,7 +2,7 @@
 
 > **المرجع التنفيذي:** [مشروع Linear SDC-OPN — التطوير والتحسين](`https://linear.app/younesrahal/project/sdc-opn-alttwyr-walthsyn-b186fab3428f`).
 > **المصدر البرمجي:** [younestech31/SDC-OPN](https://github.com/younestech31/SDC-OPN), `main`.
-> **آخر HEAD على main:** `e088cc85c6f431de64bf8ddcc426010f3d2e58c7` بعد PR #46، Schema v21، 8 ديسمبر 2026. أحدث CI [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) ناجح 3/3. 187 commit و40 PR مدمجة متاحة.
+> **آخر HEAD على main:** `0cf16c682dcd05edc0e51c558c7fd22d21474525` بعد PR #49، Schema v21، 8 ديسمبر 2026. CI لكل PR #47/#48/#49 ناجح 3/3؛ CI على main بعد #49 قيد التنفيذ. 190 commit و43 PR مدمجة متاحة.
 
 ## المبدأ
 
@@ -17,10 +17,10 @@
 | الترتيب | المرحلة | المهمة/التذكرة | الأولوية | بوابة الخروج |
 | --- | --- | --- | --- | --- |
 | 1 | M8 — تثبيت خط الأساس والمراجع | YOU-117 (بعد YOU-102 التاريخية) | P0 | كل وثائق المرجع وLinear تعكس `e088cc8` وSchema v21 وPR #42–#46 وCI #48161994480 |
-| 2 | M9 — موثوقية النسخ والاستعادة | PR #32/#39/#44/#46 + YOU-103 وYOU-96 | P0 | #44 يثبت رفض chunked الفعلي لحد مرفقات 36 MiB، و#46 يمنع قراءة restore أكبر من 64 MiB في العميل؛ المتبقي round-trip 64 MiB، streaming، انقطاع، filesystem على Windows، USB وقبول فعلي |
-| 3 | M10 — أمن الجلسات ودورة الحياة | YOU-104، YOU-105، YOU-106 | P0 | #41 يغطي GET الـ15، #38 يغطي DELETE الاثنين، و#43 يضيف office-profile وثلاثة POST إشعارات؛ بقية POST وexpired/concurrency وbrowser/WebView2 والمراجعة المستقلة مفتوحة |
+| 2 | M9 — موثوقية النسخ والاستعادة | PR #32/#39/#44/#46/#49 + YOU-103 وYOU-96 | P0 | #44 يثبت رفض chunked للمرفقات فوق 36 MiB، و#49 يثبت رفض restore فوق 90 MiB دون Content-Length، و#46 يحرس قراءة العميل؛ المتبقي round-trip صحيح 64 MiB، streaming، انقطاع، filesystem على Windows، USB وقبول فعلي |
+| 3 | M10 — أمن الجلسات ودورة الحياة | YOU-104، YOU-105، YOU-106 | P0 | #41 يغطي GET الـ15، #38 يغطي DELETE الاثنين، #43 يوسع POST و#48 يثبت رفض missing/forged لكل POST الـ43؛ تبقى valid-path لكل handler ومراجعة expiry/concurrency وbrowser/WebView2 والمراجعة المستقلة |
 | 4 | M11 — توحيد Windows وReact | YOU-107 | P0 | WPF يستضيف React عبر WebView2 ولا توجد واجهة مالية موازية |
-| 5 | M12 — سلامة المال والقبول المالي | YOU-108، YOU-92، YOU-93، YOU-94، YOU-95 | P0 | ثوابت FIN-01..17 وتكامل OPN/SDC مثبتة، والتقارير وسجل الأثر مقبولة |
+| 5 | M12 — سلامة المال والقبول المالي | YOU-72، YOU-108، YOU-92، YOU-93، YOU-94، YOU-95 | P0 | مصفوفة FIN-01..17 موثقة؛ إغلاق FIN-04/15 وقرار FIN-10، مراجعة التقارير/سجل الأثر، اعتماد إجراءات المكتب وقبول بشري مطلوب قبل Done |
 | 6 | M13 — الأداء والبحث والترقيم | PR #30 + YOU-109 | P1 | Pagination/search الخادمي مدمج في PR #30؛ المتبقي Benchmarks قابلة لإعادة التشغيل دون تراجع مالي |
 | 7 | M14 — UX/UI والوصول | YOU-110 إلى YOU-114 | P1/P2 | الودائع والمرقون والمطابقة والبحث والوصول والتجاوب مقبولة يدوياً وآلياً |
 | 8 | M15 — PDF وRTL والترخيص | YOU-115 | P1 | قبول بصري عربي/مختلط وحسم الترخيص قبل توزيع البرنامج |
@@ -71,3 +71,8 @@
 المصدر الحالي `main=e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، Schema v21، CI [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) ناجح Linux/Windows/React 3/3. #44 يثبت رفض chunked request فعلي لمسار المرفقات فوق 36 MiB، #45 يقيد synthetic UAT seeding إلى Development مع opt-in، و#46 يمنع قراءة ملف restore فوق 64 MiB في الواجهة. لا يثبت أي منها وحده قبول استعادة مادية كاملة. PR #43 زاد تغطية Kestrel لثلاثة POST إشعارات وoffice-profile، ولا تزال بقية POST غير مغطاة بالكامل.
 
 **المحطات:** M8 متابعة تحديث الوثائق في YOU-117؛ M9 وM10 نشطتان؛ M11 WebView2 غير منفذ؛ M12 يعتمد على مراجعة المكتب؛ M13 قياسات كمية؛ M14 تحسين UX متقدم؛ M15 قبول بصري وترخيص؛ M16 قبول Windows نظيف وUSB. لا تستخدم بيانات حقيقية قبل إغلاق بوابات M9–M16.
+
+
+## تحديث الأدلة بعد PR #47–#49 — 8 ديسمبر 2026
+
+PR #48 يغطي رفض missing/forged على جميع POST المحمية الـ43، ولا يغطي valid-path لكل handler. PR #49 يثبت حد restore 90 MiB على جسم chunked فعلي دون Content-Length؛ لا يثبت restore round-trip لنسخة 64 MiB. latest main CI كان جارياً عند تحديث الخطة. لذلك M9 وM10 تبقيان In Progress.
