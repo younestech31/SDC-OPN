@@ -80,6 +80,7 @@
 | #48 | مدمج — `f60d9e3a`؛ CI #48167897730 (3/3) | Kestrel: رفض missing/forged tokens على جميع POST المحمية الـ43؛ لا تنفيذ handlers |
 | #49 | مدمج — `0cf16c68`؛ CI #48168062977 (3/3) | Kestrel: جسم restore chunked حجمه 90 MiB + 1 دون Content-Length يرجع 413 |
 | #50 | مدمج — `1243fb65`؛ CI #48170641905 (3/3) | مصفوفة FIN-01..17 وتصحيح أدلة FIN-R01 والفجوات M12؛ وثائق فقط |
+| #51 | مدمج — `89c2a7a5`؛ CI #48172527136 (3/3) | اختبار تقرير عزل OPN/SDC واختبار SQL يثبت immutability لمبلغ أصل الوديعة |
 | #51 | مدمج — `89c2a7a5`؛ CI #48172527136 (3/3) | اختبارات تقرير مطبوع تعزل OPN عن SDC، واختبار SQLite يمنع تعديل أصل الوديعة بعد ربط مصدر القبض |
 
 PR #20–#25 ليست PRs مدمجة؛ هذه أرقام Issues أمنية مفتوحة. الإشارات التاريخية إلى PR #30/#31 والالتزام 12819950 في سياق DepositNet تخص مستودع ComptaOPN السابق، ولا تصف PRs الحالية في SDC-OPN.
@@ -156,3 +157,8 @@ HEAD الحالي `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، Schema v21. أح�
 - اختبار React `reports-account-isolation.test.tsx` يزرع مرجعاً وإثباتاً اصطناعيين مختلفين لكل حساب ويتحقق أن تقرير OPN لا يعرض بيانات SDC والعكس.
 - `OfficeDepositTests.SdcDeposit_RequiresExactPostedReceipt_AndPreventsReceiptReuse` يحاول تعديل `original_amount_centimes` مباشرة في SQLite بعد ربط مصدر قبض SDC؛ يثبت أن trigger يرفض UPDATE وأن القيمة تبقى كما هي.
 - CI PR #51 [48172527136](https://github.com/younestech31/SDC-OPN/actions/runs/48172527136) ناجح 3/3. CI على main بعد PR #51 [48174045762](https://github.com/younestech31/SDC-OPN/actions/runs/48174045762) كان جارياً.
+
+
+## تحديث M12 بعد PR #51
+
+أضيف اختبار تقرير سلبي لمخرجات OPN وSDC ببيانات اصطناعية مميزة، واختبار SQL مباشر يمنع تعديل `original_amount_centimes` بعد ربط مصدر القبض. أصبح FIN-04 وFIN-15 مدعومين باختبارات رجوع، لكن القبول البصري اليدوي للتقارير وقرار FIN-10 حول تعدد العمليات وموافقة المكتب والمراجعة المستقلة ما زالت مفتوحة. هذا لا يغلق M12.
