@@ -132,7 +132,7 @@ public sealed class SqliteOfficeDatabase : IDisposable
     /// the scope sees the same database state. Nested scopes in the same async
     /// flow reuse the outer scope instead of waiting on the gate.
     /// </remarks>
-    internal async Task WithSharedConnectionAsync(
+    public async Task WithSharedConnectionAsync(
         Func<CancellationToken, Task> operation,
         CancellationToken cancellationToken)
     {
@@ -175,7 +175,8 @@ public sealed class SqliteOfficeDatabase : IDisposable
         }
     }
 
-    internal async Task<T> WithSharedConnectionAsync<T>(
+    /// <inheritdoc cref="WithSharedConnectionAsync(Func{CancellationToken, Task}, CancellationToken)"/>
+    public async Task<T> WithSharedConnectionAsync<T>(
         Func<CancellationToken, Task<T>> operation,
         CancellationToken cancellationToken)
     {
