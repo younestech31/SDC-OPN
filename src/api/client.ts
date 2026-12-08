@@ -304,6 +304,7 @@ export const comptaApi = {
     request<{ eligibility: PromoterEligibilityResultDto }>('/api/promoter/eligibility', {
       method: 'POST',
       body: JSON.stringify(body),
+      silent: true,
     }),
   createPromoterBatch: (body: { promoterPartyId: string; periodStart: string; periodEnd: string; selectedCandidateKeys: string[] }) =>
     requestFinancialSnapshot('/api/promoter/batches', { method: 'POST', body: JSON.stringify(body) }, true),

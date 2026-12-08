@@ -59,6 +59,8 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
   const [eligStart, setEligStart] = useState(monthStartIso());
   const [eligEnd, setEligEnd] = useState(todayIso());
   const [eligibility, setEligibility] = useState<PromoterEligibilityResultDto | null>(null);
+  const eligibilityGeneration = useRef(0);
+  const displayedEligibilityGeneration = useRef<number | null>(null);
   const [selectedCandidateKeys, setSelectedCandidateKeys] = useState<string[]>([]);
 
   const [selectedBatchId, setSelectedBatchId] = useState('');
@@ -244,27 +246,44 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
   };
 
   // --- Handlers: Promoter Batches ---
+  // Criteria edits invalidate both the displayed result and any in-flight read.
+  const invalidateEligibility = () => {
+    eligibilityGeneration.current += 1;
+    displayedEligibilityGeneration.current = null;
+    setEligibility(null);
+    setSelectedCandidateKeys([]);
+  };
+
   const handleExtractEligibility = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!eligPromoterId) return;
     if (!beginAction()) return;
+    invalidateEligibility();
+    const generation = eligibilityGeneration.current;
+    const criteria = { promoterPartyId: eligPromoterId, periodStart: eligStart, periodEnd: eligEnd };
     try {
-      const res = await comptaApi.extractPromoterEligibility({
-        promoterPartyId: eligPromoterId,
-        periodStart: eligStart,
-        periodEnd: eligEnd,
-      });
+      const res = await comptaApi.extractPromoterEligibility(criteria);
+      if (generation !== eligibilityGeneration.current) return;
+      if (!res.eligibility || res.eligibility.promoterPartyId !== criteria.promoterPartyId ||
+          res.eligibility.periodStart !== criteria.periodStart || res.eligibility.periodEnd !== criteria.periodEnd ||
+          !Array.isArray(res.eligibility.eligibleItems) || !Array.isArray(res.eligibility.blockedItems)) {
+        throw new Error('تعذر تأكيد مطابقة نتائج الأهلية للمرقي والفترة المحددين.');
+      }
+      displayedEligibilityGeneration.current = generation;
       setEligibility(res.eligibility);
       setSelectedCandidateKeys(res.eligibility.eligibleItems.map((c) => c.candidateKey));
     } catch (err) {
-      onError(err instanceof Error ? err.message : 'تعذر استخراج أهلية المرقي.');
+      if (generation === eligibilityGeneration.current)
+        onError(err instanceof Error ? err.message : 'تعذر استخراج أهلية المرقي.');
     } finally {
       endAction();
     }
   };
 
   const handleCreateDraftBatch = async () => {
-    if (!eligibility || selectedCandidateKeys.length === 0) return;
+    if (!eligibility || displayedEligibilityGeneration.current !== eligibilityGeneration.current ||
+        eligibility.promoterPartyId !== eligPromoterId || eligibility.periodStart !== eligStart ||
+        eligibility.periodEnd !== eligEnd || selectedCandidateKeys.length === 0) return;
     if (!beginAction()) return;
     try {
       const res = await comptaApi.createPromoterBatch({
@@ -820,7 +839,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
             <label className="block text-xs font-semibold text-[#475569] mb-1">المرقي العقاري</label>
             <select
               value={eligPromoterId}
-              onChange={(e) => setEligPromoterId(e.target.value)}
+              onChange={(e) => { invalidateEligibility(); setEligPromoterId(e.target.value); }}
               className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs bg-white"
               required
             >
@@ -838,7 +857,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
               type="date"
               dir="ltr"
               value={eligStart}
-              onChange={(e) => setEligStart(e.target.value)}
+              onChange={(e) => { invalidateEligibility(); setEligStart(e.target.value); }}
               className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
               required
             />
@@ -849,7 +868,7 @@ export const DepositsAndPromoterSection: React.FC<Props> = ({ snapshot, mode, na
               type="date"
               dir="ltr"
               value={eligEnd}
-              onChange={(e) => setEligEnd(e.target.value)}
+              onChange={(e) => { invalidateEligibility(); setEligEnd(e.target.value); }}
               className="w-full h-9 px-2 border border-[#CBD5E1] rounded-lg text-xs ltr-input"
               required
             />

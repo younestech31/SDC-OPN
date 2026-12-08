@@ -45,6 +45,13 @@ describe('financial mutation response validation', () => {
     expect(getToastSnapshot()).toHaveLength(0);
   });
 
+  it('does not announce eligibility reads as financial saves', async () => {
+    const eligibility = { promoterPartyId: 'p', periodStart: '2026-01-01', periodEnd: '2026-01-31' };
+    vi.stubGlobal('fetch', vi.fn(async () => response({ eligibility })));
+    await expect(comptaApi.extractPromoterEligibility(eligibility)).resolves.toEqual({ eligibility });
+    expect(getToastSnapshot()).toHaveLength(0);
+  });
+
   it('requires an id when the endpoint promises one', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => response({ id: '', snapshot })));
     await expect(comptaApi.recordDeposit({})).rejects.toThrow('تعذر تأكيد استجابة العملية المالية');
