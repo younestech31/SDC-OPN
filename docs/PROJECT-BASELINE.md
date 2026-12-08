@@ -1,7 +1,7 @@
 # خط الأساس المشروع — SDC-OPN
 
 > **مرجع الحالة الوحيد.** كل وثيقة أخرى تتبع هذا الملف ولا تناقضه.
-> **آخر HEAD متحقق على main:** 8 ديسمبر 2026، الالتزام `4fc4c14` بعد دمج PR #39؛ هذا PR أضاف اختبارات Kestrel لحدود Content-Length فقط. **آخر تغيير وظيفي:** `517da582` بعد PR #30؛ Schema v21.
+> **آخر HEAD مدمج على main:** 8 ديسمبر 2026، الالتزام `24db8209` بعد دمج PR #41 (اختبارات Kestrel فقط). **آخر تغيير وظيفي:** `517da582`؛ لم يغيّر PR #41 منطق المنتج أو Schema. Schema v21.
 > **المصدر البرمجي الوحيد:** https://github.com/younestech31/SDC-OPN
 
 ## 1. الهوية والحالة
@@ -11,14 +11,18 @@
 | المنتج | SDC-OPN |
 | المستودع | younestech31/SDC-OPN |
 | الفرع | main |
-| آخر HEAD على main | `4fc4c14` — دمج PR #39 (اختبارات Kestrel لحدود Content-Length فقط) بتاريخ 8 ديسمبر 2026 |
+| آخر HEAD على main | `24db8209` — دمج PR #41 (توسيع اختبارات Kestrel لمسارات GET المحمية فقط) بتاريخ 8 ديسمبر 2026 |
 | CI PR #30 | [#48098113527](https://github.com/younestech31/SDC-OPN/actions/runs/48098113527) — Linux .NET/SQLCipher وWindows وReact: 3/3 ناجحة |
 | CI بعد PR #34 على main | [#48104776924](https://github.com/younestech31/SDC-OPN/actions/runs/48104776924) — مكتمل وناجح 3/3 |
 | CI بعد PR #35 على main | [#48109957867](https://github.com/younestech31/SDC-OPN/actions/runs/48109957867) — مكتمل وناجح 3/3 |
 | CI بعد PR #37 على main | [#48112060087](https://github.com/younestech31/SDC-OPN/actions/runs/48112060087) — مكتمل وناجح 3/3 |
 | CI بعد PR #38 على main | [#48113885072](https://github.com/younestech31/SDC-OPN/actions/runs/48113885072) — مكتمل وناجح 3/3 |
-| CI بعد PR #39 على main | [#48119770905](https://github.com/younestech31/SDC-OPN/actions/runs/48119770905) — قيد التنفيذ عند آخر مراجعة؛ لا يسجل أخضر قبل اكتماله |
-| جرد SEC-02 | `docs/SEC-02-ROUTE-INVENTORY.md` (أُضيف في PR #33، توثيقي فقط) |
+| CI بعد PR #39 على main | [#48119770905](https://github.com/younestech31/SDC-OPN/actions/runs/48119770905) — مكتمل وناجح 3/3 |
+| CI PR #40 | [#48120680462](https://github.com/younestech31/SDC-OPN/actions/runs/48120680462) — Linux/Windows/React ناجحة 3/3 |
+| CI بعد PR #40 على main | [#48122398448](https://github.com/younestech31/SDC-OPN/actions/runs/48122398448) — مكتمل وناجح 3/3 |
+| CI PR #41 | [#48124986388](https://github.com/younestech31/SDC-OPN/actions/runs/48124986388) — Linux/Windows/React ناجحة 3/3 |
+| CI بعد PR #41 على main | [#48126629337](https://github.com/younestech31/SDC-OPN/actions/runs/48126629337) — مكتمل وناجح Linux/Windows/React 3/3 |
+| جرد SEC-02 | `docs/SEC-02-ROUTE-INVENTORY.md` — 60 protected route (15 GET/43 POST/2 DELETE)؛ Kestrel auth coverage للـ15 GET في PR #41 |
 | Schema | v21 |
 | النواة | .NET 10 / ASP.NET Core / SQLite + SQLCipher v4 |
 | الواجهة المرجعية | React 19 + Vite |
@@ -61,11 +65,12 @@
 | #33 | مدمج — `ae32dd4` | جرد مسارات SEC-02 ودورة حياة الجلسة؛ لا يغير التنفيذ أو المخطط |
 | #34 | مدمج — `4d21ee7` | Kestrel HTTP session tests للمسار `GET /api/ledger/entries` وحسابي OPN/SDC |
 | #35 | مدمج — `27aa895`؛ CI #48108235005 (run 311) 3/3 | حارس CI لـ60 مساراً محمياً و7 مسارات عامة، ومنع حقن WorkspaceVaultManager الخام داخل المجموعة المحمية |
-| #37 | مدمج — `18e2474`؛ CI #48110472422 (run 316) 3/3 | تحويل خمسة wrappers لا تتطلب جلسة من public إلى internal مع اختبار انعكاسي لحماية السطح العام |
 | #36 | مدمج — `9d43f0c`؛ CI #48110763395 (run 318) 3/3 | مزامنة README وخط الأساس وخارطة التنفيذ والمتتبع وجرد SEC-02 حتى PR #38 |
-| #37 | مدمج — `18e2474`؛ CI #48110472422 (run 316) 3/3 | تحويل خمسة wrappers sessionless من public إلى internal |
+| #37 | مدمج — `18e2474`؛ CI #48110472422 (run 316) 3/3 | تحويل خمسة wrappers sessionless من public إلى internal واختبار انعكاسي |
 | #38 | مدمج — `5a0217e`؛ CI #48112185696 (run 321) 3/3 | توسيع Kestrel session checks لفئات catalog/attachments/download/PDF/DELETE/410 |
-| #39 | مدمج — `4fc4c14`؛ CI #48115566234 (run 330) 3/3 | اختبار حدود Kestrel الفعلية عبر Content-Length/HTTP framing لمسارات 40/36/90 MiB |
+| #39 | مدمج — `4fc4c14`؛ CI #48115566234 (run 330) 3/3 | اختبار Content-Length وحدود Kestrel 40/36/90 MiB دون إرسال body كبير |
+| #40 | مدمج — `a9933beb`؛ CI #48120680462 (run 335) 3/3 | مزامنة الوثائق بعد PR #39 فقط |
+| #41 | مدمج — `24db8209`؛ CI #48124986388 (run 340) 3/3 | اختبارات Kestrel للمصادقة على أنماط GET المحمية الـ15 بحالات missing/forged/valid |
 
 PR #20–#25 ليست PRs مدمجة؛ هذه أرقام Issues أمنية مفتوحة. الإشارات التاريخية إلى PR #30/#31 والالتزام 12819950 في سياق DepositNet تخص مستودع ComptaOPN السابق، ولا تصف PRs الحالية في SDC-OPN.
 
@@ -83,8 +88,8 @@ PR #20–#25 ليست PRs مدمجة؛ هذه أرقام Issues أمنية مف�
 
 ## 6. فجوات العمل المفتوحة — المصدر: خارطة Linear M8–M16
 
-1. **P0 — النسخ والاستعادة SEC-05:** PR #32 وضع الحدود 40/36/90 MiB وسقف 64 MiB لتصدير الويب، وPR #39 مدمج لاختبار Kestrel فعلياً لـContent-Length والرفض المبكر مع 100 Continue لمسار restore. ما زال رفع ملف فعلي قرب 64 MiB وstreaming وانقطاع الشبكة والتنظيف على Windows وقبول USB مفتوحاً. GitHub #21/#23/#24؛ Linear YOU-103/96.
-2. **P0 — الجلسات SEC-02:** PR #33 للجرد الساكن، وPR #34 لاختبار Kestrel على `GET /api/ledger/entries`، وPR #35 لحارس drift للمجموعة المحمية والمسارات العامة — كلها مدمجة وCI لكل منها 3/3. PR #37 مدمج لتقليص خمسة wrappers sessionless إلى internal، وPR #38 مدمج لتوسيع Kestrel (catalog/attachments/download/PDF/DELETE/410). لا يزال اختبار بقية الـ60 route وbrowser/network والتزامن وحسم rekey/restore والمراجعة المستقلة مطلوباً. GitHub #20/#22/#25؛ Linear YOU-104.
+1. **P0 — النسخ والاستعادة SEC-05:** PR #32 وضع حدود 40/36/90 MiB وسقف 64 MiB، وPR #39 اختبر Content-Length والرفض المبكر فقط دون إرسال body كبير. ما زال رفع/استعادة ملف فعلي قرب 64 MiB وchunked Transfer-Encoding وstreaming وانقطاع الشبكة والتنظيف على Windows وقبول USB مفتوحاً. GitHub #21/#23/#24؛ Linear YOU-103/96.
+2. **P0 — الجلسات SEC-02:** PR #33–#38 أنجزت الجرد والضوابط الأساسية. PR #41 مدمج ويغطي Kestrel أنماط GET المحمية الـ15 بحالات missing/forged/valid؛ CI PR 3/3. المتبقي استكمال تغطية Kestrel لعمليات POST الـ43 (تصدير النسخة و410 render مغطّيان، وملف المكتب ينقصه forged-token؛ وعمليات POST المالية/التحريرية الأخرى لم تُراجع كلها). مسارا DELETE الاثنان مغطّيان بحالات missing/forged/valid في PR #38. تبقى expired/concurrency وbrowser/WebView2 وحسم rekey/restore والمراجعة المستقلة. GitHub #20/#22/#25؛ Linear YOU-104.
 3. **P0 — معمارية Windows:** WPF الحالي واجهة مالية أصلية منفصلة ولا يتضمن WebView2. هدف MVP هو WPF مضيف رقيق لواجهة React نفسها. Linear YOU-107.
 4. **P0 — السلامة المالية:** مراجعة مستقلة لـ FIN-01..FIN-17، سجل الأثر والتصحيحات والحجوزات والتكرار، وأي تحويل داخلي معتمد بين الحسابين يجب ألا يصنف إيراداً/مصروفاً أو يدمج الأرصدة. Linear YOU-108 وYOU-94/95.
 5. **P1 — الأداء:** PR #30 أزال قيد أحدث 500 من مسار البحث/التصفية الخادمي وأتاح كامل التاريخ مع totals. ما زالت قياسات cold/warm وP50/P95 وأحجام 0/1k/10k مفتوحة. Linear YOU-109.
