@@ -240,6 +240,94 @@ public sealed class AttachmentSystemTests
     }
 
     [Fact]
+    public async Task NearLimitBackup_RestoresRealEncryptedAttachmentBytesAndHash()
+    {
+        const int payloadBytesPerAttachment = 20 * 1024 * 1024;
+        const int attachmentCount = 3;
+        const long totalPayloadBytes = (long)payloadBytesPerAttachment * attachmentCount;
+        const long maximumBackupBytes = 64L * 1024 * 1024;
+        var root = Path.Combine(Path.GetTempPath(), $"SYN-large-backup-restore-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(root);
+        var sourcePath = Path.Combine(root, "source.db");
+        var backupPath = Path.Combine(root, "backup.db");
+        var restoredPath = Path.Combine(root, "restored.db");
+        var payloads = new List<(Guid Id, byte[] Content, string Digest)>();
+
+        try
+        {
+            using (var source = new SqliteOfficeDatabase(sourcePath, Key))
+            {
+                await source.InitializeAsync(CancellationToken);
+                var repository = new SqliteAttachmentRepository(source);
+
+                // Each attachment remains below the product's 25 MiB per-file
+                // limit; together they make a realistic ~60 MiB encrypted database.
+                for (var index = 0; index < attachmentCount; index++)
+                {
+                    var content = GC.AllocateUninitializedArray<byte>(payloadBytesPerAttachment);
+                    RandomNumberGenerator.Fill(content);
+                    var digest = Convert.ToHexStringLower(SHA256.HashData(content));
+                    var id = Guid.NewGuid();
+                    payloads.Add((id, content, digest));
+
+                    await repository.AddAsync(new AttachmentData(
+                        id,
+                        "file",
+                        $"SYN-LARGE-RESTORE-FILE-{index + 1}",
+                        $"SYN-large-evidence-{index + 1}.bin",
+                        "application/octet-stream",
+                        content.LongLength,
+                        digest,
+                        content,
+                        1_800_000_000_100L + index),
+                        CancellationToken);
+                }
+
+                await source.CreateEncryptedBackupAsync(
+                    backupPath,
+                    CancellationToken,
+                    maximumSizeBytes: maximumBackupBytes);
+            }
+
+            var backupLength = new FileInfo(backupPath).Length;
+            Assert.InRange(backupLength, totalPayloadBytes, maximumBackupBytes);
+            Assert.False(File.Exists(backupPath + "-wal"));
+            Assert.False(File.Exists(backupPath + "-shm"));
+
+            var restoredInfo = await SqliteBackupRestoreService.RestoreEncryptedBackupAsync(
+                backupPath,
+                restoredPath,
+                Key,
+                CancellationToken);
+            Assert.Equal(restoredPath, restoredInfo.DatabasePath);
+            Assert.Equal(backupLength, restoredInfo.SizeBytes);
+
+            using (var restored = new SqliteOfficeDatabase(restoredPath, Key))
+            {
+                await restored.InitializeAsync(CancellationToken);
+                var repository = new SqliteAttachmentRepository(restored);
+
+                foreach (var payload in payloads)
+                {
+                    var attachment = await repository.GetByIdAsync(payload.Id, CancellationToken);
+
+                    Assert.NotNull(attachment);
+                    Assert.Equal(payloadBytesPerAttachment, attachment.SizeBytes);
+                    Assert.Equal(payload.Digest, attachment.Sha256);
+                    Assert.Equal(payload.Digest, Convert.ToHexStringLower(SHA256.HashData(attachment.Content)));
+                    Assert.Equal(payload.Content, attachment.Content);
+                }
+            }
+        }
+        finally
+        {
+            foreach (var payload in payloads)
+                Array.Clear(payload.Content);
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Attachment_IdentityAndContent_AreImmutableViaDatabaseTrigger()
     {
         var path = Path.Combine(Path.GetTempPath(), $"sdcopn-attachments-{Guid.NewGuid():N}.db");
