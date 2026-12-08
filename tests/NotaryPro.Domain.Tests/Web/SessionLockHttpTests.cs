@@ -92,6 +92,86 @@ public sealed class SessionLockHttpTests
             Assert.Equal("SDC", sdcLedgerJson.RootElement.GetProperty("accountCode").GetString());
             Assert.Empty(sdcLedgerJson.RootElement.GetProperty("entries").EnumerateArray());
 
+            // Cover additional protected endpoint classes: static document catalog,
+            // retired 410 route, resource DELETE handlers, and file/PDF downloads.
+            // Missing/forged tokens must be rejected before those handlers execute;
+            // a valid token should reach the handler and produce the expected result.
+            var forgedEndpointToken = new string('b', 64);
+            var missingTemplateId = Guid.NewGuid();
+            var missingAttachmentId = Guid.NewGuid();
+            var missingDocumentId = Guid.NewGuid();
+
+            using var anonymousDocumentCatalog = await client.GetAsync("/api/documents/catalog", Ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousDocumentCatalog.StatusCode);
+            using var forgedDocumentCatalog = await SendProtectedAsync(
+                client, HttpMethod.Get, "/api/documents/catalog", forgedEndpointToken);
+            Assert.Equal(HttpStatusCode.Unauthorized, forgedDocumentCatalog.StatusCode);
+            using var documentCatalog = await SendProtectedAsync(
+                client, HttpMethod.Get, "/api/documents/catalog", first);
+            Assert.Equal(HttpStatusCode.OK, documentCatalog.StatusCode);
+
+            var attachmentListPath = "/api/attachments?linkedType=file&linkedId=SYN-Kestrel-Parent";
+            using var anonymousAttachmentList = await client.GetAsync(attachmentListPath, Ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousAttachmentList.StatusCode);
+            using var forgedAttachmentList = await SendProtectedAsync(
+                client, HttpMethod.Get, attachmentListPath, forgedEndpointToken);
+            Assert.Equal(HttpStatusCode.Unauthorized, forgedAttachmentList.StatusCode);
+            using var attachmentList = await SendProtectedAsync(
+                client, HttpMethod.Get, attachmentListPath, first);
+            Assert.Equal(HttpStatusCode.OK, attachmentList.StatusCode);
+
+            var attachmentContentPath = $"/api/attachments/{missingAttachmentId:D}/content";
+            using var anonymousAttachmentContent = await client.GetAsync(attachmentContentPath, Ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousAttachmentContent.StatusCode);
+            using var forgedAttachmentContent = await SendProtectedAsync(
+                client, HttpMethod.Get, attachmentContentPath, forgedEndpointToken);
+            Assert.Equal(HttpStatusCode.Unauthorized, forgedAttachmentContent.StatusCode);
+            using var missingAttachmentContent = await SendProtectedAsync(
+                client, HttpMethod.Get, attachmentContentPath, first);
+            Assert.Equal(HttpStatusCode.NotFound, missingAttachmentContent.StatusCode);
+
+            var deleteAttachmentPath = $"/api/attachments/{missingAttachmentId:D}";
+            using var anonymousDeleteAttachment = await SendProtectedAsync(
+                client, HttpMethod.Delete, deleteAttachmentPath, null);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousDeleteAttachment.StatusCode);
+            using var forgedDeleteAttachment = await SendProtectedAsync(
+                client, HttpMethod.Delete, deleteAttachmentPath, forgedEndpointToken);
+            Assert.Equal(HttpStatusCode.Unauthorized, forgedDeleteAttachment.StatusCode);
+            using var missingDeleteAttachment = await SendProtectedAsync(
+                client, HttpMethod.Delete, deleteAttachmentPath, first);
+            Assert.Equal(HttpStatusCode.NotFound, missingDeleteAttachment.StatusCode);
+
+            var deleteTemplatePath = $"/api/templates/{missingTemplateId:D}";
+            using var anonymousDeleteTemplate = await SendProtectedAsync(
+                client, HttpMethod.Delete, deleteTemplatePath, null);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousDeleteTemplate.StatusCode);
+            using var forgedDeleteTemplate = await SendProtectedAsync(
+                client, HttpMethod.Delete, deleteTemplatePath, forgedEndpointToken);
+            Assert.Equal(HttpStatusCode.Unauthorized, forgedDeleteTemplate.StatusCode);
+            using var missingDeleteTemplate = await SendProtectedAsync(
+                client, HttpMethod.Delete, deleteTemplatePath, first);
+            Assert.Equal(HttpStatusCode.NotFound, missingDeleteTemplate.StatusCode);
+
+            var documentPdfPath = $"/api/documents/{missingDocumentId:D}/pdf";
+            using var anonymousDocumentPdf = await client.GetAsync(documentPdfPath, Ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousDocumentPdf.StatusCode);
+            using var forgedDocumentPdf = await SendProtectedAsync(
+                client, HttpMethod.Get, documentPdfPath, forgedEndpointToken);
+            Assert.Equal(HttpStatusCode.Unauthorized, forgedDocumentPdf.StatusCode);
+            using var missingDocumentPdf = await SendProtectedAsync(
+                client, HttpMethod.Get, documentPdfPath, first);
+            Assert.Equal(HttpStatusCode.NotFound, missingDocumentPdf.StatusCode);
+
+            var retiredTemplateRenderPath = $"/api/templates/{missingTemplateId:D}/render";
+            using var anonymousRetiredRender = await client.PostAsync(retiredTemplateRenderPath, null, Ct);
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousRetiredRender.StatusCode);
+            using var forgedRetiredRender = await SendProtectedAsync(
+                client, HttpMethod.Post, retiredTemplateRenderPath, forgedEndpointToken);
+            Assert.Equal(HttpStatusCode.Unauthorized, forgedRetiredRender.StatusCode);
+            using var retiredRender = await SendProtectedAsync(
+                client, HttpMethod.Post, retiredTemplateRenderPath, first);
+            Assert.Equal(HttpStatusCode.Gone, retiredRender.StatusCode);
+
             using var anonymousExport = await client.PostAsync("/api/backup/export", null, Ct);
             Assert.Equal(HttpStatusCode.Unauthorized, anonymousExport.StatusCode);
             using var wrongExport = await SendProtectedAsync(client, HttpMethod.Post, "/api/backup/export", new string('a', 64));
