@@ -17,6 +17,16 @@ public sealed class SqliteOfficeDatabase : IDisposable
     private bool _initialized;
     private bool _disposed;
 
+    // PERF-01: one authenticated SQLCipher connection serves a whole read/write
+    // scope (for example one workspace snapshot with ~30 repository reads)
+    // instead of being reopened and re-verified for every repository call. The
+    // scope connection never outlives the scope, so no native file handle is
+    // held while the application is idle.
+    private SqliteConnection? _scopeConnection;
+    private readonly AsyncLocal<int> _scopeDepth = new();
+    private long _connectionsOpened;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> _openCallSites = new();
+
     public SqliteOfficeDatabase(string databasePath, string passphrase)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(databasePath);
@@ -93,34 +103,12 @@ public sealed class SqliteOfficeDatabase : IDisposable
         }
     }
 
-    internal async Task<T> WithContextAsync<T>(
+    internal Task<T> WithContextAsync<T>(
         Func<OfficeDbContext, CancellationToken, Task<T>> operation,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(operation);
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        await _gate.WaitAsync(cancellationToken);
-        try
-        {
-            if (!_initialized)
-                throw new InvalidOperationException("The encrypted local database has not been initialized.");
-
-            var passphrase = _passphrase
-                ?? throw new ObjectDisposedException(nameof(SqliteOfficeDatabase));
-
-            using var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(DatabasePath, passphrase);
-            var options = new DbContextOptionsBuilder<OfficeDbContext>()
-                .UseSqlite(connection)
-                .Options;
-
-            await using var context = new OfficeDbContext(options);
-            return await operation(context, cancellationToken);
-        }
-        finally
-        {
-            _gate.Release();
-        }
+        return RunWithSharedConnectionAsync(operation, cancellationToken);
     }
 
     internal Task WithContextAsync(
@@ -133,6 +121,214 @@ public sealed class SqliteOfficeDatabase : IDisposable
                 return true;
             },
             cancellationToken);
+
+    /// <summary>
+    /// Runs <paramref name="operation"/> on one shared, already authenticated
+    /// SQLCipher connection. Repository calls inside the scope reuse that
+    /// connection instead of opening, decrypting and verifying a new one for
+    /// every query (PERF-01).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The database gate is held for the whole outermost scope, so no other
+    /// request can use the connection meanwhile and every read in the scope sees
+    /// the same database state. Nested scopes in the same async flow reuse the
+    /// outer scope instead of waiting on the gate.
+    /// </para>
+    /// <para>
+    /// The connection is closed when the outermost scope ends. No native
+    /// database handle survives idle time, so backup, restore, rekey and test or
+    /// operator file operations never collide with a cached handle.
+    /// </para>
+    /// </remarks>
+    public async Task WithSharedConnectionAsync(
+        Func<CancellationToken, Task> operation,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+
+        var previousDepth = _scopeDepth.Value;
+        if (previousDepth > 0)
+        {
+            _scopeDepth.Value = previousDepth + 1;
+            try
+            {
+                await operation(cancellationToken);
+            }
+            finally
+            {
+                _scopeDepth.Value = previousDepth;
+            }
+
+            return;
+        }
+
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        await _gate.WaitAsync(cancellationToken);
+        SqliteConnection? connection = null;
+        try
+        {
+            if (!_initialized)
+                throw new InvalidOperationException("The encrypted local database has not been initialized.");
+
+            connection = OpenScopeConnectionUnsafe();
+            _scopeDepth.Value = 1;
+            try
+            {
+                await operation(cancellationToken);
+            }
+            finally
+            {
+                _scopeDepth.Value = 0;
+            }
+        }
+        finally
+        {
+            connection?.Dispose();
+            _gate.Release();
+        }
+    }
+
+    /// <inheritdoc cref="WithSharedConnectionAsync(Func{CancellationToken, Task}, CancellationToken)"/>
+    public async Task<T> WithSharedConnectionAsync<T>(
+        Func<CancellationToken, Task<T>> operation,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        T result = default!;
+        await WithSharedConnectionAsync(
+            async token => { result = await operation(token); },
+            cancellationToken);
+        return result;
+    }
+
+    private async Task<T> RunWithSharedConnectionAsync<T>(
+        Func<OfficeDbContext, CancellationToken, Task<T>> operation,
+        CancellationToken cancellationToken)
+    {
+        T result = default!;
+        await WithSharedConnectionAsync(
+            async token => { result = await ExecuteOperationAsync(operation, token); },
+            cancellationToken);
+        return result;
+    }
+
+    private async Task<T> ExecuteOperationAsync<T>(
+        Func<OfficeDbContext, CancellationToken, Task<T>> operation,
+        CancellationToken cancellationToken)
+    {
+        var connection = _scopeConnection
+            ?? throw new InvalidOperationException("The shared database connection is not available.");
+
+        await using var context = CreateContext(connection);
+        T result;
+        try
+        {
+            result = await operation(context, cancellationToken);
+        }
+        catch
+        {
+            // A failed operation must not leave a half-open transaction behind
+            // on the shared connection, and cleanup must never mask the error.
+            await TryDiscardAmbientTransactionAsync(context);
+            throw;
+        }
+
+        await CompleteAmbientTransactionAsync(context);
+        return result;
+    }
+
+    /// <summary>
+    /// Opens the scope connection: authenticated against SQLCipher exactly as a
+    /// standalone open would be, with the same cipher, legacy and header checks.
+    /// </summary>
+    private SqliteConnection OpenScopeConnectionUnsafe()
+    {
+        var passphrase = _passphrase
+            ?? throw new ObjectDisposedException(nameof(SqliteOfficeDatabase));
+
+        var connection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabase(DatabasePath, passphrase);
+        _scopeConnection = connection;
+        Interlocked.Increment(ref _connectionsOpened);
+        var site = ResolveCallSite();
+        _openCallSites.AddOrUpdate(site, 1, static (_, count) => count + 1);
+        return connection;
+    }
+
+    /// <summary>
+    /// Names the calling component for the diagnostics inventory. This is a
+    /// stack walk over already loaded frames, used once per connection open.
+    /// </summary>
+    private static string ResolveCallSite()
+    {
+        var frames = new System.Diagnostics.StackTrace().GetFrames();
+        for (var i = 1; i < frames.Length && i < 12; i++)
+        {
+            var declaring = frames[i].GetMethod()?.DeclaringType;
+            if (declaring is null)
+                continue;
+
+            var name = declaring.FullName ?? declaring.Name;
+            if (name.StartsWith("NotaryPro.", StringComparison.Ordinal)
+                && !name.StartsWith("NotaryPro.Infrastructure.Persistence.SqliteOfficeDatabase", StringComparison.Ordinal))
+            {
+                return name;
+            }
+        }
+
+        return "NotaryPro.Infrastructure.Persistence.SqliteOfficeDatabase";
+    }
+
+    /// <summary>
+    /// Repositories that own their transaction dispose it before returning. One
+    /// that returns while still inside it would leak the transaction onto the
+    /// next operation sharing the connection, so it is rolled back and rejected.
+    /// </summary>
+    private static async Task CompleteAmbientTransactionAsync(OfficeDbContext context)
+    {
+        var ambient = context.Database.CurrentTransaction;
+        if (ambient is null)
+            return;
+
+        await ambient.RollbackAsync(CancellationToken.None);
+        await ambient.DisposeAsync();
+        throw new InvalidOperationException(
+            "A database operation must complete its own transaction before returning.");
+    }
+
+    private static async Task TryDiscardAmbientTransactionAsync(OfficeDbContext context)
+    {
+        var ambient = context.Database.CurrentTransaction;
+        if (ambient is null)
+            return;
+
+        try
+        {
+            await ambient.RollbackAsync(CancellationToken.None);
+        }
+        catch
+        {
+            // Ignore: the original operation error is the one that matters.
+        }
+
+        try
+        {
+            await ambient.DisposeAsync();
+        }
+        catch
+        {
+            // Ignore: the original operation error is the one that matters.
+        }
+    }
+
+    private static OfficeDbContext CreateContext(SqliteConnection connection)
+    {
+        var options = new DbContextOptionsBuilder<OfficeDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        return new OfficeDbContext(options);
+    }
 
     private static int ReadSchemaVersion(SqliteConnection connection)
     {
@@ -304,11 +500,26 @@ public sealed class SqliteOfficeDatabase : IDisposable
         }
     }
 
+    /// <summary>
+    /// Number of encrypted connections opened for query work since this
+    /// instance was created. Performance regression tests use it to prove a
+    /// snapshot performs one open, not one per repository call.
+    /// </summary>
+    public long OpenedQueryConnectionCount => Interlocked.Read(ref _connectionsOpened);
+
+    /// <summary>
+    /// Diagnostic inventory of how many query connections each calling component
+    /// opened. Exposed so a performance regression names its source instead of
+    /// only raising a count.
+    /// </summary>
+    public IReadOnlyDictionary<string, int> OpenedQueryConnectionSites => _openCallSites;
+
     public void Dispose()
     {
         if (_disposed)
             return;
 
+        _scopeConnection = null;
         _passphrase = null;
         _disposed = true;
     }

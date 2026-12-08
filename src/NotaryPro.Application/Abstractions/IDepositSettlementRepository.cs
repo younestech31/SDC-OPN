@@ -31,6 +31,16 @@ public interface IDepositSettlementRepository
         Guid chequeId,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Bulk event reads for workspace snapshots: one query for every settlement
+    /// cheque instead of one query per cheque (PERF-01).
+    /// </summary>
+    Task<IReadOnlyDictionary<Guid, IReadOnlyList<DepositSettlementChequeEvent>>> ListAllChequeEventsByChequeAsync(
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyDictionary<Guid, IReadOnlyList<DepositSettlementChequeBatchEvent>>> ListAllChequeBatchEventsByChequeAsync(
+        CancellationToken cancellationToken = default);
+
     Task AppendChequeEventAsync(
         DepositSettlementChequeEvent chequeEvent,
         CancellationToken cancellationToken = default);

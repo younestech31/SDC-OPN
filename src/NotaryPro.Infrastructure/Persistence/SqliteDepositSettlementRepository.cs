@@ -159,19 +159,42 @@ public sealed class SqliteDepositSettlementRepository(
                 .OrderBy(item => item.Sequence)
                 .ToListAsync(token);
 
-            return records.Select(item => new DepositSettlementChequeBatchEvent(
-                item.Id,
-                item.ChequeId,
-                item.TreasuryAccountId,
-                item.Sequence,
-                item.EventType,
-                DateTimeOffset.FromUnixTimeMilliseconds(item.OccurredAtUtcUnixMs),
-                DateTimeOffset.FromUnixTimeMilliseconds(item.RecordedAtUtcUnixMs),
-                item.PromoterPaymentBatchId ?? Guid.Empty,
-                item.PromoterPaymentBatchLineId ?? Guid.Empty,
-                item.PromoterPaymentChequeId,
-                item.EvidenceReference)).ToArray();
+            return records.Select(FromBatchEventRecord).ToArray();
         }, cancellationToken);
+
+    public Task<IReadOnlyDictionary<Guid, IReadOnlyList<DepositSettlementChequeEvent>>> ListAllChequeEventsByChequeAsync(
+        CancellationToken cancellationToken = default) =>
+        _database.WithContextAsync<IReadOnlyDictionary<Guid, IReadOnlyList<DepositSettlementChequeEvent>>>(
+            async (context, token) =>
+            {
+                var records = await context.DepositSettlementChequeEvents.AsNoTracking()
+                    .OrderBy(item => item.ChequeId)
+                    .ThenBy(item => item.Sequence)
+                    .ToListAsync(token);
+
+                return BuildEventMap(
+                    records,
+                    (DepositSettlementChequeEventRecord item) => item.ChequeId,
+                    (DepositSettlementChequeEventRecord item) => FromRecord(item));
+            },
+            cancellationToken);
+
+    public Task<IReadOnlyDictionary<Guid, IReadOnlyList<DepositSettlementChequeBatchEvent>>> ListAllChequeBatchEventsByChequeAsync(
+        CancellationToken cancellationToken = default) =>
+        _database.WithContextAsync<IReadOnlyDictionary<Guid, IReadOnlyList<DepositSettlementChequeBatchEvent>>>(
+            async (context, token) =>
+            {
+                var records = await context.DepositSettlementChequeBatchEvents.AsNoTracking()
+                    .OrderBy(item => item.ChequeId)
+                    .ThenBy(item => item.Sequence)
+                    .ToListAsync(token);
+
+                return BuildEventMap(
+                    records,
+                    (DepositSettlementChequeBatchEventRecord item) => item.ChequeId,
+                    (DepositSettlementChequeBatchEventRecord item) => FromBatchEventRecord(item));
+            },
+            cancellationToken);
 
     public Task AppendChequeEventAsync(
         DepositSettlementChequeEvent chequeEvent,
@@ -318,6 +341,30 @@ public sealed class SqliteDepositSettlementRepository(
         Notes = chequeEvent.Notes,
         TreasuryLedgerEntryId = chequeEvent.TreasuryLedgerEntryId
     };
+
+    private static IReadOnlyDictionary<Guid, IReadOnlyList<TEvent>> BuildEventMap<TRecord, TEvent>(
+        IEnumerable<TRecord> records,
+        Func<TRecord, Guid> keySelector,
+        Func<TRecord, TEvent> map) =>
+        records
+            .GroupBy(keySelector)
+            .ToDictionary(
+                group => group.Key,
+                group => group.Select(map).ToArray() as IReadOnlyList<TEvent>);
+
+    private static DepositSettlementChequeBatchEvent FromBatchEventRecord(
+        DepositSettlementChequeBatchEventRecord item) => new(
+            item.Id,
+            item.ChequeId,
+            item.TreasuryAccountId,
+            item.Sequence,
+            item.EventType,
+            DateTimeOffset.FromUnixTimeMilliseconds(item.OccurredAtUtcUnixMs),
+            DateTimeOffset.FromUnixTimeMilliseconds(item.RecordedAtUtcUnixMs),
+            item.PromoterPaymentBatchId ?? Guid.Empty,
+            item.PromoterPaymentBatchLineId ?? Guid.Empty,
+            item.PromoterPaymentChequeId,
+            item.EvidenceReference);
 
     private static DepositSettlementChequeEvent FromRecord(DepositSettlementChequeEventRecord record) =>
         DepositSettlementChequeEvent.Rehydrate(

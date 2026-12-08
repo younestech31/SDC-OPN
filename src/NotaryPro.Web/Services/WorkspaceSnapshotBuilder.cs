@@ -9,12 +9,28 @@ namespace NotaryPro.Web.Services;
 
 public static class WorkspaceSnapshotBuilder
 {
-    public static async Task<WorkspaceSnapshotDto> BuildAsync(
+    /// <summary>
+    /// Builds the full workspace snapshot. All reads run inside one shared
+    /// authenticated SQLCipher connection scope (PERF-01): the ~30 repository
+    /// reads neither reopen, decrypt and re-verify the encrypted database nor
+    /// observe a half-applied write, because the database gate is held for the
+    /// whole scope and no other request can write meanwhile.
+    /// </summary>
+    public static Task<WorkspaceSnapshotDto> BuildAsync(
         UnlockedWorkspaceRuntime runtime,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(runtime);
 
+        return runtime.Database.WithSharedConnectionAsync(
+            token => BuildWithinSharedConnectionAsync(runtime, token),
+            cancellationToken);
+    }
+
+    private static async Task<WorkspaceSnapshotDto> BuildWithinSharedConnectionAsync(
+        UnlockedWorkspaceRuntime runtime,
+        CancellationToken cancellationToken)
+    {
         var opnAccountId = await runtime.OpnLedgerRepository.GetAccountIdAsync(cancellationToken);
         var sdcAccountId = await runtime.SdcLedgerRepository.GetAccountIdAsync(cancellationToken);
 
@@ -49,6 +65,12 @@ public static class WorkspaceSnapshotBuilder
         var deposits = await runtime.OfficeDeposits.ListAsync(cancellationToken);
         var taxVerifications = await runtime.TaxVerifications.ListAsync(cancellationToken);
         var settlements = await runtime.DepositSettlements.ListAsync(cancellationToken);
+        // PERF-01: every settlement cheque's event history is loaded in two
+        // queries for the whole snapshot instead of two queries per cheque.
+        var settlementChequeEvents =
+            await runtime.DepositSettlementRepository.ListAllChequeEventsByChequeAsync(cancellationToken);
+        var settlementChequeBatchEvents =
+            await runtime.DepositSettlementRepository.ListAllChequeBatchEventsByChequeAsync(cancellationToken);
         var promoterBatches = await runtime.PromoterBatches.ListAsync(cancellationToken);
         var promoterChequeLifecycles = await runtime.PromoterCheques.ListAllLifecyclesAsync(cancellationToken);
 
@@ -316,8 +338,10 @@ public static class WorkspaceSnapshotBuilder
                 var chequeDtos = new List<DepositSettlementChequeDto>(settlementSnap.Cheques.Count);
                 foreach (var chSnap in settlementSnap.Cheques)
                 {
-                    var chEvents = await runtime.DepositSettlementRepository.ListChequeEventsAsync(chSnap.Cheque.Id, cancellationToken);
-                    var batchEvents = await runtime.DepositSettlementRepository.ListChequeBatchEventsAsync(chSnap.Cheque.Id, cancellationToken);
+                    var chEvents = settlementChequeEvents.GetValueOrDefault(
+                        chSnap.Cheque.Id, Array.Empty<DepositSettlementChequeEvent>());
+                    var batchEvents = settlementChequeBatchEvents.GetValueOrDefault(
+                        chSnap.Cheque.Id, Array.Empty<DepositSettlementChequeBatchEvent>());
                     var statusText = chSnap.Status == DepositSettlementChequeStatus.Draft
                         ? "Prepared"
                         : chSnap.Status.ToString();
