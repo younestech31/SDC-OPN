@@ -1,7 +1,7 @@
 # سجل المتطلبات — SDC-OPN
 
 > سجل التتبع الإلزامي (المرحلة 1.3): معرف فريد · أولوية · وصف · ملفات · اختبارات · حالة · PR/التزام.
-> **لا يُسجَّل «مكتمل» بكتابة الكود وحدها.** آخر تحديث: 8 ديسمبر 2026 (main عند `24db8209` بعد PR #41؛ آخر تغيير وظيفي `517da582`؛ PR #41 CI #48124986388 ناجح 3/3؛ CI main بعد PR #41 #48126629337 مكتمل وناجح 3/3).
+> **لا يُسجَّل «مكتمل» بكتابة الكود وحدها.** آخر تحديث: 8 ديسمبر 2026 (main عند `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، Schema v21؛ CI بعد PR #46 #48161994480 ناجح 3/3 Linux/Windows/React).
 
 > ## ⚠️ فصل المعرّفات — إلزامي
 >
@@ -46,7 +46,7 @@
 | SEC-02f | عدم تطبيق ردود طلبات محمية متأخرة بعد تغيير جلسة الواجهة | `src/api/client.ts`, `App.tsx` | رد JSON وblob مؤجلان وواجهة jsdom؛ دورة الحياة ونوافذ جدولة المستهلك والمتصفح والمراجعة مفتوحة | قيد المراجعة | PR #19 / [Issue #25](https://github.com/younestech31/SDC-OPN/issues/25) |
 | SEC-02g | كشف انحراف مسارات API العامة والمحميّة عن جرد SEC-02 | `Program.cs`, `docs/SEC-02-ROUTE-INVENTORY.md`, `ProtectedRouteInventoryTests.cs` | إثبات مجموعة `/api` المحمية مرة واحدة؛ تعداد 60 route محمياً (15 GET/43 POST/2 DELETE)، و7 مسارات عامة/دورة حياة (2 GET/5 POST)، ومقارنة جميعها بالوثيقة داخل CI | PR #35 مدمج؛ CI #48108235005 ناجح 3/3؛ drift guard ساكن لا يمثل اختبار مصادقة HTTP شاملاً | PR #35 |
 | SEC-02h | عدم تصدير أغلفة تشغيل الخزينة التي لا تتحقق من جلسة HTTP كواجهات عامة | `WorkspaceVaultManager.cs`, `WorkspaceVaultApiVisibilityTests.cs` | خمس واجهات compatibility أصبحت internal؛ اختبار انعكاسي يمنع رجوعها إلى public؛ واجهات session-bound تبقى المسار التشغيلي لـHTTP | PR #37 مدمج؛ CI #48110472422 ناجح 3/3 | PR #37 |
-| SEC-02i | تغطية مصادقة Kestrel لمسارات GET المحمية كافة | `SessionLockHttpTests.cs` | لكل أنماط GET الـ15: missing/forged =>401؛ valid token يعبر البوابة إلى handler والنتيجة المتوقعة | PR #41 مدمج؛ CI #48124986388 ناجح 3/3؛ لا يغطي POST handlers على نطاق شامل؛ مسارا DELETE لهما اختبارات missing/forged/valid في PR #38، ولا يغطي browser/WebView2 | PR #41 |
+| SEC-02i | تغطية مصادقة Kestrel لمسارات GET المحمية كافة | `SessionLockHttpTests.cs` | لكل أنماط GET الـ15: missing/forged =>401؛ valid token يعبر البوابة إلى handler والنتيجة المتوقعة | PR #41 مدمج؛ لا يغطي POST handlers على نطاق شامل؛ مسارا DELETE لهما اختبارات missing/forged/valid في PR #38، ولا يغطي browser/WebView2 | PR #41 |\n| SEC-02j | توسيع اختبارات Kestrel لمجموعة POST الإشعارات وoffice-profile | `SessionLockHttpTests.cs` | office-profile: missing/forged/valid؛ notifications refresh/read/read-all: missing/forged/valid على workspace اصطناعي | PR #43 مدمج؛ تغطية جزئية فقط، بقية POST الـ43 تحتاج جرد واختبارات | PR #43 / `834f84d` |
 | SEC-05 | تحقق النسخ/الاستعادة: سلامة الوجهة، مخطط قديم، انقطاع وجهاز نظيف | `SqliteBackupRestoreService`, `WorkspaceVaultManager` | اختبارات PR #8 و#19 مدمجة؛ القبول التشغيلي (Windows نظيف، انقطاع، القيود والمحفزات) مفتوح | جزئي (مدمج) | PR #8؛ PR #19 (`88ac61d`) |
 | SEC-06 | نظام المرفقات — الخلفية (تخزين مشفّر/تحقق/ربط/نسخ تلقائي) | `attachments` v20 + `AttachmentValidator` + endpoints | `AttachmentSystemTests` + اختبارات مخطط v20 | مكتمل (خلفية) | PR #10 |
 | SEC-06b | واجهة رفع/تنزيل المرفقات (وحدة الملفات — لوحات بقية الوحدات تالية) | `AttachmentPanel.tsx` + client | 5 حقائق vitest | مكتمل (واجهة الملفات) | PR #11 / `ec19fb9` |
@@ -57,10 +57,10 @@
 | FIN-R03 | أرصدة حركات الخزينة المعروضة تشمل التاريخ الأقدم | `WorkspaceSnapshotBuilder`, مستودع الخزينة | اختبار حسابين وتساوي الطوابع وحركة معلقة؛ تزامن الكاتب المستقل مفتوح | قيد التنفيذ | PR #19 / `b2bed0d` |
 | FIN-R04 | ملخصات كشوف المطابقة تشمل كامل الفترة لا نافذة العرض | `WorkspaceSnapshotBuilder`, مستودع المطابقة | اختبار كشف قديم للحسابين مع قيود مرحلة ومعلقة وربط؛ أداء التاريخ الكبير مفتوح | قيد التنفيذ | PR #19 / `e998264` |
 | FIN-R05 | البحث والتصفية والترقيم على كامل تاريخ حساب الخزينة دون الاعتماد على نافذة أحدث 500 حركة | `ITreasuryLedgerRepository.QueryAsync`, `GET /api/ledger/entries`, `LedgerAndReconciliationSection`, `ReportsSection` | تنفيذ البحث بالمرجع والحالة والاتجاه والمبلغ والتاريخ، وترقيم 50 افتراضياً/200 حداً أقصى، totals كاملة، واختبارات تغطي سجلاً أقدم من نافذة 500؛ مراجعة overflow رقم الصفحة تمت (إزاحة `long` وصفحة تتجاوز النهاية = فارغة)؛ حدود الأداء على قواعد كبيرة لازمة | مكتمل ومُدمج في PR #30؛ قياس الأداء على قواعد كبيرة متابعة YOU-109 | `517da582` / PR #30 |
-| SEC-05d | حدود أحجام تصدير واستعادة النسخ واتساقها مع HTTP | `RequestBodySizeLimitMiddleware`, `WorkspaceVaultManager`, `SqliteOfficeDatabase` | حد عام 40 MiB، مرفقات 36 MiB، استعادة 90 MiB؛ سقف تصدير API 64 MiB؛ PR #39 يختبر Content-Length والرفض المبكر فقط | PR #39 مدمج؛ CI #48115566234 ناجح 3/3؛ يلزم اختبار chunked body فعلي واستعادة قريبة من 64 MiB وstreaming | PR #39 / PR #32 |
+| SEC-05d | حدود أحجام تصدير واستعادة النسخ واتساقها مع HTTP | `RequestBodySizeLimitMiddleware`, `WorkspaceVaultManager`, `SqliteOfficeDatabase` | حد عام 40 MiB، مرفقات 36 MiB، استعادة 90 MiB؛ سقف تصدير API 64 MiB؛ #39 Content-Length، #44 chunked body فعلي للمرفقات فقط | #39 و#44 مدمجان؛ #44 يثبت رفض attachments chunked فوق 36 MiB، ولا يثبت restore chunked/round-trip قرب 64 MiB؛ #46 يضيف حارس client قبل القراءة | PR #32/#39/#44/#46 |
 | SEC-05e | منع اختيار ملف استعادة سابق نتيجة اكتمال قراءة متأخرة | `BackupRestoreModal`, `PassphraseModal` | اختبارات jsdom لترتيب القراءات والإلغاء والفشل والبايتات المرسلة؛ اختبار متصفح/Windows الفعلي مفتوح | قيد التنفيذ | PR #19 / `ea59c55` |
 | SEC-05f | تحرير بوابة الاستعادة عند فشل حذف الرفع المؤقت | `WorkspaceVaultManager` | حقن فشل الحذف قبل الاستبدال وبعده على Linux وWindows؛ اختبار النظام الفعلي وسياسة تنظيف الملفات والمراجعة مفتوحة | قيد المراجعة | PR #19 / [Issue #23](https://github.com/younestech31/SDC-OPN/issues/23) |
-| SEC-05g | التعامل المتحفظ مع نتيجة استعادة غير مؤكدة في الواجهة | `App.tsx`, `PassphraseModal`, `BackupRestoreModal`, `client.ts` | اختبار رفض اصطناعي واستجابة 2xx ناقصة؛ متصفح فعلي وشبكة ومراجعة مستقلة مفتوحة | قيد المراجعة | PR #19 / [Issue #24](https://github.com/younestech31/SDC-OPN/issues/24) |
+| SEC-05g | التعامل المتحفظ مع نتيجة استعادة غير مؤكدة في الواجهة | `App.tsx`, `PassphraseModal`, `BackupRestoreModal`, `client.ts` | اختبار رفض اصطناعي واستجابة 2xx ناقصة؛ متصفح فعلي وشبكة ومراجعة مستقلة مفتوحة | قيد المراجعة | PR #19 / [Issue #24](https://github.com/younestech31/SDC-OPN/issues/24) |\n| SEC-05h | رفض ملف restore أكبر من الحد قبل قراءته إلى الذاكرة في الواجهة | `BackupRestoreModal.tsx`, `PassphraseModal.tsx`, `backupLimits.ts` | حالات >64 MiB ترفض قبل FileReader، والحد المطابق/اختبارات السباق في الشاشتين | PR #46 مدمج؛ حارس عميل فقط، تحقق الخادم واختبار round-trip كبير ما زالا مطلوبين | PR #46 / `e088cc8` |
 | WIN-01..05 | قبول ويندوز: جهاز نظيف، مثبّت، WebView2، ترقيات، سيناريو كامل | `NotaryPro.Desktop`, `scripts` | قائمة §TEST-STRATEGY-6 | مفتوح | `quality/windows-acceptance` |
 
 ### P1 — محرك الوثائق
@@ -110,3 +110,12 @@
 | UX-DOC-01 | P2 | استوديو الوثائق (مسار مستقل) | `DocumentStudioSection.tsx` | — | مفتوح | — |
 
 **قاعدة الحالة:** «جزئي» تعني أن جزءاً محدداً منفذ ومختبَر، ولا تعني إغلاق المهمة أو قبولها من المستخدم.
+
+
+### تحديث التتبع — PR #42–#46 (8 ديسمبر 2026)
+
+- PR #42 (`2d1b0a0`) مزامن الوثائق عند PR #41؛ أصبح مرجعه متقادماً بعد #44–#46.
+- PR #43 (`834f84d`) زاد تغطية Kestrel المصادقية لـoffice-profile وثلاثة POST إشعارات. لا تُحوّل بقية POST تلقائياً إلى مكتملة.
+- PR #44 (`ea2bbcb`) أرسل جسم JSON chunked حقيقياً لمسار المرفقات وتحقق من 413 عند تجاوز 36 MiB ببایت واحد.
+- PR #45 (`c33a40b`) عطل synthetic UAT seed خارج Development ويشترط opt-in صريحاً داخله.
+- PR #46 (`e088cc85c6f431de64bf8ddcc426010f3d2e58c7`) وضع حارساً للملفات الأكبر من 64 MiB قبل القراءة في الواجهة. CI الحالي [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) أخضر 3/3.
