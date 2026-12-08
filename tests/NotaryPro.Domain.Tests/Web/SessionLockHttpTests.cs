@@ -193,6 +193,37 @@ public sealed class SessionLockHttpTests
             Assert.Contains(auditJson.RootElement.GetProperty("entries").EnumerateArray(),
                 item => item.GetProperty("action").GetString() == "POST /api/settings/office-profile");
 
+            // Exercise additional read-only protected route families through real Kestrel.
+            // Every route must reject a missing/forged bearer token before reaching its handler.
+            // A valid session must pass the gate; downstream 404/validation outcomes are
+            // deliberately not treated as authentication failures for synthetic resources.
+            var additionalProtectedGetPaths = new[]
+            {
+                "/api/settings/office-profile",
+                "/api/audit-log",
+                "/api/notifications?take=5",
+                "/api/templates",
+                $"/api/templates/{missingTemplateId:D}",
+                $"/api/templates/{missingTemplateId:D}/versions",
+                "/api/documents",
+                $"/api/documents/{missingDocumentId:D}/events",
+                $"/api/promoter/batches/{Guid.NewGuid():D}/report"
+            };
+
+            foreach (var path in additionalProtectedGetPaths)
+            {
+                using var anonymousRequest = await client.GetAsync(path, Ct);
+                Assert.Equal(HttpStatusCode.Unauthorized, anonymousRequest.StatusCode);
+
+                using var forgedRequest = await SendProtectedAsync(
+                    client, HttpMethod.Get, path, forgedEndpointToken);
+                Assert.Equal(HttpStatusCode.Unauthorized, forgedRequest.StatusCode);
+
+                using var currentSessionRequest = await SendProtectedAsync(
+                    client, HttpMethod.Get, path, first);
+                Assert.NotEqual(HttpStatusCode.Unauthorized, currentSessionRequest.StatusCode);
+            }
+
             // Lifecycle handlers build their responses and audit while their
             // own runtime remains protected. Exercise real HTTP compatibility.
             const string newKey = "SYN-http-lock-rekeyed-passphrase-2026";
