@@ -49,8 +49,9 @@ export interface LedgerEntryDto {
   postedAtUtcUnixMs: number | null;
   paymentMethod: PaymentMethod | null;
   /** الرصيد السابق ← الحركة ← الرصيد الجديد (posted running balance) */
-  previousBalanceCentimes: number;
-  newBalanceCentimes: number;
+  // null = no continuous running-balance context (filtered/paged server query)
+  previousBalanceCentimes: number | null;
+  newBalanceCentimes: number | null;
 }
 
 export interface OfficeProfileDto {
@@ -74,6 +75,18 @@ export interface AuditLogEntryDto {
 }
 
 export type NotificationSeverity = 'Info' | 'Warning' | 'Critical';
+
+export interface LedgerEntryPageDto {
+  accountCode: AccountCode;
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  totalPendingCount: number;
+  totalPostedCount: number;
+  matchingPostedBalanceCentimes: number;
+  accountPostedBalanceCentimes: number;
+  entries: LedgerEntryDto[];
+}
 
 export interface NotificationDto {
   id: string;

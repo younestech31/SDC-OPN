@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NotaryPro.Application.Abstractions;
+using NotaryPro.Application.Workspace.Models;
 using NotaryPro.Domain.Treasury;
 using NotaryPro.Domain.ValueObjects;
 
@@ -136,6 +137,176 @@ public class SqliteTreasuryLedgerRepository : ITreasuryLedgerRepository
                 counts.FirstOrDefault(item => item.Status == LedgerEntryStatus.PendingEvidence)?.Count ?? 0,
                 counts.FirstOrDefault(item => item.Status == LedgerEntryStatus.Posted)?.Count ?? 0);
         }, cancellationToken);
+
+    public Task<TreasuryLedgerPage> QueryAsync(
+        TreasuryLedgerQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (query.AccountCode != _accountCode)
+            throw new InvalidOperationException($"The {_accountCode} ledger cannot answer a query for {query.AccountCode}.");
+
+        var page = TreasuryLedgerQueryLimits.NormalizePage(query.Page);
+        var pageSize = TreasuryLedgerQueryLimits.NormalizePageSize(query.PageSize);
+        var reference = string.IsNullOrWhiteSpace(query.Reference) ? null : query.Reference.Trim();
+        var isFiltered = reference is not null
+            || query.Status is not null
+            || query.Direction is not null
+            || query.OccurredFrom is not null
+            || query.OccurredTo is not null
+            || query.ExactAmount is not null;
+
+        return _database.WithContextAsync(async (context, token) =>
+        {
+            var accountId = await GetAccountIdAsync(context, token);
+            var scoped = context.LedgerEntries.AsNoTracking()
+                .Where(item => item.TreasuryAccountId == accountId);
+
+            if (query.Status is LedgerEntryStatus status)
+                scoped = scoped.Where(item => item.Status == status);
+            if (query.Direction is LedgerDirection direction)
+                scoped = scoped.Where(item => item.Direction == direction);
+            // occurred_on is persisted as zero-padded "yyyy-MM-dd" text (see
+            // OfficeDbContext), so the converter makes this an ordinal range
+            // compare that still uses the (account, occurred_on) index. Same
+            // pattern as the promoter and reconciliation repositories.
+            if (query.OccurredFrom is DateOnly occurredFrom)
+                scoped = scoped.Where(item => item.OccurredOn >= occurredFrom);
+
+            if (query.OccurredTo is DateOnly occurredTo)
+                scoped = scoped.Where(item => item.OccurredOn <= occurredTo);
+            if (query.ExactAmount is Money amount)
+                scoped = scoped.Where(item => item.AmountCentimes == amount.Centimes);
+            if (reference is not null)
+            {
+                var needle = reference.ToUpperInvariant();
+                scoped = scoped.Where(item =>
+                    (item.Reference != null && item.Reference.ToUpper().Contains(needle))
+                    || (item.EvidenceReference != null && item.EvidenceReference.ToUpper().Contains(needle))
+                    || (item.Notes != null && item.Notes.ToUpper().Contains(needle)));
+            }
+
+            var totalCount = await scoped.CountAsync(token);
+            var records = await scoped
+                .OrderByDescending(item => item.OccurredOn)
+                .ThenByDescending(item => item.RecordedAtUtcUnixMs)
+                .ThenByDescending(item => item.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .ToListAsync(token);
+
+            var statusCounts = await context.LedgerEntries.AsNoTracking()
+                .Where(item => item.TreasuryAccountId == accountId)
+                .GroupBy(item => item.Status)
+                .Select(group => new { Status = group.Key, Count = group.Count() })
+                .ToListAsync(token);
+            var totalPending = statusCounts.FirstOrDefault(item => item.Status == LedgerEntryStatus.PendingEvidence)?.Count ?? 0;
+            var totalPosted = statusCounts.FirstOrDefault(item => item.Status == LedgerEntryStatus.Posted)?.Count ?? 0;
+
+            // Same projection shape as GetPostedBalanceAsync, which is already
+            // exercised against SQLite in CI, so this stays a single SUM.
+            var matchingPostedBalance = await scoped
+                .Where(item => item.Status == LedgerEntryStatus.Posted)
+                .Select(item => item.Direction == LedgerDirection.Receipt
+                    ? item.AmountCentimes
+                    : -item.AmountCentimes)
+                .SumAsync(token);
+            var accountPostedBalance = await context.LedgerEntries.AsNoTracking()
+                .Where(item => item.TreasuryAccountId == accountId
+                    && item.Status == LedgerEntryStatus.Posted)
+                .Select(item => item.Direction == LedgerDirection.Receipt
+                    ? item.AmountCentimes
+                    : -item.AmountCentimes)
+                .SumAsync(token);
+
+            var entries = records.Select(FromRecord).ToArray();
+            var runningBalances = isFiltered
+                ? new Dictionary<Guid, (long Previous, long New)>()
+                : await ComputePageRunningBalancesAsync(
+                    context,
+                    accountId,
+                    entries,
+                    accountPostedBalance,
+                    (page - 1) * pageSize,
+                    token);
+
+            return new TreasuryLedgerPage(
+                _accountCode,
+                page,
+                pageSize,
+                totalCount,
+                totalPending,
+                totalPosted,
+                matchingPostedBalance,
+                accountPostedBalance,
+                entries
+                    .Select(entry => new TreasuryLedgerPageEntry(
+                        entry,
+                        runningBalances.TryGetValue(entry.Id, out var running) ? running.Previous : null,
+                        runningBalances.TryGetValue(entry.Id, out var runningNew) ? runningNew.New : null))
+                    .ToArray());
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Running balances for an unfiltered page. The rows newer than this page
+    /// are re-read (ids only) so the page's opening balance is exact rather than
+    /// guessed; a filtered page has no continuous running-balance context and
+    /// gets none.
+    /// </summary>
+    private static async Task<Dictionary<Guid, (long Previous, long New)>> ComputePageRunningBalancesAsync(
+        OfficeDbContext context,
+        Guid accountId,
+        IReadOnlyList<LedgerEntry> pageEntries,
+        long accountPostedBalance,
+        int skip,
+        CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<Guid, (long Previous, long New)>(pageEntries.Count);
+        if (pageEntries.Count == 0)
+            return result;
+
+        // Take the first `skip` rows (any status) in the exact paging order, then
+        // keep only the posted ones. Filtering by status *before* Take would pick
+        // the newest `skip` posted rows instead, which over-subtracts whenever the
+        // skipped slice contains pending entries and pulls in rows from the page.
+        var newerRows = await context.LedgerEntries.AsNoTracking()
+            .Where(item => item.TreasuryAccountId == accountId)
+            .OrderByDescending(item => item.OccurredOn)
+            .ThenByDescending(item => item.RecordedAtUtcUnixMs)
+            .ThenByDescending(item => item.Id)
+            .Take(skip)
+            .Select(item => new { item.Status, item.Direction, item.AmountCentimes })
+            .ToListAsync(cancellationToken);
+
+        // Start from the whole-account posted balance and undo everything newer
+        // than this page; pending rows never move the balance.
+        var running = accountPostedBalance;
+        foreach (var newer in newerRows)
+        {
+            if (newer.Status != LedgerEntryStatus.Posted)
+                continue;
+
+            running = checked(running - (newer.Direction == LedgerDirection.Receipt
+                ? newer.AmountCentimes
+                : -newer.AmountCentimes));
+        }
+
+        foreach (var entry in pageEntries)
+        {
+            var next = running;
+            if (entry.Status == LedgerEntryStatus.Posted)
+            {
+                running = checked(running - (entry.Direction == LedgerDirection.Receipt
+                    ? entry.Amount.Centimes
+                    : -entry.Amount.Centimes));
+            }
+
+            result[entry.Id] = (running, next);
+        }
+
+        return result;
+    }
 
     public Task<Money> GetPostedBalanceAsync(CancellationToken cancellationToken = default) =>
         _database.WithContextAsync(async (context, token) =>

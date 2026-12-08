@@ -1,3 +1,4 @@
+using NotaryPro.Application.Workspace.Models;
 using NotaryPro.Domain.Treasury;
 using NotaryPro.Domain.ValueObjects;
 
@@ -16,4 +17,13 @@ public interface ITreasuryLedgerRepository
     // Full account history, not the bounded recent-entry display window.
     Task<(int Pending, int Posted)> GetStatusCountsAsync(CancellationToken cancellationToken = default);
     Task<Money> GetPostedBalanceAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Pages through the full account history with optional reference, status,
+    /// direction, date-range and exact-amount filters. This exists because the
+    /// workspace snapshot window cannot reach every pending entry (FIN-R05).
+    /// </summary>
+    Task<TreasuryLedgerPage> QueryAsync(
+        TreasuryLedgerQuery query,
+        CancellationToken cancellationToken = default);
 }

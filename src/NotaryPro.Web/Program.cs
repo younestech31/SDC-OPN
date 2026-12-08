@@ -940,6 +940,64 @@ api.MapDelete("/attachments/{id:guid}", async (
         : Results.NotFound(new ApiErrorResponse("المرفق غير موجود."));
 });
 
+// 1b. Server-side ledger search & paging over the FULL account history (FIN-R05).
+// The workspace snapshot carries only the latest 500 entries per account, while
+// pendingCount covers the whole account; this endpoint is what makes "every
+// pending entry" reachable instead of a hidden 500-row window.
+api.MapGet("/ledger/entries", async (
+    string accountCode,
+    string? reference,
+    string? status,
+    string? direction,
+    string? occurredFrom,
+    string? occurredTo,
+    string? amount,
+    int? page,
+    int? pageSize,
+    SessionBoundWorkspace vault,
+    CancellationToken ct) =>
+{
+    var parsedAccount = WebInputParser.ParseRequiredEnum<TreasuryAccountCode>(accountCode, "الحساب");
+    var query = new NotaryPro.Application.Workspace.Models.TreasuryLedgerQuery(
+        parsedAccount,
+        Reference: string.IsNullOrWhiteSpace(reference) ? null : reference.Trim(),
+        Status: WebInputParser.ParseOptionalEnum<LedgerEntryStatus>(status, "الحالة"),
+        Direction: WebInputParser.ParseOptionalEnum<LedgerDirection>(direction, "اتجاه القيد"),
+        OccurredFrom: WebInputParser.ParseOptionalDate(occurredFrom, "من تاريخ"),
+        OccurredTo: WebInputParser.ParseOptionalDate(occurredTo, "إلى تاريخ"),
+        ExactAmount: string.IsNullOrWhiteSpace(amount) ? null : WebInputParser.ParsePositiveMoney(amount, "المبلغ"),
+        Page: page ?? 1,
+        PageSize: pageSize ?? NotaryPro.Application.Workspace.Models.TreasuryLedgerQueryLimits.DefaultPageSize);
+
+    if (query.OccurredFrom is DateOnly from && query.OccurredTo is DateOnly to && to < from)
+        throw new ArgumentException("تاريخ النهاية لا يجوز أن يسبق تاريخ البداية.");
+
+    var result = await vault.ExecuteWithRuntimeAsync(async (runtime, token) =>
+    {
+        var repository = query.AccountCode == TreasuryAccountCode.OPN
+            ? (ITreasuryLedgerRepository)runtime.OpnLedgerRepository
+            : runtime.SdcLedgerRepository;
+        return await repository.QueryAsync(query, token);
+    }, ct);
+
+    return Results.Ok(new LedgerEntryPageResponse(
+        result.AccountCode.ToString(),
+        result.Page,
+        result.PageSize,
+        result.TotalCount,
+        result.TotalPendingCount,
+        result.TotalPostedCount,
+        result.MatchingPostedBalanceCentimes,
+        result.AccountPostedBalanceCentimes,
+        result.Entries
+            .Select(item => WorkspaceSnapshotBuilder.MapLedgerEntry(
+                item.Entry,
+                result.AccountCode.ToString(),
+                item.PreviousBalanceCentimes,
+                item.NewBalanceCentimes))
+            .ToArray()));
+});
+
 // 1. OPN / SDC Treasury Ledgers
 api.MapPost("/ledger/entries", async (
     RegisterLedgerEntryWebRequest req,

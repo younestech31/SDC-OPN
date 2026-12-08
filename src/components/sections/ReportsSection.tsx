@@ -324,7 +324,9 @@ export const ReportsSection: React.FC<Props> = ({ snapshot, onUpdated, onError }
                         <DzdAmount centimes={e.amountCentimes} />
                       </td>
                       <td className="p-2 border border-slate-300 tabular-nums">
-                        <DzdAmount centimes={e.newBalanceCentimes} />
+                        {e.newBalanceCentimes === null
+                          ? '—'
+                          : <DzdAmount centimes={e.newBalanceCentimes} />}
                       </td>
                       <td className="p-2 border border-slate-300">{e.paymentMethod || '—'}</td>
                       <td className="p-2 border border-slate-300"><CodeValue value={e.reference} /></td>
