@@ -114,6 +114,37 @@ describe('restore file selection races', () => {
     expect((container.querySelector('form button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it.each(['open', 'locked'] as const)('rejects an oversized %s restore before reading and invalidates prior reads', async mode => {
+    await act(async () => root.render(mode === 'open'
+      ? <BackupRestoreModal onClose={vi.fn()} onRestored={vi.fn()} onRestoreUncertain={vi.fn()} />
+      : <PassphraseModal databaseExists onUnlocked={vi.fn()} />));
+    const previous = await selectFile(container, 'SYN-A.db');
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const oversized = new File(['SYN'], 'SYN-large.db');
+    Object.defineProperty(oversized, 'size', { value: 64 * 1024 * 1024 + 1 });
+    Object.defineProperty(input, 'files', { value: [oversized], configurable: true });
+    await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+    expect(ControlledFileReader.pending).toHaveLength(1);
+    await act(async () => previous.succeed('QQ=='));
+    expect(container.textContent).toContain('يتجاوز الحد المسموح به');
+    expect((container.querySelector('button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
+    const restore = vi.spyOn(comptaApi, 'restoreBackup');
+    await submit(container);
+    expect(restore).not.toHaveBeenCalled();
+  });
+
+  it.each(['open', 'locked'] as const)('accepts a file exactly at the %s client size limit for reading', async mode => {
+    await act(async () => root.render(mode === 'open'
+      ? <BackupRestoreModal onClose={vi.fn()} onRestored={vi.fn()} onRestoreUncertain={vi.fn()} />
+      : <PassphraseModal databaseExists onUnlocked={vi.fn()} />));
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(['SYN'], 'SYN-boundary.db');
+    Object.defineProperty(file, 'size', { value: 64 * 1024 * 1024 });
+    Object.defineProperty(input, 'files', { value: [file], configurable: true });
+    await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+    expect(ControlledFileReader.pending).toHaveLength(1);
+  });
+
   it('keeps the latest selection on the locked screen', async () => {
     await act(async () => root.render(<PassphraseModal databaseExists onUnlocked={vi.fn()} />));
     const first = await selectFile(container, 'SYN-A.db');

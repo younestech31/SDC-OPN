@@ -1,4 +1,5 @@
 import { BackupSizeWarning } from './BackupSizeWarning.js';
+import { MAX_RESTORE_BACKUP_BYTES, RESTORE_BACKUP_TOO_LARGE } from '../utils/backupLimits.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { Download, RotateCcw, ShieldAlert, X } from 'lucide-react';
 import { comptaApi, setSessionToken } from '../api/client.js';
@@ -71,6 +72,10 @@ export const BackupRestoreModal: React.FC<BackupRestoreModalProps> = ({ onClose,
     setRestoreFile(null);
     setConfirmRestore(false);
     setError(null);
+    if (file.size > MAX_RESTORE_BACKUP_BYTES) {
+      setError(RESTORE_BACKUP_TOO_LARGE);
+      return;
+    }
     const reader = new FileReader();
     const fail = () => {
       if (selection !== fileSelection.current) return;

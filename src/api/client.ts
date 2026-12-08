@@ -98,7 +98,12 @@ async function request<T>(url: string, options: RequestInit & { silent?: boolean
     const payload = (await res.json().catch(() => ({}))) as ({ error?: string } & T) | null;
     if (bound) ensureCurrentSession(generation);
     if (!res.ok) {
-      const message = payload?.error || `خطأ في الطلب (${res.status})`;
+      // The seed endpoint may be disabled by the server, including in production.
+      // A 404 can also mean an older or mismatched server, so do not claim a
+      // specific configuration as the cause.
+      const message = url === '/api/workspace/seed-synthetic' && res.status === 404
+        ? 'البيانات التجريبية غير متاحة على هذا الخادم. راجع إعداد بيئة الاختبار.'
+        : payload?.error || `خطأ في الطلب (${res.status})`;
       if (isMutation && !quiet) {
         toast.error('تعذّرت العملية', message);
       }

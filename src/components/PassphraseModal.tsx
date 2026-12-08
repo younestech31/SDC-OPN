@@ -1,6 +1,7 @@
 import { BackupSizeWarning } from './BackupSizeWarning.js';
 import { RESTORE_OUTCOME_WARNING } from './restoreOutcomeWarning.js';
 import React, { useEffect, useRef, useState } from 'react';
+import { MAX_RESTORE_BACKUP_BYTES, RESTORE_BACKUP_TOO_LARGE } from '../utils/backupLimits.js';
 import { Lock, RotateCcw, ShieldCheck, Upload } from 'lucide-react';
 import { comptaApi, setSessionToken } from '../api/client.js';
 import type { WorkspaceSnapshotDto } from '../types/compta.js';
@@ -36,6 +37,10 @@ export const PassphraseModal: React.FC<PassphraseModalProps> = ({ databaseExists
     setPassphrase('');
     setConfirmPassphrase('');
     setError(null);
+    if (file.size > MAX_RESTORE_BACKUP_BYTES) {
+      setError(RESTORE_BACKUP_TOO_LARGE);
+      return;
+    }
     const reader = new FileReader();
     const fail = () => {
       if (selection !== fileSelection.current) return;
