@@ -21,7 +21,7 @@
 | CI PR #40 | [#48120680462](https://github.com/younestech31/SDC-OPN/actions/runs/48120680462) — Linux/Windows/React ناجحة 3/3 |
 | CI بعد PR #40 على main | [#48122398448](https://github.com/younestech31/SDC-OPN/actions/runs/48122398448) — مكتمل وناجح 3/3 |
 | CI PR #41 | [#48124986388](https://github.com/younestech31/SDC-OPN/actions/runs/48124986388) — Linux/Windows/React ناجحة 3/3 |
-| CI بعد PR #41 على main | [#48126629337](https://github.com/younestech31/SDC-OPN/actions/runs/48126629337) — قيد التنفيذ عند آخر مراجعة |
+| CI بعد PR #41 على main | [#48126629337](https://github.com/younestech31/SDC-OPN/actions/runs/48126629337) — مكتمل وناجح Linux/Windows/React 3/3 |
 | جرد SEC-02 | `docs/SEC-02-ROUTE-INVENTORY.md` — 60 protected route (15 GET/43 POST/2 DELETE)؛ Kestrel auth coverage للـ15 GET في PR #41 |
 | Schema | v21 |
 | النواة | .NET 10 / ASP.NET Core / SQLite + SQLCipher v4 |
