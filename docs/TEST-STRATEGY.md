@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | Unit | صحة الحسابات والمنطق | `tests/NotaryPro.Domain.Tests/Domain`, `Application` | ✅ |
 | Integration | التكامل بين الخدمات وقاعدة SQLCipher | `tests/NotaryPro.Domain.Tests/Infrastructure` | ✅ |
-| Database | القيود والمشغلات والترقيات 1..20 | `SqliteSchemaMigrationTests` + قيود v16–v19 | ✅ |
+| Database | القيود والمشغلات والترقيات 1..21 | `SqliteSchemaMigrationTests` + ترحيلات v1..v21 | ✅ |
 | Acceptance | سيناريوهات MVP-01..12 + ما بعدها | `Acceptance/MvpAcceptanceScenariosTests` (12) + `NotificationAndDocumentSystemTests` (7) | ✅ **12/12** |
 | Security | الجلسات/Origin/التخمين/النسخ | — | ❌ مفتوح (`SEC-02`,`SEC-05`) |
 | UI | النماذج والإشعارات | vitest `src/__tests__` (24 على PR #19) | ✅ جزئي، ليس اختبار متصفح كامل |
@@ -136,3 +136,16 @@
 ### SEC-02f — ردود جلسة سابقة في الواجهة (PR #19)
 
 فشلت أربع حالات `session-response-race.test.ts` محلياً قبل الإصلاح ثم نجحت سبع حالات: جسم JSON وblob مؤجلان، رد نجاح أو خطأ متأخر، خطأ شبكة، إعادة تعيين الرمز نفسه، واستثناء مسار دورة الحياة. فشل `session-response-ui.test.tsx` أيضاً عند استخدام عميل `649dcfd`: حل رقم 777 الاصطناعي من الاستجابة القديمة محل رقم 200 للجلسة الجديدة، ونجح مع `7023aa2`. هذه جدولة اصطناعية داخل jsdom ولا تختبر شبكة حقيقية، ولا تحسم نافذة ما بعد تحقق العميل أو مسارات دورة الحياة أو الطلبات المعلقة. انظر #25.
+
+
+## 7. اختبارات HTTP وحدود النسخ بعد PR #43–#46
+
+- **PR #43 / SEC-02:** اختبارات Kestrel تضيف forged-token لـoffice-profile، وتغطي missing/forged/valid لمسارات POST إشعارات refresh/read/read-all على Workspace اصطناعي. هذه ليست تغطية شاملة لطلبات POST الـ43.
+- **PR #44 / SEC-05:** `RequestBodySizeLimitKestrelTests` يرسل JSON body فعلياً chunked عبر HTTP/1.1 دون Content-Length لمسار attachment، ويتجاوز حد 36 MiB ببایت واحد. الجلسة صحيحة حتى يختبر HTTP body limit وليس المصادقة. لا يثبت الاستعادة بحجم 64 MiB أو streaming للنسخة.
+- **PR #45 / UAT:** اختبار Kestrel يثبت أن `/api/workspace/seed-synthetic` يعيد 404 في بيئة الإنتاج حتى مع جلسة صحيحة. التنفيذ يشترط Development وإعداد `COMPTA_ENABLE_SYNTHETIC_UAT_SEED=true`.
+- **PR #46 / SEC-05:** اختبارات React تتحقق من رفض ملف restore أكبر من 64 MiB قبل FileReader في النافذتين، ومعالجة سباق اختيار الملف؛ وتتحقق من قبول ملف يساوي حد العميل. لا تمثل فحصاً خادمياً أو round-trip restore.
+- أحدث CI على main: [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) اجتاز Linux .NET/SQLCipher، Windows Full Solution، وReact/Vitest 3/3؛ وتتضمن وظيفة Linux إعداد fixtures تاريخية اصطناعية وفحوص PDF الآلية.
+
+## 8. ما لا يزال غير مثبت
+
+لا يوجد بعد اختبار restore فعلي متكامل قريب من 64 MiB، أو قياس ذاكرة/قرص، أو انقطاع شبكة/طاقة أثناء الاستبدال، أو filesystem failure فعلي على Windows، أو USB، أو تثبيت Windows نظيف. لا يُعد CI على Windows runner قبولاً لجهاز المكتب. تبقى تغطية بقية POST، browser/WebView2 والمراجعة الأمنية المستقلة مفتوحة.
