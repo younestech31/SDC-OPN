@@ -2,7 +2,7 @@
 
 > **المرجع التنفيذي:** [مشروع Linear SDC-OPN — التطوير والتحسين](`https://linear.app/younesrahal/project/sdc-opn-alttwyr-walthsyn-b186fab3428f`).
 > **المصدر البرمجي:** [younestech31/SDC-OPN](https://github.com/younestech31/SDC-OPN), `main`.
-> **آخر HEAD على main:** `4fc4c14` (PR #39 اختبارات Kestrel لحدود الطلب فقط)، Schema v21، 8 ديسمبر 2026. **آخر تغيير وظيفي:** `517da582` (PR #30).
+> **آخر HEAD على main:** `24db8209` (PR #41: اختبارات Kestrel للمصادقة على 15 نمط GET محمياً، دون تغيير التطبيق)، Schema v21، 8 ديسمبر 2026. **آخر تغيير وظيفي:** `517da582` (PR #30).
 
 ## المبدأ
 
@@ -16,9 +16,9 @@
 
 | الترتيب | المرحلة | المهمة/التذكرة | الأولوية | بوابة الخروج |
 | --- | --- | --- | --- | --- |
-| 1 | M8 — تثبيت خط الأساس والمراجع | YOU-102 | P0 | README وBaseline والمتتبع والوثائق متزامنة مع `4fc4c14` وv21 وPR #29–#39 |
-| 2 | M9 — موثوقية النسخ والاستعادة | PR #32 + PR #39 + YOU-103، ثم YOU-96 للقبول الفعلي | P0 | PR #39 مدمج واختبار Kestrel ناجح 3/3 لحدود Content-Length (40/36/90 MiB)؛ المتبقي رفع كامل قرب 64 MiB وstreaming/انقطاع/تنظيف فعلي، ثم Windows/USB وقبول الاستعادة |
-| 3 | M10 — أمن الجلسات ودورة الحياة | YOU-104، YOU-105، YOU-106 | P0 | PR #33 جرد ساكن وPR #34 اختبار Kestrel وPR #35 drift guard وPR #36 مزامنة الوثائق وPR #37 تقليص واجهات الخزينة وPR #38 توسيع Kestrel لفئات catalog/attachments/download/PDF/DELETE/410 وPR #39 اختبار حدود Kestrel كلها مدمجة (CI 3/3 لكل منها)؛ تبقى بقية فئات HTTP/browser والتزامن والمراجعة المستقلة |
+| 1 | M8 — تثبيت خط الأساس والمراجع | YOU-102 | P0 | README وBaseline والمتتبع والوثائق متزامنة مع `24db8209` وv21 وPR #29–#41 |
+| 2 | M9 — موثوقية النسخ والاستعادة | PR #32 + PR #39 + YOU-103، ثم YOU-96 للقبول الفعلي | P0 | PR #39 يثبت Content-Length والرفض المبكر فقط؛ المتبقي body فعلي قرب 64 MiB وchunked transfer وstreaming/انقطاع/تنظيف فعلي، ثم Windows/USB وقبول الاستعادة |
+| 3 | M10 — أمن الجلسات ودورة الحياة | YOU-104، YOU-105، YOU-106 | P0 | PR #41 مدمج وCI 3/3؛ Kestrel يغطي أنماط GET المحمية الـ15 missing/forged/valid. تبقى 43 POST و2 DELETE وexpired/concurrency وbrowser/WebView2 والمراجعة المستقلة |
 | 4 | M11 — توحيد Windows وReact | YOU-107 | P0 | WPF يستضيف React عبر WebView2 ولا توجد واجهة مالية موازية |
 | 5 | M12 — سلامة المال والقبول المالي | YOU-108، YOU-92، YOU-93، YOU-94، YOU-95 | P0 | ثوابت FIN-01..17 وتكامل OPN/SDC مثبتة، والتقارير وسجل الأثر مقبولة |
 | 6 | M13 — الأداء والبحث والترقيم | PR #30 + YOU-109 | P1 | Pagination/search الخادمي مدمج في PR #30؛ المتبقي Benchmarks قابلة لإعادة التشغيل دون تراجع مالي |

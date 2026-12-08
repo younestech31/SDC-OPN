@@ -1,7 +1,7 @@
 # SEC-02 — جرد مسارات HTTP والجلسات ودورة حياة الخزينة
 
 **الحالة:** جرد ساكن أولي لمصدر main، وليس قبولاً أمنياً مستقلاً.  
-**خط الأساس:** تعريفات routes في `Program.cs` دون تغيير وظيفي منذ `517da582`؛ آخر HEAD على main هو `4fc4c14` بعد PR #39 (اختبارات Kestrel لحدود الطلب فقط)، 8 ديسمبر 2026. PR #33 أضاف الجرد، وPR #34 اختبر `GET /api/ledger/entries`، وPR #35 يحرس drift، وPR #37 ضيّق خمسة wrappers إلى internal، وPR #38 وسّع اختبارات Kestrel لفئات إضافية. PR #39 لا يغير مسارات الجلسات أو عددها.  
+**خط الأساس:** تعريفات routes في `Program.cs` دون تغيير وظيفي منذ `517da582`؛ آخر HEAD على `main` هو `24db8209` بعد PR #41 (Kestrel auth tests لكل أنماط GET المحمية الـ15)، 8 ديسمبر 2026. PR #33 أضاف الجرد، وPR #34/#38 اختبرا فئات سابقة، وPR #41 أضاف missing/forged/valid coverage لكل GET محمي. PR #41 اختبار فقط ولا يغير عدد المسارات أو التنفيذ. 
 **المستودع:** https://github.com/younestech31/SDC-OPN  
 **Linear:** M10 / YOU-104.
 
@@ -14,7 +14,7 @@
 | الصفحة الرئيسية / | 1 | تسليم واجهة التطبيق؛ ليست API مالية |
 | مجموع المجموعة المحمية | 60 | 15 GET، و43 POST، و2 DELETE |
 
-الأعداد مستخرجة من تعريفات MapGet/MapPost/MapDelete في Program.cs بعد دمج PR #30 الذي أضاف GET /api/ledger/entries. تحققنا عند HEAD `27aa895` من 60 route (15 GET و43 POST و2 DELETE)، وكل المسارات المعرّفة موجودة في هذا الجرد. PR #35 مدمج ويضيف اختبار CI يثبت وجود مجموعة `/api` المحمية مرة واحدة، ويمنع انحراف 60 route محمياً عن هذا الجرد، كما يثبت أن المسارات العامة/دورة الحياة خارج المجموعة 7 فقط (2 GET و5 POST) وموجودة في الوثيقة. لا يعد هذا الاختبار بديلاً عن HTTP tests للمصادقة على كل endpoint.
+الأعداد مستخرجة من تعريفات MapGet/MapPost/MapDelete في `Program.cs`: 60 route محمياً (15 GET و43 POST و2 DELETE)، و7 مسارات عامة/دورة حياة (2 GET و5 POST). يحرس PR #35 هذا الجرد ساكناً داخل CI. أضاف PR #41 اختبارات Kestrel لكل أنماط GET المحمية الـ15 بحالات missing/forged/valid. لا تمثل هذه الاختبارات تغطية للـ43 POST أو الـ2 DELETE ولا مراجعة مستقلة.
 
 ## 2. مسارات عامة ودورة الحياة
 
@@ -70,7 +70,7 @@
 
 أصبحت هذه الخمس `internal` في PR #37 (CI 3/3)، مع الاحتفاظ بها لاختبارات التجميعة عبر `InternalsVisibleTo`. يستمر HTTP في استخدام `SessionBoundWorkspace` والواجهات المقيدة بالجلسة. لا نحذف wrappers حتى لا نكسر اختبارات lifecycle/restore؛ يبقى فحص أي APIs أخرى عامة وتقييم التهديدات المنفصلة لـ rekey/restore.
 
-اختبارات Kestrel الحالية: `SessionLockHttpTests.cs` تتحقق من missing/forged tokens على catalog وattachments list/content وDELETE للattachments/templates وPDF downloads؛ الجلسة الصحيحة تصل إلى handler ويكون الرد 200/404 بحسب المورد. مسار template render القديم يرجع 410 للجلسة الصحيحة ويظل محمياً ضد token مفقود/مزور. أُضيفت هذه التغطية في PR #38 (CI 3/3)، لكنها لا تمثل تغطية كل route أو browser/network فعلي.
+اختبارات Kestrel الحالية في `SessionLockHttpTests.cs`: جميع أنماط GET المحمية الـ15 مغطاة بحالات missing/forged/valid bearer token؛ ويظل الاختبار يشمل أيضاً PDF، attachment content/list، ledger OPN/SDC، وحالة 410 القديمة. بعض الموارد بمعرفات اصطناعية تعطي 404 مع جلسة صحيحة. PR #41 CI 3/3. لم تُغطَّ بعد 43 POST و2 DELETE كحزمة كاملة، ولا browser/network/WebView2 أو المراجعة المستقلة.
 
 ## 6. نقاط مراجعة مفتوحة
 
