@@ -11,7 +11,7 @@
 ## نقطة الانطلاق
 
 - **مرجع الحالة (ابدأ من هنا):** [خط الأساس](docs/PROJECT-BASELINE.md) — الأرقام المُتحقَّق منها (مخطط v21، الاختبارات، الدمجات، الفجوات).
-- وثائق التنفيذ: [المعمارية](docs/ARCHITECTURE.md) · [المراجعة الأمنية](docs/SECURITY-REVIEW.md) · [الثوابت المالية](docs/FINANCIAL-INVARIANTS.md) · [محرك الوثائق](docs/DOCUMENT-ENGINE.md) · [استراتيجية الاختبار](docs/TEST-STRATEGY.md) · [خريطة التنفيذ](docs/IMPLEMENTATION-ROADMAP.md) · [سجل المتطلبات](docs/REQUIREMENTS-TRACKER.md).
+- وثائق التنفيذ: [المعمارية](docs/ARCHITECTURE.md) · [المراجعة الأمنية](docs/SECURITY-REVIEW.md) · [الثوابت المالية](docs/FINANCIAL-INVARIANTS.md) · [مصفوفة تتبع FIN-01..17](docs/FINANCIAL-TRACEABILITY.md) · [محرك الوثائق](docs/DOCUMENT-ENGINE.md) · [استراتيجية الاختبار](docs/TEST-STRATEGY.md) · [خريطة التنفيذ](docs/IMPLEMENTATION-ROADMAP.md) · [سجل المتطلبات](docs/REQUIREMENTS-TRACKER.md).
 - [حل .NET الموحّد](ComptaOPN.sln) — يضم النواة المحاسبية (`Domain`, `Application`, `Infrastructure`) مع خادم الويب الموحّد **`NotaryPro.Web`** (ASP.NET Core على .NET 10 — الخادم الوحيد لواجهة الويب) وتطبيق سطح المكتب **`NotaryPro.Desktop`** (WPF على .NET 10).
 - [حالة التنفيذ التفصيلية](docs/implementation-status.md) — المنجز والقيود؛ الأرقام الحالية في `PROJECT-BASELINE.md`.
 - [أرشيف الأبحاث](docs/research-archive/README.md).
