@@ -41,6 +41,8 @@ public sealed record UnlockedWorkspaceRuntime(
 
 public sealed class WorkspaceVaultManager : IDisposable
 {
+    // The browser JSON/Base64 restore API accepts at most 64 MiB decoded.
+    private const long MaximumApiBackupBytes = 64L * 1024 * 1024;
     public const int MinimumPassphraseLength = 12;
     private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(8);
 
@@ -274,7 +276,7 @@ public sealed class WorkspaceVaultManager : IDisposable
         var fileName = $"comptaopn-{timestamp}.db.enc";
         var fullPath = Path.Combine(_backupsDirectory, fileName);
 
-        var info = await runtime.Database.CreateEncryptedBackupAsync(fullPath, cancellationToken);
+        var info = await runtime.Database.CreateEncryptedBackupAsync(fullPath, cancellationToken, MaximumApiBackupBytes);
         var bytes = await File.ReadAllBytesAsync(info.FilePath, cancellationToken);
         return new BackupExportResponse(
             FileName: Path.GetFileName(info.FilePath),
