@@ -1,7 +1,7 @@
 # خط الأساس المشروع — SDC-OPN
 
 > **مرجع الحالة الوحيد.** كل وثيقة أخرى تتبع هذا الملف ولا تناقضه.
-> **آخر HEAD على main:** `0cf16c682dcd05edc0e51c558c7fd22d21474525` بعد PR #49 (اختبارات فقط)؛ Schema v21. **آخر تغيير توثيقي:** PR #47؛ **آخر تغيير على سلوك التطبيق:** PR #46، commit `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`. CI لكل PR #47/#48/#49 ناجح 3/3؛ CI على main بعد PR #49 لا يزال جارياً.
+> **آخر HEAD على main:** `89c2a7a556d5c0aa2d8fc30eb73937bbc8a88e55` بعد PR #51 (اختبارات فقط)؛ Schema v21. **آخر تغيير توثيقي:** PR #50؛ **آخر تغيير على سلوك التطبيق:** PR #46، commit `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`. CI للـPRs #47–#51 ناجح 3/3؛ CI على main بعد PR #51 [#48174045762](https://github.com/younestech31/SDC-OPN/actions/runs/48174045762) كان جارياً عند التحديث.
 > **المصدر البرمجي الوحيد:** https://github.com/younestech31/SDC-OPN
 
 ## 1. الهوية والحالة
@@ -11,7 +11,7 @@
 | المنتج | SDC-OPN |
 | المستودع | younestech31/SDC-OPN |
 | الفرع | main |
-| آخر HEAD على main | `0cf16c682dcd05edc0e51c558c7fd22d21474525` — دمج PR #49 بتاريخ 8 ديسمبر 2026؛ اختبارات فقط منذ آخر تغيير على سلوك التطبيق PR #46 |
+| آخر HEAD على main | `89c2a7a556d5c0aa2d8fc30eb73937bbc8a88e55` — دمج PR #51 بتاريخ 8 ديسمبر 2026؛ اختبارات فقط منذ آخر تغيير على سلوك التطبيق PR #46 |
 | CI PR #30 | [#48098113527](https://github.com/younestech31/SDC-OPN/actions/runs/48098113527) — Linux .NET/SQLCipher وWindows وReact: 3/3 ناجحة |
 | CI بعد PR #34 على main | [#48104776924](https://github.com/younestech31/SDC-OPN/actions/runs/48104776924) — مكتمل وناجح 3/3 |
 | CI بعد PR #35 على main | [#48109957867](https://github.com/younestech31/SDC-OPN/actions/runs/48109957867) — مكتمل وناجح 3/3 |
@@ -21,7 +21,7 @@
 | CI PR #40 | [#48120680462](https://github.com/younestech31/SDC-OPN/actions/runs/48120680462) — Linux/Windows/React ناجحة 3/3 |
 | CI بعد PR #40 على main | [#48122398448](https://github.com/younestech31/SDC-OPN/actions/runs/48122398448) — مكتمل وناجح 3/3 |
 | CI PR #41 | [#48124986388](https://github.com/younestech31/SDC-OPN/actions/runs/48124986388) — Linux/Windows/React ناجحة 3/3 |
-| CI بعد PR #49 على main | [#48170155658](https://github.com/younestech31/SDC-OPN/actions/runs/48170155658) — قيد التنفيذ عند تحديث هذا الخط الأساس |
+| CI بعد PR #51 على main | [#48174045762](https://github.com/younestech31/SDC-OPN/actions/runs/48174045762) — قيد التنفيذ عند تحديث هذا الخط الأساس |
 | جرد SEC-02 | `docs/SEC-02-ROUTE-INVENTORY.md` — 60 protected route (15 GET/43 POST/2 DELETE)؛ Kestrel auth coverage للـ15 GET في PR #41 |
 | Schema | v21 |
 | النواة | .NET 10 / ASP.NET Core / SQLite + SQLCipher v4 |
@@ -79,6 +79,9 @@
 | #47 | مدمج — `a5a0959e`؛ CI #48167651563 (3/3) | مزامنة الوثائق المرجعية حتى PR #46؛ دون تغيير مالي أو Schema |
 | #48 | مدمج — `f60d9e3a`؛ CI #48167897730 (3/3) | Kestrel: رفض missing/forged tokens على جميع POST المحمية الـ43؛ لا تنفيذ handlers |
 | #49 | مدمج — `0cf16c68`؛ CI #48168062977 (3/3) | Kestrel: جسم restore chunked حجمه 90 MiB + 1 دون Content-Length يرجع 413 |
+| #50 | مدمج — `1243fb65`؛ CI #48170641905 (3/3) | مصفوفة FIN-01..17 وتصحيح أدلة FIN-R01 والفجوات M12؛ وثائق فقط |
+| #51 | مدمج — `89c2a7a5`؛ CI #48172527136 (3/3) | اختبار تقرير عزل OPN/SDC واختبار SQL يثبت immutability لمبلغ أصل الوديعة |
+| #51 | مدمج — `89c2a7a5`؛ CI #48172527136 (3/3) | اختبارات تقرير مطبوع تعزل OPN عن SDC، واختبار SQLite يمنع تعديل أصل الوديعة بعد ربط مصدر القبض |
 
 PR #20–#25 ليست PRs مدمجة؛ هذه أرقام Issues أمنية مفتوحة. الإشارات التاريخية إلى PR #30/#31 والالتزام 12819950 في سياق DepositNet تخص مستودع ComptaOPN السابق، ولا تصف PRs الحالية في SDC-OPN.
 
@@ -140,6 +143,25 @@ HEAD الحالي `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، Schema v21. أح�
 - CI الخاص بالـPRs الثلاثة 47–49 ناجح 3/3 لكل منها. تشغيل main بعد PR #49 [48170155658](https://github.com/younestech31/SDC-OPN/actions/runs/48170155658) كان جارياً عند تحديث هذا الملف.
 
 
+## مصالحة بعد PR #50 — 8 ديسمبر 2026
+
+- main عند `1243fb6543ce2e78322d825b3a328a4df2990244`؛ 191 commit و44 PR مدمجة (#1–#19 و#26–#50)، Schema v21.
+- PR #50 أضاف مصفوفة FIN-01..17 في `docs/FINANCIAL-TRACEABILITY.md`، وصحح وصف FIN-R01 من «مكتمل شامل» إلى مراجعة أدلة جزئية مع فجوات محددة لـFIN-04 وFIN-10 وFIN-15. لم يغيّر التطبيق أو Schema.
+- آخر تغيير على سلوك التطبيق ما زال PR #46؛ PR #47/#50 وثائق، و#48/#49 اختبارات.
+- CI للـPR #47–#50 أخضر 3/3 لكل PR؛ CI الرئيسي بعد PR #50 [#48172591351](https://github.com/younestech31/SDC-OPN/actions/runs/48172591351) قيد التنفيذ عند إعداد هذا التحديث.
+
+
+## تحديث الأدلة بعد PR #51 — 8 ديسمبر 2026
+
+- PR #51 مدمج بالالتزام `89c2a7a5` (اختبارات فقط؛ لا تغيير في التطبيق أو Schema).
+- اختبار React `reports-account-isolation.test.tsx` يزرع مرجعاً وإثباتاً اصطناعيين مختلفين لكل حساب ويتحقق أن تقرير OPN لا يعرض بيانات SDC والعكس.
+- `OfficeDepositTests.SdcDeposit_RequiresExactPostedReceipt_AndPreventsReceiptReuse` يحاول تعديل `original_amount_centimes` مباشرة في SQLite بعد ربط مصدر قبض SDC؛ يثبت أن trigger يرفض UPDATE وأن القيمة تبقى كما هي.
+- CI PR #51 [48172527136](https://github.com/younestech31/SDC-OPN/actions/runs/48172527136) ناجح 3/3. CI على main بعد PR #51 [48174045762](https://github.com/younestech31/SDC-OPN/actions/runs/48174045762) كان جارياً.
+
+
+## تحديث M12 بعد PR #51
+
+أضيف اختبار تقرير سلبي لمخرجات OPN وSDC ببيانات اصطناعية مميزة، واختبار SQL مباشر يمنع تعديل `original_amount_centimes` بعد ربط مصدر القبض. أصبح FIN-04 وFIN-15 مدعومين باختبارات رجوع، لكن القبول البصري اليدوي للتقارير وقرار FIN-10 حول تعدد العمليات وموافقة المكتب والمراجعة المستقلة ما زالت مفتوحة. هذا لا يغلق M12.
 ## تحديث بعد PR #56 — 9 ديسمبر 2026
 
 - PR #56 من فرع `arena/21aa8215-sdc-opn` على `5fc7ab8` يضيف اختبارات M9 للانقطاع وأخطاء filesystem وقياسات ذاكرة/قرص؛ لا يغيّر كود الإنتاج أو المخطط أو الاعتمادات.
