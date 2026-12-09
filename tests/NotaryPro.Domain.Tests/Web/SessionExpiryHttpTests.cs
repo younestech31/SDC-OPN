@@ -46,9 +46,12 @@ public sealed class SessionExpiryHttpTests
             start.Environment["Logging__LogLevel__Default"] = "Information";
             start.Environment["COMPTA_DB_PATH"] = Path.Combine(root, "office.db");
             start.Environment["COMPTA_BACKUP_DIR"] = Path.Combine(root, "backups");
-            // A four-second idle window makes expiry observable without waiting
-            // for the production 8-hour default; every request slides it.
-            start.Environment[SessionLifetimeConfiguration.VariableName] = "00:00:04";
+            // A ten-second idle window makes expiry observable without waiting
+            // for the production 8-hour default; it must absorb the init
+            // response's own snapshot work (expiry starts at token issue, but
+            // the response is built afterwards) on slower CI runners. Every
+            // request slides the window.
+            start.Environment[SessionLifetimeConfiguration.VariableName] = "00:00:10";
             server = Process.Start(start) ?? throw new InvalidOperationException("Synthetic HTTP server did not start.");
             var listening = new TaskCompletionSource<Uri>(TaskCreationOptions.RunContinuationsAsynchronously);
             stdout = Task.Run(async () =>
@@ -84,9 +87,9 @@ public sealed class SessionExpiryHttpTests
             using var freshProfile = await SendAsync(client, HttpMethod.Post, "/api/settings/office-profile", token, profile);
             Assert.Equal(HttpStatusCode.OK, freshProfile.StatusCode);
 
-            // Idle past the renewed four-second window: the very same
+            // Idle past the renewed ten-second window: the very same
             // server-issued token now stops at the endpoint filter.
-            await Task.Delay(TimeSpan.FromSeconds(7), Ct);
+            await Task.Delay(TimeSpan.FromSeconds(14), Ct);
             using var expiredWorkspace = await SendAsync(client, HttpMethod.Get, "/api/workspace", token);
             Assert.Equal(HttpStatusCode.Unauthorized, expiredWorkspace.StatusCode);
             using var expiredProfile = await SendAsync(client, HttpMethod.Post, "/api/settings/office-profile", token, profile);

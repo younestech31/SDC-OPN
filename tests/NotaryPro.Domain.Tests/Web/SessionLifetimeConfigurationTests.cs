@@ -20,7 +20,7 @@ public sealed class SessionLifetimeConfigurationTests
     }
 
     [Theory]
-    [InlineData("00:00:04", 4)]
+    [InlineData("00:04:00", 4)]
     [InlineData("00:15:00", 15)]
     [InlineData("00:08:00", 8)]
     public void PositiveTimeSpans_AreParsed(string configured, int expectedMinutes)
