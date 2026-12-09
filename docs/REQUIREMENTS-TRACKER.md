@@ -123,7 +123,8 @@
 - PR #46 (`e088cc85c6f431de64bf8ddcc426010f3d2e58c7`) وضع حارساً للملفات الأكبر من 64 MiB قبل القراءة في الواجهة. CI الحالي [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) أخضر 3/3.
 
 
-| SEC-02k | رفض الجلسة المفقودة والمزورة على جميع POST المحمية الـ43 عبر Kestrel | `SessionLockHttpTests.cs` | لكل path: missing token =>401 وforged token =>401؛ لا يصل الاختبار إلى handler ولا يختبر valid-path لجميع endpoints | PR #48 مدمج؛ CI 3/3؛ تبقى valid-path/success behavior للhandlers بحسب المخاطر، browser/WebView2 وexpiry/concurrency | PR #48 / `f60d9e3` |
+| SEC-02k | رفض الجلسة المفقودة والمزورة على جميع POST المحمية الـ43 عبر Kestrel | `SessionLockHttpTests.cs` | لكل path: missing token =>401 وforged token =>401؛ لا يصل الاختبار إلى handler ولا يختبر valid-path لجميع endpoints | PR #48 مدمج؛ CI 3/3؛ valid-path مكتمل منذ #55 وexpiry منذ #57، تبقى browser/WebView2 | PR #48 / `f60d9e3` |
+| SEC-02l | إثبات انتهاء الجلسة عبر predicate المرشح ونافذة التمرير واختبار Kestrel حقيقي | `SessionLifetimeConfiguration.cs`, `SessionLifetimeConfigurationTests.cs`, `SessionExpiryPolicyTests.cs`, `SessionExpiryHttpTests.cs` | `COMPTA_SESSION_TTL` قابل للضبط بافتراضي8 ساعات وفشل إقلاع على قيمة فاسدة؛ الجلسة المنتهية تُرفض عند حدّها ويظهر `isUnlocked=false`؛ استخدام نشط يجديد المهلة؛ unlock يبدّل الرمز ويبقى القديم مرفوضاً | PR #57؛ CI أخضر 3/3 على `f415786` ([48295692268](https://github.com/younestech31/SDC-OPN/actions/runs/48295692268))؛ تبقى browser/WebView2 والمراجعة المستقلة | PR #57 |
 
 ### تحديث M12 / FIN-R01 — 8 ديسمبر 2026
 
