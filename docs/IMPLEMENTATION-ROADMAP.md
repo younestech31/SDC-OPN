@@ -2,7 +2,7 @@
 
 > **المرجع التنفيذي:** [مشروع Linear SDC-OPN — التطوير والتحسين](`https://linear.app/younesrahal/project/sdc-opn-alttwyr-walthsyn-b186fab3428f`).
 > **المصدر البرمجي:** [younestech31/SDC-OPN](https://github.com/younestech31/SDC-OPN), `main`.
-> **آخر HEAD على main:** `89c2a7a556d5c0aa2d8fc30eb73937bbc8a88e55` بعد PR #51، Schema v21، 8 ديسمبر 2026. CI لكل PR #47–#51 ناجح 3/3؛ CI على main بعد #51 [#48174045762](https://github.com/younestech31/SDC-OPN/actions/runs/48174045762) قيد التنفيذ. 192 commit و45 PR مدمجة متاحة.
+> **آخر HEAD على main:** `dbcb742a515656cf5fb43c8c6c18da1df467fe0d` بعد PR #54، Schema v21، 9 ديسمبر 2026. CI على main بعد #54 [#48339428088](https://github.com/younestech31/SDC-OPN/actions/runs/48339428088) ناجح Linux/Windows/React 3/3. 200 commit و53 PR مدمجة متاحة.
 
 ## المبدأ
 
@@ -17,7 +17,7 @@
 | الترتيب | المرحلة | المهمة/التذكرة | الأولوية | بوابة الخروج |
 | --- | --- | --- | --- | --- |
 | 1 | M8 — تثبيت خط الأساس والمراجع | YOU-117 (بعد YOU-102 التاريخية) | P0 | كل وثائق المرجع وLinear تعكس `e088cc8` وSchema v21 وPR #42–#46 وCI #48161994480 |
-| 2 | M9 — موثوقية النسخ والاستعادة | PR #32/#39/#44/#46/#49/#52/#56 + YOU-103 وYOU-96 | P0 | #52 يثبت round-trip لنسخة ~60 MiB (حد 64 MiB)، و#56 يثبت بقايا الانقطاع غير المعرقلة وأخطاء filesystem (قفل الوجهة/المصدر، WAL sidecar مزروع، رفض overwrite، إلغاء مسبق) وقياسات ذاكرة/قرص لقاعدة ~32 MiB؛ المتبقي streaming للتصدير، USB فعلي، وقبول جهاز نظيف |
+| 2 | M9 — موثوقية النسخ والاستعادة | PR #32/#39/#44/#46/#49/#52/#53/#56 + YOU-103 وYOU-96 | P0 | #52 يثبت round-trip لنسخة ~60 MiB (حد 64 MiB)، و#56 يثبت بقايا الانقطاع غير المعرقلة وأخطاء filesystem (قفل الوجهة/المصدر، WAL sidecar مزروع، رفض overwrite، إلغاء مسبق) وقياسات ذاكرة/قرص لقاعدة ~32 MiB؛ المتبقي streaming للتصدير، USB فعلي، وقبول جهاز نظيف |
 | 3 | M10 — أمن الجلسات ودورة الحياة | YOU-104، YOU-105، YOU-106 | P0 | #41/#38 تغطي GET الـ15 وDELETE الاثنين، #48 رفض missing/forged لكل POST الـ43، #55 valid-token لكل POST، #57 يثبت انتهاء الجلسة (predicate المرشح، نافذة التمرير، Kestrel مع `COMPTA_SESSION_TTL`)؛ تبقى browser/WebView2 والمراجعة المستقلة وYOU-105 (WAL/SHM) وYOU-106 (أخطاء API) |
 | 4 | M11 — توحيد Windows وReact | YOU-107 | P0 | WPF يستضيف React عبر WebView2 ولا توجد واجهة مالية موازية |
 | 5 | M12 — سلامة المال والقبول المالي | YOU-72، YOU-108، YOU-92، YOU-93، YOU-94، YOU-95 | P0 | PR #51 أضاف اختباراً سلبياً لتقارير OPN/SDC واختباراً مباشراً لثبات أصل الوديعة؛ المتبقي قرار FIN-10 عبر العمليات، اعتماد إجراءات المكتب، مراجعة مستقلة وقبول التقارير/سجل الأثر بشرياً |
@@ -93,3 +93,13 @@ PR #56 يضيف اختبارين جديدين بلا تغيير في كود ال
 ## تحديث M10 — PR #57 — 9 ديسمبر 2026
 
 PR #57 يجعل مدة جلسة الخمول قابلة للضبط عبر `COMPTA_SESSION_TTL` (الافتراضي8 ساعات كما روجعت، وقيمة غير صالحة أو غير موجبة توقف الإقلاع برسالة تسمّي المتغيّر) ويثبت انتهاء الجلسة على ثلاث طبقات: predicate المرشح `SessionBoundWorkspace.ValidateSessionTokenAsync` يرجع false عند حدّ الانتهاء تماماً ويعلن `databaseExists=true, isUnlocked=false`، والاستخدام النشط يجدد المهلة فتبقى الجلسة حية عند +14 ساعة وتموت حصراً عند حدها المجدّد (`SessionExpiryPolicyTests` بساعة قابلة للضبط)، واختبار Kestrel حقيقي `SessionExpiryHttpTests` يثبت أن رمز الخادم المُصدر يعبر مبدئياً ثم يُرفض بـ401 بعد المهلة على GET وPOST ويُستبدل برمز جديد من unlock يعبر بينما القديم يبقى مرفوضاً. تغطية valid-token للـ43 POST مكتملة منذ #55 وGET الـ15 وDELETE الاثنين منذ #41/#38. CI أخضر 3/3 على `f415786` ([48295692268](https://github.com/younestech31/SDC-OPN/actions/runs/48295692268)). تبقى M10 In Progress: browser/WebView2 والمراجعة المستقلة (بوابات بشرية)، وYOU-105 وYOU-106 في تذاكرهما.
+
+## تحديث بعد PR #52–#55 و#58–#59 — 9 ديسمبر 2026
+
+- **#52** (`4fade79`): إثبات round-trip لاستعادة نسخة مشفّرة قرب حد 64 MiB مع قياس الحمولة والذاكرة ([48173317763](https://github.com/younestech31/SDC-OPN/actions/runs/48173317763)) — M9.
+- **#53** (`421c7c3`): جعل رفض جسم chunked الكبير حتمياً على Windows عبر TCP HTTP/1.1 حقيقي بدل توقيت HttpClient ([48173904411](https://github.com/younestech31/SDC-OPN/actions/runs/48173904411)) — M9.
+- **#54** (`dbcb742`): مزامنة README ووثائق المرجع بعد #50/#51 وتوثيق دليلي FIN-04/FIN-15 من #51 ([48339428088](https://github.com/younestech31/SDC-OPN/actions/runs/48339428088)) — M8.
+- **#55** (`5fc7ab8`): تغطية valid-token لكل POST المحمية الـ43 عبر Kestrel مكملةً #48 (missing/forged) ([48175242551](https://github.com/younestech31/SDC-OPN/actions/runs/48175242551)) — M10.
+- **#58** (`dc1d3c6`): تصحيح أعداد حالات اختبار M10 إلى 16 حالة عبر 9 طرق في الوثائق ([48303962990](https://github.com/younestech31/SDC-OPN/actions/runs/48303962990)).
+- **#59** (`f8b5280`): فتح PR لفرع الجلسة؛ محتواه كان مدمجاً بالفعل عبر #56/#57/#58 — no-op ([48336289142](https://github.com/younestech31/SDC-OPN/actions/runs/48336289142)).
+- كل هذه الدمجات أخضر CI 3/3؛ M9 وM10 تبقيان In Progress حسب بواباتهما، وM8 متابعة تحديث الوثائق.

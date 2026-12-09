@@ -1,7 +1,7 @@
 # خط الأساس المشروع — SDC-OPN
 
 > **مرجع الحالة الوحيد.** كل وثيقة أخرى تتبع هذا الملف ولا تناقضه.
-> **آخر HEAD على main:** `89c2a7a556d5c0aa2d8fc30eb73937bbc8a88e55` بعد PR #51 (اختبارات فقط)؛ Schema v21. **آخر تغيير توثيقي:** PR #50؛ **آخر تغيير على سلوك التطبيق:** PR #46، commit `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`. CI للـPRs #47–#51 ناجح 3/3؛ CI على main بعد PR #51 [#48174045762](https://github.com/younestech31/SDC-OPN/actions/runs/48174045762) كان جارياً عند التحديث.
+> **آخر HEAD على main:** `dbcb742a515656cf5fb43c8c6c18da1df467fe0d` بعد PR #54؛ Schema v21. **آخر تغيير توثيقي:** PR #54؛ **آخر تغيير على سلوك التطبيق:** PR #57، commit `a36ac496ea3a49f104f3d0ee4deebe07931c7abc` (إضافة `COMPTA_SESSION_TTL` بلا تغيير للافتراضي 8 ساعات). CI على main بعد PR #54 [#48339428088](https://github.com/younestech31/SDC-OPN/actions/runs/48339428088) ناجح 3/3.
 > **المصدر البرمجي الوحيد:** https://github.com/younestech31/SDC-OPN
 
 ## 1. الهوية والحالة
@@ -11,7 +11,7 @@
 | المنتج | SDC-OPN |
 | المستودع | younestech31/SDC-OPN |
 | الفرع | main |
-| آخر HEAD على main | `89c2a7a556d5c0aa2d8fc30eb73937bbc8a88e55` — دمج PR #51 بتاريخ 8 ديسمبر 2026؛ اختبارات فقط منذ آخر تغيير على سلوك التطبيق PR #46 |
+| آخر HEAD على main | `dbcb742a515656cf5fb43c8c6c18da1df467fe0d` — دمج PR #54 بتاريخ 9 ديسمبر 2026؛ آخر تغيير على سلوك التطبيق PR #57 |
 | CI PR #30 | [#48098113527](https://github.com/younestech31/SDC-OPN/actions/runs/48098113527) — Linux .NET/SQLCipher وWindows وReact: 3/3 ناجحة |
 | CI بعد PR #34 على main | [#48104776924](https://github.com/younestech31/SDC-OPN/actions/runs/48104776924) — مكتمل وناجح 3/3 |
 | CI بعد PR #35 على main | [#48109957867](https://github.com/younestech31/SDC-OPN/actions/runs/48109957867) — مكتمل وناجح 3/3 |
@@ -21,7 +21,7 @@
 | CI PR #40 | [#48120680462](https://github.com/younestech31/SDC-OPN/actions/runs/48120680462) — Linux/Windows/React ناجحة 3/3 |
 | CI بعد PR #40 على main | [#48122398448](https://github.com/younestech31/SDC-OPN/actions/runs/48122398448) — مكتمل وناجح 3/3 |
 | CI PR #41 | [#48124986388](https://github.com/younestech31/SDC-OPN/actions/runs/48124986388) — Linux/Windows/React ناجحة 3/3 |
-| CI بعد PR #51 على main | [#48174045762](https://github.com/younestech31/SDC-OPN/actions/runs/48174045762) — قيد التنفيذ عند تحديث هذا الخط الأساس |
+| CI بعد PR #54 على main | [#48339428088](https://github.com/younestech31/SDC-OPN/actions/runs/48339428088) — ناجح Linux/Windows/React 3/3 |
 | جرد SEC-02 | `docs/SEC-02-ROUTE-INVENTORY.md` — 60 protected route (15 GET/43 POST/2 DELETE)؛ Kestrel auth coverage للـ15 GET في PR #41 |
 | Schema | v21 |
 | النواة | .NET 10 / ASP.NET Core / SQLite + SQLCipher v4 |
@@ -82,6 +82,14 @@
 | #50 | مدمج — `1243fb65`؛ CI #48170641905 (3/3) | مصفوفة FIN-01..17 وتصحيح أدلة FIN-R01 والفجوات M12؛ وثائق فقط |
 | #51 | مدمج — `89c2a7a5`؛ CI #48172527136 (3/3) | اختبار تقرير عزل OPN/SDC واختبار SQL يثبت immutability لمبلغ أصل الوديعة |
 | #51 | مدمج — `89c2a7a5`؛ CI #48172527136 (3/3) | اختبارات تقرير مطبوع تعزل OPN عن SDC، واختبار SQLite يمنع تعديل أصل الوديعة بعد ربط مصدر القبض |
+| #52 | مدمج — `4fade79`؛ CI #48173317763 (3/3) | استعادة round-trip لنسخة قرب 64 MiB مع قياس الحمولة والذاكرة |
+| #53 | مدمج — `421c7c3`؛ CI #48173904411 (3/3) | حتمية رفض chunked الكبير على Windows عبر TCP HTTP/1.1 حقيقي |
+| #54 | مدمج — `dbcb742`؛ CI #48339428088 (3/3) | مزامنة وثائق المرجع بعد #50/#51 وتوثيق دليلي FIN-04/FIN-15 |
+| #55 | مدمج — `5fc7ab8`؛ CI #48175242551 (3/3) | Kestrel: valid-token لا يُرفض لجميع POST المحمية الـ43 |
+| #56 | مدمج — `c1b0526`؛ CI #48284761133 (3/3) | اختبارات انقطاع النسخ وأخطاء filesystem وقياسات ذاكرة/قرص |
+| #57 | مدمج — `a36ac49`؛ CI #48299618440 (3/3) | `COMPTA_SESSION_TTL` قابل للضبط + اختبارات انتهاء الجلسة (وحدة وKestrel) |
+| #58 | مدمج — `dc1d3c6`؛ CI #48303962990 (3/3) | تصحيح أعداد حالات اختبار M10 في الوثائق |
+| #59 | مدمج — `f8b5280`؛ CI #48336289142 (3/3) | فتح PR لفرع الجلسة؛ محتوى مدمج مسبقاً (no-op) |
 
 PR #20–#25 ليست PRs مدمجة؛ هذه أرقام Issues أمنية مفتوحة. الإشارات التاريخية إلى PR #30/#31 والالتزام 12819950 في سياق DepositNet تخص مستودع ComptaOPN السابق، ولا تصف PRs الحالية في SDC-OPN.
 
