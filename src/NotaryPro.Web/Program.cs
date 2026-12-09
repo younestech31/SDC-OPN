@@ -83,7 +83,12 @@ var backupDir = string.IsNullOrWhiteSpace(configuredBackupDir)
     ? Path.Combine(Path.GetDirectoryName(dbPath) ?? Path.Combine(repoRoot, "data"), "backups")
     : Path.GetFullPath(configuredBackupDir);
 
-builder.Services.AddSingleton(_ => new WorkspaceVaultManager(dbPath, backupDir));
+// SEC-02: session idle lifetime. COMPTA_SESSION_TTL overrides the reviewed
+// 8-hour default (e.g. "00:15:00"); invalid values fail startup loudly
+// instead of silently changing session policy.
+var sessionLifetime = SessionLifetimeConfiguration.Resolve(
+    Environment.GetEnvironmentVariable(SessionLifetimeConfiguration.VariableName));
+builder.Services.AddSingleton(_ => new WorkspaceVaultManager(dbPath, backupDir, sessionLifetime: sessionLifetime));
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped(sp =>
 {

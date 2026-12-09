@@ -7,6 +7,7 @@ using NotaryPro.Application.Workspace;
 using NotaryPro.Infrastructure.Clock;
 using NotaryPro.Infrastructure.Persistence;
 using NotaryPro.Web.Contracts;
+using NotaryPro.Web.Hosting;
 
 namespace NotaryPro.Web.Services;
 
@@ -44,12 +45,12 @@ public sealed class WorkspaceVaultManager : IDisposable
     // The browser JSON/Base64 restore API accepts at most 64 MiB decoded.
     private const long MaximumApiBackupBytes = 64L * 1024 * 1024;
     public const int MinimumPassphraseLength = 12;
-    private static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(8);
 
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
     private readonly string _databasePath;
     private readonly string _backupsDirectory;
     private readonly IClock _clock;
+    private readonly TimeSpan _sessionLifetime;
     private readonly Action<string> _deleteTemporaryUpload;
 
     private UnlockedWorkspaceRuntime? _activeRuntime;
@@ -61,8 +62,9 @@ public sealed class WorkspaceVaultManager : IDisposable
     public WorkspaceVaultManager(
         string databasePath,
         string backupsDirectory,
-        IClock? clock = null)
-        : this(databasePath, backupsDirectory, clock, File.Delete)
+        IClock? clock = null,
+        TimeSpan? sessionLifetime = null)
+        : this(databasePath, backupsDirectory, clock, File.Delete, sessionLifetime)
     {
     }
 
@@ -71,7 +73,8 @@ public sealed class WorkspaceVaultManager : IDisposable
         string databasePath,
         string backupsDirectory,
         IClock? clock,
-        Action<string> deleteTemporaryUpload)
+        Action<string> deleteTemporaryUpload,
+        TimeSpan? sessionLifetime = null)
     {
         ArgumentNullException.ThrowIfNull(deleteTemporaryUpload);
         _deleteTemporaryUpload = deleteTemporaryUpload;
@@ -83,6 +86,7 @@ public sealed class WorkspaceVaultManager : IDisposable
         _databasePath = Path.GetFullPath(databasePath);
         _backupsDirectory = Path.GetFullPath(backupsDirectory);
         _clock = clock ?? new SystemClock();
+        _sessionLifetime = sessionLifetime ?? SessionLifetimeConfiguration.Default;
 
         var dbDir = Path.GetDirectoryName(_databasePath);
         if (!string.IsNullOrWhiteSpace(dbDir))
@@ -115,7 +119,7 @@ public sealed class WorkspaceVaultManager : IDisposable
         if (!CryptographicOperations.FixedTimeEquals(expectedHash, actualHash))
             return false;
 
-        _sessionExpiresAtUtc = _clock.UtcNow.Add(SessionLifetime);
+        _sessionExpiresAtUtc = _clock.UtcNow.Add(_sessionLifetime);
         return true;
     }
 
@@ -419,7 +423,7 @@ public sealed class WorkspaceVaultManager : IDisposable
         var randomBytes = RandomNumberGenerator.GetBytes(32);
         var token = Convert.ToHexStringLower(randomBytes);
         _sessionTokenSha256 = SHA256.HashData(Encoding.UTF8.GetBytes(token));
-        _sessionExpiresAtUtc = _clock.UtcNow.Add(SessionLifetime);
+        _sessionExpiresAtUtc = _clock.UtcNow.Add(_sessionLifetime);
         return token;
     }
 
