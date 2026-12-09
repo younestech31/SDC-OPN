@@ -48,7 +48,7 @@
 | SEC-02h | عدم تصدير أغلفة تشغيل الخزينة التي لا تتحقق من جلسة HTTP كواجهات عامة | `WorkspaceVaultManager.cs`, `WorkspaceVaultApiVisibilityTests.cs` | خمس واجهات compatibility أصبحت internal؛ اختبار انعكاسي يمنع رجوعها إلى public؛ واجهات session-bound تبقى المسار التشغيلي لـHTTP | PR #37 مدمج؛ CI #48110472422 ناجح 3/3 | PR #37 |
 | SEC-02i | تغطية مصادقة Kestrel لمسارات GET المحمية كافة | `SessionLockHttpTests.cs` | لكل أنماط GET الـ15: missing/forged =>401؛ valid token يعبر البوابة إلى handler والنتيجة المتوقعة | PR #41 مدمج؛ لا يغطي POST handlers على نطاق شامل؛ مسارا DELETE لهما اختبارات missing/forged/valid في PR #38، ولا يغطي browser/WebView2 | PR #41 |
 | SEC-02j | توسيع اختبارات Kestrel لمجموعة POST الإشعارات وoffice-profile | `SessionLockHttpTests.cs` | office-profile: missing/forged/valid؛ notifications refresh/read/read-all: missing/forged/valid على workspace اصطناعي | PR #43 مدمج؛ تغطية جزئية فقط، بقية POST الـ43 تحتاج جرد واختبارات | PR #43 / `834f84d` |
-| SEC-05 | تحقق النسخ/الاستعادة: سلامة الوجهة، مخطط قديم، انقطاع وجهاز نظيف | `SqliteBackupRestoreService`, `WorkspaceVaultManager` | اختبارات PR #8 و#19 مدمجة؛ القبول التشغيلي (Windows نظيف، انقطاع، القيود والمحفزات) مفتوح | جزئي (مدمج) | PR #8؛ PR #19 (`88ac61d`) |
+| SEC-05 | تحقق النسخ/الاستعادة: سلامة الوجهة، مخطط قديم، انقطاع وجهاز نظيف | `SqliteBackupRestoreService`, `WorkspaceVaultManager`, `BackupInterruptionAndFilesystemTests`, `BackupResourceMeasurementTests` | اختبارات PR #8 و#19 مدمجة؛ #52 round-trip ~60 MiB؛ #56 يثبت الانقطاع وأخطاء filesystem وقياسات ذاكرة/قرص على Linux وWindows؛ القبول التشغيلي (Windows نظيف، USB فعلي، streaming للتصدير) مفتوح | جزئي (مدمج) | PR #8؛ PR #19 (`88ac61d`)؛ PR #56 (`54eb3b9`) |
 | SEC-06 | نظام المرفقات — الخلفية (تخزين مشفّر/تحقق/ربط/نسخ تلقائي) | `attachments` v20 + `AttachmentValidator` + endpoints | `AttachmentSystemTests` + اختبارات مخطط v20 | مكتمل (خلفية) | PR #10 |
 | SEC-06b | واجهة رفع/تنزيل المرفقات (وحدة الملفات — لوحات بقية الوحدات تالية) | `AttachmentPanel.tsx` + client | 5 حقائق vitest | مكتمل (واجهة الملفات) | PR #11 / `ec19fb9` |
 | SEC-08 | فحص تسرّب عبارات ومحتوى في عينة نسخة مشفرة | `SqliteBackupRestoreService` | فحص بايتات اصطناعية محدودة، ليس برهاناً شاملاً | جزئي | PR #9 / `a5cb0af` |
@@ -133,3 +133,9 @@
 ### تحديث M9 — PR #49
 
 اختبار Kestrel يرسل جسم restore حجمه 90 MiB + 1 باستخدام HTTP/1.1 chunked دون Content-Length ويتوقع 413. يثبت هذا تطبيق الحد الفعلي للجسم، ولا يثبت استعادة نسخة سليمة بحجم 64 MiB أو streaming/USB/Windows failure acceptance.
+
+### تحديث M9 — PR #56 — 9 ديسمبر 2026
+
+- `BackupInterruptionAndFilesystemTests.cs`: بقايا `.partial`/`.restore-partial` وجانبياتها من عملية منتهية تبقى بائتة ولا تعترض نسخاً أو استعادة لاحقة (تخطيط `media/` ← `workspace/`)؛ قفل الوجهة أو المصدر بـ `FileShare.None` يفشل الاستعادة بـ `IOException` دون تغيير بايتات الوجهة أو إنشاء staging أو swap مسبق (Windows sharing violation وLinux flock معاً)؛ WAL sidecar مزروع يوقف الاستعادة برسالة "WAL sidecar" مع بقاء الملفين سليمين؛ رفض overwrite للنسخ الاحتياطي وإلغاء التوكن المسبق يتركان البوابة صالحين للاستخدام التالي.
+- `BackupResourceMeasurementTests.cs`: جولة ~32 MiB (مرفقتان 16 MiB) من وسائط افتراضية إلى وجهة موجودة مسبقاً؛ حصيلة ما بعد الاستعادة تشمل `office.db.pre-restore-*.db` ببايتات أصلية ما زالت تفتح، ولا staging ولا جانبيات على الأرشيف؛ تخصيص GC لكل مرحلة يبقى أقل من حجم الأرشيف (نسخ الملف كاملاً في الذاكرة لا يجتاز هذا الحد)، والقياسات الفعلية مطبوعة في سجل CI عبر سلسلة قياس `DisableParallelization`.
+- CI أخضر 3/3 على `54eb3b9` ([48280674379](https://github.com/younestech31/SDC-OPN/actions/runs/48280674379)). المتبقي لـ M9: streaming لتصدير القاعدة، اختبار USB فعلي، وقبول جهاز نظيف/Windows (M16).
