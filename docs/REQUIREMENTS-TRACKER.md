@@ -48,7 +48,7 @@
 | SEC-02h | عدم تصدير أغلفة تشغيل الخزينة التي لا تتحقق من جلسة HTTP كواجهات عامة | `WorkspaceVaultManager.cs`, `WorkspaceVaultApiVisibilityTests.cs` | خمس واجهات compatibility أصبحت internal؛ اختبار انعكاسي يمنع رجوعها إلى public؛ واجهات session-bound تبقى المسار التشغيلي لـHTTP | PR #37 مدمج؛ CI #48110472422 ناجح 3/3 | PR #37 |
 | SEC-02i | تغطية مصادقة Kestrel لمسارات GET المحمية كافة | `SessionLockHttpTests.cs` | لكل أنماط GET الـ15: missing/forged =>401؛ valid token يعبر البوابة إلى handler والنتيجة المتوقعة | PR #41 مدمج؛ لا يغطي POST handlers على نطاق شامل؛ مسارا DELETE لهما اختبارات missing/forged/valid في PR #38، ولا يغطي browser/WebView2 | PR #41 |
 | SEC-02j | توسيع اختبارات Kestrel لمجموعة POST الإشعارات وoffice-profile | `SessionLockHttpTests.cs` | office-profile: missing/forged/valid؛ notifications refresh/read/read-all: missing/forged/valid على workspace اصطناعي | PR #43 مدمج؛ تغطية جزئية فقط، بقية POST الـ43 تحتاج جرد واختبارات | PR #43 / `834f84d` |
-| SEC-05 | تحقق النسخ/الاستعادة: سلامة الوجهة، مخطط قديم، انقطاع وجهاز نظيف | `SqliteBackupRestoreService`, `WorkspaceVaultManager` | اختبارات PR #8 و#19 مدمجة؛ القبول التشغيلي (Windows نظيف، انقطاع، القيود والمحفزات) مفتوح | جزئي (مدمج) | PR #8؛ PR #19 (`88ac61d`) |
+| SEC-05 | تحقق النسخ/الاستعادة: سلامة الوجهة، مخطط قديم، انقطاع وجهاز نظيف | `SqliteBackupRestoreService`, `WorkspaceVaultManager`, `BackupInterruptionAndFilesystemTests`, `BackupResourceMeasurementTests` | اختبارات PR #8 و#19 مدمجة؛ #52 round-trip ~60 MiB؛ #56 يثبت الانقطاع وأخطاء filesystem وقياسات ذاكرة/قرص على Linux وWindows؛ القبول التشغيلي (Windows نظيف، USB فعلي، streaming للتصدير) مفتوح | جزئي (مدمج) | PR #8؛ PR #19 (`88ac61d`)؛ PR #56 (`54eb3b9`) |
 | SEC-06 | نظام المرفقات — الخلفية (تخزين مشفّر/تحقق/ربط/نسخ تلقائي) | `attachments` v20 + `AttachmentValidator` + endpoints | `AttachmentSystemTests` + اختبارات مخطط v20 | مكتمل (خلفية) | PR #10 |
 | SEC-06b | واجهة رفع/تنزيل المرفقات (وحدة الملفات — لوحات بقية الوحدات تالية) | `AttachmentPanel.tsx` + client | 5 حقائق vitest | مكتمل (واجهة الملفات) | PR #11 / `ec19fb9` |
 | SEC-08 | فحص تسرّب عبارات ومحتوى في عينة نسخة مشفرة | `SqliteBackupRestoreService` | فحص بايتات اصطناعية محدودة، ليس برهاناً شاملاً | جزئي | PR #9 / `a5cb0af` |
@@ -123,7 +123,8 @@
 - PR #46 (`e088cc85c6f431de64bf8ddcc426010f3d2e58c7`) وضع حارساً للملفات الأكبر من 64 MiB قبل القراءة في الواجهة. CI الحالي [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) أخضر 3/3.
 
 
-| SEC-02k | رفض الجلسة المفقودة والمزورة على جميع POST المحمية الـ43 عبر Kestrel | `SessionLockHttpTests.cs` | لكل path: missing token =>401 وforged token =>401؛ لا يصل الاختبار إلى handler ولا يختبر valid-path لجميع endpoints | PR #48 مدمج؛ CI 3/3؛ تبقى valid-path/success behavior للhandlers بحسب المخاطر، browser/WebView2 وexpiry/concurrency | PR #48 / `f60d9e3` |
+| SEC-02k | رفض الجلسة المفقودة والمزورة على جميع POST المحمية الـ43 عبر Kestrel | `SessionLockHttpTests.cs` | لكل path: missing token =>401 وforged token =>401؛ لا يصل الاختبار إلى handler ولا يختبر valid-path لجميع endpoints | PR #48 مدمج؛ CI 3/3؛ valid-path مكتمل منذ #55 وexpiry منذ #57، تبقى browser/WebView2 | PR #48 / `f60d9e3` |
+| SEC-02l | إثبات انتهاء الجلسة عبر predicate المرشح ونافذة التمرير واختبار Kestrel حقيقي | `SessionLifetimeConfiguration.cs`, `SessionLifetimeConfigurationTests.cs`, `SessionExpiryPolicyTests.cs`, `SessionExpiryHttpTests.cs` | `COMPTA_SESSION_TTL` قابل للضبط بافتراضي8 ساعات وفشل إقلاع على قيمة فاسدة؛ الجلسة المنتهية تُرفض عند حدّها ويظهر `isUnlocked=false`؛ استخدام نشط يجديد المهلة؛ unlock يبدّل الرمز ويبقى القديم مرفوضاً | PR #57؛ CI أخضر 3/3 على `f415786` ([48295692268](https://github.com/younestech31/SDC-OPN/actions/runs/48295692268))؛ تبقى browser/WebView2 والمراجعة المستقلة | PR #57 |
 
 ### تحديث M12 / FIN-R01 — 8 ديسمبر 2026
 
@@ -145,3 +146,8 @@
 - `reports-account-isolation.test.tsx`: يفتح تقرير OPN ويثبت غياب مرجع/إثبات SDC، ثم يفتح تقرير SDC ويثبت العكس.
 - `OfficeDepositTests.SdcDeposit_RequiresExactPostedReceipt_AndPreventsReceiptReuse`: يحاول تحديث `original_amount_centimes` مباشرة في SQLite للوديعة المرتبطة بمصدر قبض؛ المحفز يرفض التغيير ويعاد التحقق من بقاء القيمة الأصلية.
 - PR #51 مدمج وCI [48172527136](https://github.com/younestech31/SDC-OPN/actions/runs/48172527136) ناجح 3/3. هذان اختباران تقنيان؛ لا يحلان محل قبول المكتب للتقارير والإجراءات المالية.
+### تحديث M9 — PR #56 — 9 ديسمبر 2026
+
+- `BackupInterruptionAndFilesystemTests.cs`: بقايا `.partial`/`.restore-partial` وجانبياتها من عملية منتهية تبقى بائتة ولا تعترض نسخاً أو استعادة لاحقة (تخطيط `media/` ← `workspace/`)؛ قفل الوجهة أو المصدر بـ `FileShare.None` يفشل الاستعادة بـ `IOException` دون تغيير بايتات الوجهة أو إنشاء staging أو swap مسبق (Windows sharing violation وLinux flock معاً)؛ WAL sidecar مزروع يوقف الاستعادة برسالة "WAL sidecar" مع بقاء الملفين سليمين؛ رفض overwrite للنسخ الاحتياطي وإلغاء التوكن المسبق يتركان البوابة صالحين للاستخدام التالي.
+- `BackupResourceMeasurementTests.cs`: جولة ~32 MiB (مرفقتان 16 MiB) من وسائط افتراضية إلى وجهة موجودة مسبقاً؛ حصيلة ما بعد الاستعادة تشمل `office.db.pre-restore-*.db` ببايتات أصلية ما زالت تفتح، ولا staging ولا جانبيات على الأرشيف؛ تخصيص GC لكل مرحلة يبقى أقل من حجم الأرشيف (نسخ الملف كاملاً في الذاكرة لا يجتاز هذا الحد)، والقياسات الفعلية مطبوعة في سجل CI عبر سلسلة قياس `DisableParallelization`.
+- CI أخضر 3/3 على `54eb3b9` ([48280674379](https://github.com/younestech31/SDC-OPN/actions/runs/48280674379)). المتبقي لـ M9: streaming لتصدير القاعدة، اختبار USB فعلي، وقبول جهاز نظيف/Windows (M16).

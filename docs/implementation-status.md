@@ -208,3 +208,16 @@ main عند `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، 187 commit، 40 PR مد
 - اختبار تقرير React يثبت أن مخرجات كشف حساب OPN لا تعرض مرجع/إثبات SDC، والعكس صحيح.
 - اختبار SQLite مباشر يثبت رفض تعديل مبلغ أصل الوديعة بعد ربط مصدر قبض SDC، مع التحقق من بقاء القيمة الأصلية.
 - CI PR #51 [48172527136](https://github.com/younestech31/SDC-OPN/actions/runs/48172527136) ناجح 3/3. تبقى مراجعة إجراءات المكتب وFIN-10 والمراجعة المستقلة مفتوحة.
+## تحديث M9 — PR #56 — 9 ديسمبر 2026
+
+- فرع المهمة `arena/21aa8215-sdc-opn` على `5fc7ab8` يضيف اختبارين فقط بلا أي تغيير في كود الإنتاج أو المخطط أو الاعتمادات.
+- `BackupInterruptionAndFilesystemTests` (6 اختبارات): بقايا `.partial`/`.restore-partial` من عملية منتهية بائتة وغير معرقلة، قفل الوجهة أو المصدر يفشل بـ `IOException` دون مساس بالوجهة أو إنشاء staging أو swap مسبق، WAL sidecar مزروع يوقف الاستعادة مع حفظ الملفين، رفض overwrite وإلغاء توكن مسبق مع بقاء بوابة الـgate صالحة.
+- `BackupResourceMeasurementTests` (اختبار واحد): جولة ~32 MiB بمرفقتين 16 MiB من بايتات مشفّرة حقيقية، حصيلة استعادة دقيقة بما فيها `office.db.pre-restore-*.db` ببايتات أصلية ما زالت تفتح، وتخصيص GC لكل مرحلة يبقى أقل من حجم الأرشيف مع طباعة القياسات الفعلية في سجل CI عبر سلسلة قياس `DisableParallelization`.
+- CI أخضر 3/3 على `54eb3b9` ([48280674379](https://github.com/younestech31/SDC-OPN/actions/runs/48280674379)) Linux وWindows معاً. تبقى M9 In Progress: streaming لتصدير القاعدة، اختبار USB فعلي، وقبول جهاز نظيف (M16).
+
+## تحديث M10 — PR #57 — 9 ديسمبر 2026
+
+- `SessionLifetimeConfiguration` + وسيط اختياري في `WorkspaceVaultManager`: مدة جلسة الخمول تُقرأ من `COMPTA_SESSION_TTL` (افتراضي8 ساعات؛ قيمة فاسدة أو غير موجبة توقف الإقلاع برسالة تسمّي المتغيّر) وتُمرَّر إلى إصدار الرمز وتجديد المهلة.
+- 16 حالة اختبار جديدة عبر 9 طرق: `SessionLifetimeConfigurationTests` (12 حالة: افتراضي، قراءات صالحة بما فيها بصيغة الأيام، وقيم فاسدة/سالبة تفشل مع اسم المتغيّر)، `SessionExpiryPolicyTests` (3: predicate المرشح `ValidateSessionTokenAsync` عند حدّ الانتهاء مع `GetAuthStatus`، نافذة التمرير — حية عند +14 ساعة وماتت حصراً عند حدّها المجدّد، واستبدال الرمز بعد unlock والرمز القديم يبقى ميتاً)، `SessionExpiryHttpTests` (Kestrel حقيقي مع `COMPTA_SESSION_TTL=00:00:10`: GET/POST يعبران مبدئياً ثم401 بعد المهلة على الوجهتين، `isUnlocked=false`، مفقود/مزور401، unlock يصدر رمزاً جديداً يعبر والقديم يبقى مرفوضاً).
+- CI أخضر 3/3 على `f415786` ([48295692268](https://github.com/younestech31/SDC-OPN/actions/runs/48295692268))؛ المحاولة الأولى `2c4ad0f` سقطت على توقع InlineData خاطئ (`00:00:04` = ثوانٍ) ونافذة4 ثوانٍ ضيقة على Windows (استجابة init نفسها تستهلك النافذة).
+- تبقى M10 In Progress: browser/WebView2 والمراجعة المستقلة (بوابات بشرية في YOU-104)، وYOU-105 وYOU-106.
