@@ -17,7 +17,7 @@
 | الترتيب | المرحلة | المهمة/التذكرة | الأولوية | بوابة الخروج |
 | --- | --- | --- | --- | --- |
 | 1 | M8 — تثبيت خط الأساس والمراجع | YOU-117 (بعد YOU-102 التاريخية) | P0 | كل وثائق المرجع وLinear تعكس `e088cc8` وSchema v21 وPR #42–#46 وCI #48161994480 |
-| 2 | M9 — موثوقية النسخ والاستعادة | PR #32/#39/#44/#46/#49 + YOU-103 وYOU-96 | P0 | #44 يثبت رفض chunked للمرفقات فوق 36 MiB، و#49 يثبت رفض restore فوق 90 MiB دون Content-Length، و#46 يحرس قراءة العميل؛ المتبقي round-trip صحيح 64 MiB، streaming، انقطاع، filesystem على Windows، USB وقبول فعلي |
+| 2 | M9 — موثوقية النسخ والاستعادة | PR #32/#39/#44/#46/#49/#52/#56 + YOU-103 وYOU-96 | P0 | #52 يثبت round-trip لنسخة ~60 MiB (حد 64 MiB)، و#56 يثبت بقايا الانقطاع غير المعرقلة وأخطاء filesystem (قفل الوجهة/المصدر، WAL sidecar مزروع، رفض overwrite، إلغاء مسبق) وقياسات ذاكرة/قرص لقاعدة ~32 MiB؛ المتبقي streaming للتصدير، USB فعلي، وقبول جهاز نظيف |
 | 3 | M10 — أمن الجلسات ودورة الحياة | YOU-104، YOU-105، YOU-106 | P0 | #41 يغطي GET الـ15، #38 يغطي DELETE الاثنين، #43 يوسع POST و#48 يثبت رفض missing/forged لكل POST الـ43؛ تبقى valid-path لكل handler ومراجعة expiry/concurrency وbrowser/WebView2 والمراجعة المستقلة |
 | 4 | M11 — توحيد Windows وReact | YOU-107 | P0 | WPF يستضيف React عبر WebView2 ولا توجد واجهة مالية موازية |
 | 5 | M12 — سلامة المال والقبول المالي | YOU-72، YOU-108، YOU-92، YOU-93، YOU-94، YOU-95 | P0 | مصفوفة FIN-01..17 موثقة؛ إغلاق FIN-04/15 وقرار FIN-10، مراجعة التقارير/سجل الأثر، اعتماد إجراءات المكتب وقبول بشري مطلوب قبل Done |
@@ -76,3 +76,8 @@
 ## تحديث الأدلة بعد PR #47–#49 — 8 ديسمبر 2026
 
 PR #48 يغطي رفض missing/forged على جميع POST المحمية الـ43، ولا يغطي valid-path لكل handler. PR #49 يثبت حد restore 90 MiB على جسم chunked فعلي دون Content-Length؛ لا يثبت restore round-trip لنسخة 64 MiB. latest main CI كان جارياً عند تحديث الخطة. لذلك M9 وM10 تبقيان In Progress.
+
+
+## تحديث M9 — PR #56 — 9 ديسمبر 2026
+
+PR #56 يضيف اختبارين جديدين بلا تغيير في كود الإنتاج: `BackupInterruptionAndFilesystemTests` (6 اختبارات: بقايا `.partial`/`.restore-partial` من عمليات منتهية تبقى بائتة وغير معرقلة، قفل الوجهة أو المصدر يفشل بـ `IOException` دون مساس بالوجهة أو إنشاء staging أو swap مسبق، WAL sidecar مزروع يوقف الاستعادة مع حفظ الملفين، رفض overwrite للنسخ الاحتياطي مع بقاء البوابة صالحة، إلغاء توكن مسبق بلا آثار) و`BackupResourceMeasurementTests` (جولة ~32 MiB بمرفقتين 16 MiB من بايتات مشفّرة حقيقية، حصيلة ما بعد الاستعادة دقيقة بما فيها `office.db.pre-restore-*.db`، وتخصيص كل مرحلة يبقى أقل من حجم الأرشيف مع طباعة القياسات في سجل CI عبر سلسلة قياس معزولة `DisableParallelization`). اختبارات الفرع نجحت 3/3 في CI [#48280674379](https://github.com/younestech31/SDC-OPN/actions/runs/48280674379) على `54eb3b9` (Linux وWindows معاً). تبقى M9 In Progress: streaming لتصدير القاعدة Base64، اختبار USB فعلي، وقبول جهاز نظيف (M16).

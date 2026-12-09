@@ -196,3 +196,11 @@ main عند `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، 187 commit، 40 PR مد
 - PR #49 يختبر حد restore 90 MiB بجسم HTTP/1.1 chunked بلا Content-Length ويؤكد 413 قبل معالج الاستعادة؛ لا يثبت round-trip صالحاً قرب 64 MiB.
 - PR #48 يغطي الرفض بالجلسة المفقودة والمزورة لكل POST محمي الـ43؛ لا يغطي مسار النجاح لكل handler.
 - مراجعة FIN-R01 أسفرت عن [مصفوفة FIN-01..17](FINANCIAL-TRACEABILITY.md)، وتبقى FIN-04 وFIN-15 وقرار FIN-10 وقرارات المكتب مفتوحة.
+
+
+## تحديث M9 — PR #56 — 9 ديسمبر 2026
+
+- فرع المهمة `arena/21aa8215-sdc-opn` على `5fc7ab8` يضيف اختبارين فقط بلا أي تغيير في كود الإنتاج أو المخطط أو الاعتمادات.
+- `BackupInterruptionAndFilesystemTests` (6 اختبارات): بقايا `.partial`/`.restore-partial` من عملية منتهية بائتة وغير معرقلة، قفل الوجهة أو المصدر يفشل بـ `IOException` دون مساس بالوجهة أو إنشاء staging أو swap مسبق، WAL sidecar مزروع يوقف الاستعادة مع حفظ الملفين، رفض overwrite وإلغاء توكن مسبق مع بقاء بوابة الـgate صالحة.
+- `BackupResourceMeasurementTests` (اختبار واحد): جولة ~32 MiB بمرفقتين 16 MiB من بايتات مشفّرة حقيقية، حصيلة استعادة دقيقة بما فيها `office.db.pre-restore-*.db` ببايتات أصلية ما زالت تفتح، وتخصيص GC لكل مرحلة يبقى أقل من حجم الأرشيف مع طباعة القياسات الفعلية في سجل CI عبر سلسلة قياس `DisableParallelization`.
+- CI أخضر 3/3 على `54eb3b9` ([48280674379](https://github.com/younestech31/SDC-OPN/actions/runs/48280674379)) Linux وWindows معاً. تبقى M9 In Progress: streaming لتصدير القاعدة، اختبار USB فعلي، وقبول جهاز نظيف (M16).
