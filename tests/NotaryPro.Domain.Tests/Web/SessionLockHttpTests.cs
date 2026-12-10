@@ -278,7 +278,11 @@ public sealed class SessionLockHttpTests
             Assert.Matches("^[0-9a-f]{64}$", expectedExportHash);
 
             long actualExportSize = 0;
+            var exportedBackupPath = Path.Combine(root, "streamed-export.db.enc");
             using var actualExportHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            await using (var exportedFile = new FileStream(
+                exportedBackupPath, FileMode.CreateNew, FileAccess.Write, FileShare.None,
+                64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan))
             await using (var exportStream = await export.Content.ReadAsStreamAsync(Ct))
             {
                 var exportBuffer = new byte[64 * 1024];
@@ -289,10 +293,17 @@ public sealed class SessionLockHttpTests
                         break;
                     actualExportSize += read;
                     actualExportHash.AppendData(exportBuffer.AsSpan(0, read));
+                    await exportedFile.WriteAsync(exportBuffer.AsMemory(0, read), Ct);
                 }
+                await exportedFile.FlushAsync(Ct);
             }
             Assert.Equal(expectedExportSize, actualExportSize);
             Assert.Equal(expectedExportHash, Convert.ToHexStringLower(actualExportHash.GetHashAndReset()));
+
+            // Restore still accepts the legacy Base64 JSON request. Materialize
+            // only this small synthetic test backup after the stream has been
+            // safely verified and persisted to disk.
+            var backupBase64 = Convert.ToBase64String(await File.ReadAllBytesAsync(exportedBackupPath, Ct));
 
             var profile = new { officeName = "SYN-OFFICE", notaryName = "SYN-NOTARY", address = "SYN-ADDRESS", wilaya = "SYN", taxId = "SYN" };
             using var unauthorizedProfile = await SendProtectedAsync(client, HttpMethod.Post, "/api/settings/office-profile", null, profile);
@@ -375,7 +386,6 @@ public sealed class SessionLockHttpTests
             Assert.Contains(afterRekeyJson.RootElement.GetProperty("entries").EnumerateArray(),
                 item => item.GetProperty("action").GetString() == "auth.rekey");
 
-            var backupBase64 = exported.RootElement.GetProperty("base64Content").GetString();
             using var restore = await client.PostAsJsonAsync("/api/backup/restore",
                 new { passphrase = Passphrase, fileBase64 = backupBase64 }, Ct);
             Assert.Equal(HttpStatusCode.OK, restore.StatusCode);
