@@ -2,7 +2,7 @@
 
 > **المرجع التنفيذي:** [مشروع Linear SDC-OPN — التطوير والتحسين](`https://linear.app/younesrahal/project/sdc-opn-alttwyr-walthsyn-b186fab3428f`).
 > **المصدر البرمجي:** [younestech31/SDC-OPN](https://github.com/younestech31/SDC-OPN), `main`.
-> **آخر HEAD على main:** `d7d482ac60412fd508ff5880653eaa134a59b1a8` بعد PR #61، Schema v21، 10 ديسمبر 2026؛ 55 PR مدمجة. PR #61 هو آخر تغيير سلوكي: توحيد سياسة حواجز OPN/SDC التشغيلية في Application بين Web وWPF الحالي. CI للـPR [#48502262666](https://github.com/younestech31/SDC-OPN/actions/runs/48502262666) ناجح 3/3؛ CI ما بعد الدمج على main [#48503697253](https://github.com/younestech31/SDC-OPN/actions/runs/48503697253) قيد التنفيذ.
+> **آخر HEAD على main:** `d7d482ac60412fd508ff5880653eaa134a59b1a8` بعد PR #61، Schema v21، 10 ديسمبر 2026؛ 55 PR مدمجة. PR #61 هو آخر تغيير سلوكي: توحيد سياسة حواجز OPN/SDC التشغيلية في Application بين Web وWPF الحالي. CI للـPR [#48502262666](https://github.com/younestech31/SDC-OPN/actions/runs/48502262666) ناجح 3/3؛ CI ما بعد الدمج على main [#48503697253](https://github.com/younestech31/SDC-OPN/actions/runs/48503697253) ناجح 3/3 (Linux/Windows/React).
 
 ## المبدأ
 
