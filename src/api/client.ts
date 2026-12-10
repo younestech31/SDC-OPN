@@ -154,14 +154,6 @@ async function requestFinancialSnapshot(url: string, options: RequestInit, requi
   return result as { id?: string; snapshot: WorkspaceSnapshotDto };
 }
 
-export interface StreamingBackupDownloadResult {
-  fileName: string;
-  sizeBytes: number;
-  sha256: string;
-  createdAtUtc: string;
-  base64Content: string;
-}
-
 export interface RestoreResponse {
   token: string;
   restoreInfo: {
