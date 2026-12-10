@@ -176,8 +176,8 @@ public sealed class SqliteOpnLedgerRepositoryTests
 
             var first = new OpnLedgerService(
                 new SqliteOpnLedgerRepository(firstDatabase), new FixedClock(now));
-            var second = new OpnLedgerService(
-                new SqliteOpnLedgerRepository(secondDatabase), new FixedClock(now));
+            var secondRepository = new SqliteOpnLedgerRepository(secondDatabase);
+            var second = new OpnLedgerService(secondRepository, new FixedClock(now));
 
             await first.RegisterPendingAsync(
                 LedgerDirection.Receipt, Money.FromDinars(125m), occurredOn,
@@ -231,7 +231,7 @@ public sealed class SqliteOpnLedgerRepositoryTests
 
             Assert.Contains("ممنوع السالب", error.Message, StringComparison.Ordinal);
             Assert.Equal(LedgerEntryStatus.PendingEvidence,
-                (await second.GetByIdAsync(excessive.Id, CancellationToken))!.Status);
+                (await secondRepository.GetByIdAsync(excessive.Id, CancellationToken))!.Status);
             Assert.Equal(1_000_000L, (await first.GetPostedBalanceAsync(CancellationToken)).Centimes);
 
             // Competing disbursements each fit the original balance but not both.
@@ -263,8 +263,8 @@ public sealed class SqliteOpnLedgerRepositoryTests
                 TryPostAsync(() => second.PostAsync(
                     secondDisbursement.Id, "SYN-REPOSITORY-RACE-EVIDENCE-B", CancellationToken)));
 
-            Assert.Single(outcomes.Where(posted => posted));
-            Assert.Single(outcomes.Where(posted => !posted));
+            Assert.Single(outcomes, posted => posted);
+            Assert.Single(outcomes, posted => !posted);
             Assert.Equal(300_000L, (await first.GetPostedBalanceAsync(CancellationToken)).Centimes);
         }
         finally
