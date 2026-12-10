@@ -215,8 +215,8 @@ public sealed class SqliteOpnLedgerRepositoryTests
 
             var first = new OpnLedgerService(
                 new SqliteOpnLedgerRepository(firstDatabase), new FixedClock(now));
-            var second = new OpnLedgerService(
-                new SqliteOpnLedgerRepository(secondDatabase), new FixedClock(now));
+            var secondRepository = new SqliteOpnLedgerRepository(secondDatabase);
+            var second = new OpnLedgerService(secondRepository, new FixedClock(now));
 
             var receipt = await first.RegisterPendingAsync(
                 LedgerDirection.Receipt, Money.FromDinars(10000m), occurredOn,
