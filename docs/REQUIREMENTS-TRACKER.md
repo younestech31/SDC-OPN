@@ -1,7 +1,7 @@
 # سجل المتطلبات — SDC-OPN
 
 > سجل التتبع الإلزامي (المرحلة 1.3): معرف فريد · أولوية · وصف · ملفات · اختبارات · حالة · PR/التزام.
-> **لا يُسجَّل «مكتمل» بكتابة الكود وحدها.** آخر تحديث: 10 ديسمبر 2026 (آخر خط أساس برمجي/اختباري `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63، Schema v21، 57 PR مدمجة؛ CI PR #63 [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3؛ CI ما بعد الدمج على main [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) كان قيد التنفيذ عند تحديث السجل).
+> **لا يُسجَّل «مكتمل» بكتابة الكود وحدها.** آخر تحديث: 10 ديسمبر 2026 (آخر خط أساس برمجي/اختباري `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63، Schema v21، 57 PR مدمجة؛ CI PR #63 [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3؛ CI ما بعد الدمج على main [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) ناجح 3/3).
 
 > ## ⚠️ فصل المعرّفات — إلزامي
 >
@@ -155,4 +155,4 @@
 
 ### تحديث M9 — PR #63 (10 ديسمبر 2026)
 
-دمج PR #63 اختبار HTTP تكاملياً فعلياً لـ`POST /api/backup/restore` بملف SQLCipher اصطناعي قرب 60 MiB، ثم تنزيل المرفقات من endpoint محمي والتحقق من الحجم وSHA-256. اجتاز CI الخاص بالـPR 3/3؛ تشغيل main بعد الدمج [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) كان قيد التنفيذ عند آخر تحقق. لا يُغلق SEC-05: لا يزال streaming للتصدير وUSB والانقطاع الفعلي وWindows clean install والقبول المستقل مفتوحاً.
+دمج PR #63 اختبار HTTP تكاملياً فعلياً لـ`POST /api/backup/restore` بملف SQLCipher اصطناعي قرب 60 MiB، ثم تنزيل المرفقات من endpoint محمي والتحقق من الحجم وSHA-256. اجتاز CI الخاص بالـPR 3/3؛ تشغيل main بعد الدمج [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) ناجح 3/3. لا يُغلق SEC-05: لا يزال streaming للتصدير وUSB والانقطاع الفعلي وWindows clean install والقبول المستقل مفتوحاً.
