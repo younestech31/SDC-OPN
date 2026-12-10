@@ -2,7 +2,7 @@
 
 > نموذج التهديدات والضوابط الحالية والفجوات. حالة كل بند مؤكدة من الكود (مسارات مذكورة).
 > الأولوية: **P0** = سلامة بيانات/تشغيل قبل أي ميزة جديدة.
-> **الحالة المتحققة 10 ديسمبر 2026:** رأس main وخط الأساس البرمجي/الاختباري `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21 و61 PR مدمجة. آخر تغيير سلوكي PR #66: تصدير النسخ كملف ثنائي مع المصادقة وحد 64 MiB وSHA-256، دون تغيير Schema أو قواعد المال. CI PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان قيد التنفيذ عند آخر تحقق.
+> **الحالة المتحققة 10 ديسمبر 2026:** رأس main وخط الأساس البرمجي/الاختباري `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21 و61 PR مدمجة. آخر تغيير سلوكي PR #66: تصدير النسخ كملف ثنائي مع المصادقة وحد 64 MiB وSHA-256، دون تغيير Schema أو قواعد المال. CI PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) اكتمل بنجاح 3/3 على Linux وWindows وReact.
 
 ## 1. الأصول المحمية
 
@@ -176,4 +176,4 @@ PR #52 مدمج: round-trip محلي فعلي لنسخة SQLCipher اصطناع�
 
 ## SEC-05 — PR #66 (10 ديسمبر 2026)
 
-أصبح تصدير النسخ يرسل الملف المشفر كـ`application/octet-stream` بدلاً من JSON/Base64. يتطلب endpoint جلسة صالحة، ويُنشئ لقطة مستقلة ويفحصها داخل lifecycle gate، ويضيف الحجم والبصمة والتاريخ و`Cache-Control: no-store`. اختبار Kestrel يحسب SHA-256 أثناء تنزيل الملف ويعيد فتحه عبر SQLCipher. CI PR [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان قيد التنفيذ. لا يثبت ذلك USB أو انقطاع طاقة/شبكة فعلي أو قبول Windows نظيف؛ تبقى هذه فجوات M9/M16.
+أصبح تصدير النسخ يرسل الملف المشفر كـ`application/octet-stream` بدلاً من JSON/Base64. يتطلب endpoint جلسة صالحة، ويُنشئ لقطة مستقلة ويفحصها داخل lifecycle gate، ويضيف الحجم والبصمة والتاريخ و`Cache-Control: no-store`. اختبار Kestrel يحسب SHA-256 أثناء تنزيل الملف ويعيد فتحه عبر SQLCipher. CI PR [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) اكتمل بنجاح 3/3 على Linux وWindows وReact. لا يثبت ذلك USB أو انقطاع طاقة/شبكة فعلي أو قبول Windows نظيف؛ تبقى هذه فجوات M9/M16.
