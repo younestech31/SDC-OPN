@@ -1,7 +1,7 @@
 # خط الأساس المشروع — SDC-OPN
 
 > **مرجع الحالة الوحيد.** كل وثيقة أخرى تتبع هذا الملف ولا تناقضه.
-> **رأس main الحالي:** `7d67c27b03de7092a71c598241cb9c4a761f7ac9` بعد PR #64 (توثيق فقط؛ بلا تغيير إنتاجي أو اختبارات أو Schema). **خط الأساس البرمجي/الاختباري المتحقق:** `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21، 58 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #63 اختبار تكاملي فقط لاستعادة HTTP والتحقق من المرفقات. CI PR #63 [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) وCI للرأس النهائي PR #64 [#48649118886](https://github.com/younestech31/SDC-OPN/actions/runs/48649118886) وCI main بعد الدمج [#48650801136](https://github.com/younestech31/SDC-OPN/actions/runs/48650801136) ناجحة 3/3. الأقسام المؤرخة اللاحقة سجل تاريخي؛ الحالة الراهنة في هذا الرأس والجدول التالي.
+> **رأس main الحالي:** `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65 (اختبار فقط). **خط الأساس البرمجي/الاختباري المتحقق:** `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21، 59 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #63 اختبار restore تكاملي وPR #65 اختبار middleware فقط. CI PR #65 [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3؛ CI بعد دمجه على main [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) كان قيد التنفيذ عند هذا التحديث. الأقسام المؤرخة اللاحقة سجل تاريخي؛ الحالة الراهنة في هذا الرأس والجدول التالي.
 > **المصدر البرمجي الوحيد:** https://github.com/younestech31/SDC-OPN
 
 ## 1. الهوية والحالة
@@ -11,9 +11,9 @@
 | المنتج | SDC-OPN |
 | المستودع | younestech31/SDC-OPN |
 | الفرع | main |
-| رأس main الحالي | `7d67c27b03de7092a71c598241cb9c4a761f7ac9` — بعد PR #64 الوثائقي |
-| آخر خط أساس برمجي/اختباري | `38ec3fcc2067fef99f382b95f75aca06fe18f326` — بعد PR #63؛ آخر تغيير سلوكي PR #61 وآخر اختبار تكاملي PR #63 |
-| عدد PRs المدمجة | 58 — يتضمن PR #64 الوثائقي |
+| رأس main الحالي | `f905070aad95d8aad7bd23aae838814705b5fc17` — بعد PR #65 الاختباري |
+| آخر خط أساس برمجي/اختباري | `38ec3fcc2067fef99f382b95f75aca06fe18f326` — بعد PR #63؛ آخر تغيير سلوكي PR #61 وآخر اختبار تكاملي كبير PR #63 |
+| عدد PRs المدمجة | 59 — يشمل PR #64 الوثائقي وPR #65 الاختباري |
 | CI PR #30 | [#48098113527](https://github.com/younestech31/SDC-OPN/actions/runs/48098113527) — Linux .NET/SQLCipher وWindows وReact: 3/3 ناجحة |
 | CI بعد PR #34 على main | [#48104776924](https://github.com/younestech31/SDC-OPN/actions/runs/48104776924) — مكتمل وناجح 3/3 |
 | CI بعد PR #35 على main | [#48109957867](https://github.com/younestech31/SDC-OPN/actions/runs/48109957867) — مكتمل وناجح 3/3 |
@@ -29,6 +29,8 @@
 | CI بعد دمج PR #63 على main | [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) — ناجح 3/3 |
 | CI PR #64 النهائي | [#48649118886](https://github.com/younestech31/SDC-OPN/actions/runs/48649118886) — ناجح 3/3 |
 | CI بعد دمج PR #64 على main | [#48650801136](https://github.com/younestech31/SDC-OPN/actions/runs/48650801136) — ناجح 3/3 |
+| CI PR #65 النهائي | [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) — ناجح 3/3 |
+| CI بعد دمج PR #65 على main | [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) — كان قيد التنفيذ عند آخر تحديث |
 | جرد SEC-02 | `docs/SEC-02-ROUTE-INVENTORY.md` — 60 protected route (15 GET/43 POST/2 DELETE)؛ #41 يغطي GET الـ15، #48 missing/forged لكل POST الـ43، #55 valid-token gate لكل POST، #38 يغطي DELETE الاثنين؛ تبقى browser/WebView2 والمراجعة المستقلة |
 | Schema | v21 |
 | النواة | .NET 10 / ASP.NET Core / SQLite + SQLCipher v4 |
@@ -196,3 +198,10 @@ HEAD الحالي `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، Schema v21. أح�
 
 - رأس main بعد PR #64: `7d67c27b03de7092a71c598241cb9c4a761f7ac9` (توثيق فقط). خط الأساس البرمجي/الاختباري: `38ec3fcc2067fef99f382b95f75aca06fe18f326`؛ Schema v21؛ 58 PR مدمجة. PR #63 اختبار فقط ولا يغير كود الإنتاج أو المخطط.
 - CI الخاص بـPR #63 [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402)، وPR #64 [#48649118886](https://github.com/younestech31/SDC-OPN/actions/runs/48649118886)، وmain بعد PR #64 [#48650801136](https://github.com/younestech31/SDC-OPN/actions/runs/48650801136) ناجحة جميعها 3/3.
+
+
+## تحديث بعد PR #65 — 10 ديسمبر 2026
+
+- رأس main: `f905070aad95d8aad7bd23aae838814705b5fc17`; PR #65 اختبار فقط، لا يغيّر كود الإنتاج أو Schema.
+- PR #65 يختبر إعادة رمي الاستثناء عند `Response.HasStarted` مع الحفاظ على الجسم الجزئي وعدم تسريب التفاصيل الحساسة؛ CI [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3.
+- خط الأساس البرمجي/الاختباري يبقى `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63. CI بعد دمج PR #65 على main [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) كان قيد التنفيذ عند تحديث الملف.
