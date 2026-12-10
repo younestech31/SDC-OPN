@@ -2,7 +2,7 @@
 
 > **المرجع التنفيذي:** [مشروع Linear SDC-OPN — التطوير والتحسين](`https://linear.app/younesrahal/project/sdc-opn-alttwyr-walthsyn-b186fab3428f`).
 > **المصدر البرمجي:** [younestech31/SDC-OPN](https://github.com/younestech31/SDC-OPN), `main`.
-> **رأس main الحالي وخط الأساس البرمجي/الاختباري:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21، 61 PR مدمجة. PR #66 آخر تغيير سلوكي: تصدير النسخ كملف SQLCipher ثنائي عبر HTTP بدلاً من JSON/Base64. CI للرأس النهائي PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI بعد الدمج على main [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان قيد التنفيذ (React ناجح وLinux/Windows جاريان). CI بعد PR #67 على main [#48658273693](https://github.com/younestech31/SDC-OPN/actions/runs/48658273693) ناجح 3/3.
+> **رأس main الحالي وخط الأساس البرمجي/الاختباري:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21، 61 PR مدمجة. PR #66 آخر تغيير سلوكي: تصدير النسخ كملف SQLCipher ثنائي عبر HTTP بدلاً من JSON/Base64. CI للرأس النهائي PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI بعد الدمج على main [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان قيد التنفيذ عند آخر تحقق (React ناجح وLinux/Windows جاريان). CI بعد PR #67 على main [#48658273693](https://github.com/younestech31/SDC-OPN/actions/runs/48658273693) ناجح 3/3.
 
 ## المبدأ
 
@@ -16,7 +16,7 @@
 
 | الترتيب | المرحلة | المهمة/التذكرة | الأولوية | بوابة الخروج |
 | --- | --- | --- | --- | --- |
-| 1 | M8 — تثبيت خط الأساس والمراجع | YOU-117 (بعد YOU-102 التاريخية) | P0 | PR #64 مزامن وPR #65 اختباري مدمجان؛ رأس main `f905070`، خط الأساس البرمجي/الاختباري `38ec3fc`، Schema v21، 59 PR مدمجة. CI PR #65 [#48652857952] ناجح 3/3؛ يغلق YOU-117 بعد PR #67 ومراجعة المراجع ثم CI على main بعده |
+| 1 | M8 — تثبيت خط الأساس والمراجع | YOU-117 (بعد YOU-102 التاريخية) | P0 | PR #67 دمج مزامنة 8 مراجع بعد PR #65؛ PR #66 غيّر خط الأساس البرمجي/الاختباري إلى `fc90c72` و61 PR مدمجة. PR #68 يزامن الثمانية مراجع مع عقد التصدير الجديد؛ يغلق YOU-117 بعد نجاح CI النهائي ودمج #68 وCI على main بعده والفحص النهائي |
 | 2 | M9 — موثوقية النسخ والاستعادة | PR #32/#39/#44/#46/#49/#52/#53/#56/#63/#66 + YOU-103 وYOU-96 | P0 | #52 SQLCipher round-trip محلي ~60 MiB؛ #56 أخطاء filesystem/قياسات موارد مقننة؛ #63 Kestrel HTTP restore ~60 MiB؛ #66 تصدير ثنائي متدفق مع SHA-256 وفحص SQLCipher بعد التنزيل. المتبقي: قياس الذاكرة/الزمن، انقطاع شبكة/طاقة فعلي، filesystem فعلي Windows، USB، clean install وقبول مستقل |
 | 3 | M10 — أمن الجلسات ودورة الحياة | YOU-104، YOU-105، YOU-106 | P0 | #41/#38 تغطي GET الـ15 وDELETE الاثنين، #48 رفض missing/forged لكل POST الـ43، #55 valid-token لكل POST، #57 يثبت انتهاء الجلسة (predicate المرشح، نافذة التمرير، Kestrel مع `COMPTA_SESSION_TTL`)؛ تبقى browser/WebView2 والمراجعة المستقلة وYOU-105 (WAL/SHM) وYOU-106 (أخطاء API) |
 | 4 | M11 — توحيد Windows وReact | YOU-107 | P0 | WPF يستضيف React عبر WebView2 ولا توجد واجهة مالية موازية |
@@ -127,3 +127,11 @@ PR #57 يجعل مدة جلسة الخمول قابلة للضبط عبر `COMPT
 - اختبار Kestrel يقرأ التنزيل على دفعات، يطابق الحجم وSHA-256، ويفتح الملف بـSQLCipher ويتحقق من `integrity_check` وعدد المرفقات. كما حُدث `SessionLockHttpTests` للعقد الثنائي.
 - CI للرأس النهائي PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3. CI على main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان قيد التنفيذ عند تحديث الخطة؛ React ناجح وLinux/Windows قيد التنفيذ.
 - المتبقي M9: قياس الذاكرة والزمن، انقطاع حقيقي، أخطاء filesystem حقيقية على Windows، USB وclean install والقبول المستقل.
+
+
+## تحديث M8/M9 — بعد PR #66 (10 ديسمبر 2026)
+
+- رأس main وخط الأساس البرمجي/الاختباري `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21، 61 PR مدمجة. PR #66 آخر تغيير سلوكي.
+- PR #66 يرسل النسخة المشفرة كملف ثنائي عبر HTTP بدلاً من JSON/Base64؛ CI الخاص بالرأس النهائي [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3. CI بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان قيد التنفيذ عند آخر تحقق.
+- M9 لم تعد تنتظر تنفيذ streaming؛ المتبقي قياس الذاكرة والزمن، انقطاع الشبكة/الطاقة الفعلي، filesystem فعلي على Windows، USB، clean install والقبول المستقل.
+- PR #68 مزامنة وثائقية مطلوبة بعد تغير عقد التصدير؛ لا تغييرات إنتاجية إضافية في هذا التحديث.
