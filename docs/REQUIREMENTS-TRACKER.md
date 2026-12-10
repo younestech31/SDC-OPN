@@ -1,7 +1,7 @@
 # سجل المتطلبات — SDC-OPN
 
 > سجل التتبع الإلزامي (المرحلة 1.3): معرف فريد · أولوية · وصف · ملفات · اختبارات · حالة · PR/التزام.
-> **لا يُسجَّل «مكتمل» بكتابة الكود وحدها.** آخر تحديث: 10 ديسمبر 2026 (رأس main `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65 الاختباري؛ خط الأساس البرمجي/الاختباري `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63، Schema v21، 59 PR مدمجة. CI PR #65 [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3؛ CI بعد الدمج على main [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) قيد التنفيذ عند آخر تحقق).
+> **لا يُسجَّل «مكتمل» بكتابة الكود وحدها.** آخر تحديث: 10 ديسمبر 2026 (رأس main `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65 الاختباري؛ خط الأساس البرمجي/الاختباري `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63، Schema v21، 59 PR مدمجة. CI PR #65 [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3؛ CI بعد الدمج على main [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) ناجح 3/3 على Linux وWindows وReact.
 
 > ## ⚠️ فصل المعرّفات — إلزامي
 >
