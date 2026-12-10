@@ -227,7 +227,7 @@ public sealed class LargeBackupRestoreHttpRoundTripTests
             var expectedExportSize = long.Parse(
                 Assert.Single(sizeValues!), System.Globalization.CultureInfo.InvariantCulture);
             Assert.InRange(expectedExportSize, AttachmentCount * (long)BytesPerAttachment, ExportLimitBytes);
-            Assert.Equal(expectedExportSize, exportResponse.Content.Headers.ContentLength);
+            Assert.Equal(expectedExportSize, exportResponse.Content.Headers.ContentLength ?? -1L);
 
             Assert.True(exportResponse.Headers.TryGetValues("X-Backup-Created-At-UTC", out var createdValues));
             Assert.True(DateTimeOffset.TryParse(
@@ -236,9 +236,10 @@ public sealed class LargeBackupRestoreHttpRoundTripTests
                 System.Globalization.DateTimeStyles.RoundtripKind,
                 out _));
 
-            var downloadName = exportResponse.Content.Headers.ContentDisposition?.FileNameStar
-                ?? exportResponse.Content.Headers.ContentDisposition?.FileName?.Trim('"');
-            Assert.NotNull(downloadName);
+            var downloadName = (
+                exportResponse.Content.Headers.ContentDisposition?.FileNameStar
+                ?? exportResponse.Content.Headers.ContentDisposition?.FileName)?.Trim('"')
+                ?? throw new InvalidOperationException("Streaming export did not provide a download filename.");
             Assert.Matches("^comptaopn-[0-9]{8}-[0-9]{6}-[0-9]{3}[.]db[.]enc$", downloadName);
             Assert.Equal(downloadName, Path.GetFileName(downloadName));
 
