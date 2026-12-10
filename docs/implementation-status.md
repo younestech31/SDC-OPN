@@ -4,8 +4,8 @@
 > هذا الملف يُحفظ الوصف الوظيفي التفصيلي؛ أي تعارض رقمي مع خط الأساس يُعتمد فيه خط الأساس.
 
 **آخر مراجعة:** 10 ديسمبر 2026  
-**آخر خط أساس برمجي/اختباري على main:** `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد دمج PR #63؛ Schema v21؛ 57 PR مدمجة. آخر تغيير سلوكي PR #61 (`TreasuryEntryGuard` المشترك في Application بين Web وWPF الحالي)، وPR #63 اختبار تكاملي فقط. CI الخاص بـPR #63 [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3. CI ما بعد الدمج على main [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) ناجح 3/3.  
-**الدمجات الحديثة:** PR #52 round-trip محلي ~60 MiB؛ #53 chunked restore حتمي على Windows؛ #55 valid-token gate للـ43 POST؛ #56 interruption/filesystem/resource metrics؛ #57 expiry configurable؛ #58 تصحيح عدد اختبارات TTL؛ #60 مزامنة وثائقية؛ #61 حواجز مالية مشتركة لنقاط الدخول التشغيلية Web/WPF؛ #63 اختبار استعادة HTTP والتحقق من المرفقات. لا تُغلق M9/M10/M11/M12/M16 بسبب نجاح CI وحده.
+**رأس main الحالي:** `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65 (اختبار فقط). **خط الأساس البرمجي/الاختباري:** `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21 و59 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #63 اختبار restore تكاملي وPR #65 اختبار middleware فقط. CI PR #65 [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3؛ CI main بعد PR #65 [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) ناجح 3/3 على Linux وWindows وReact.
+**الدمجات الحديثة:** PR #52 round-trip محلي ~60 MiB؛ #53 chunked restore حتمي على Windows؛ #55 valid-token gate للـ43 POST؛ #56 interruption/filesystem/resource metrics؛ #57 expiry configurable؛ #58 تصحيح عدد اختبارات TTL؛ #60 مزامنة وثائقية؛ #61 حواجز مالية مشتركة لنقاط الدخول التشغيلية Web/WPF؛ #63 اختبار استعادة HTTP والتحقق من المرفقات؛ #64 مزامنة وثائقية لثمانية مراجع؛ #65 اختبار middleware فقط بعد بدء الاستجابة. لا تُغلق M9/M10/M11/M12/M16 بسبب نجاح CI وحده.
 
 > **تنبيه حول الأرقام التاريخية والحالية:** الإشارات إلى PR #30/#31 والالتزام `12819950` في سياق YOU-100/YOU-101 وميزة DepositNet داخل السجل القديم تخص مستودع ComptaOPN السابق. أما PR #30 في SDC-OPN فهو FIN-R05 للبحث والترقيم الخادمي وقد دُمج؛ وPR #31 تحديث وثائق M8 وقد دُمج؛ وPR #32 إصلاح جزئي لحدود النسخ والاستعادة وقد دُمج. لا تخلط بين هذه الأرقام الحالية وبين السجل التاريخي لمستودع ComptaOPN السابق.
 >
@@ -228,3 +228,10 @@ main عند `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، 187 commit، 40 PR مد
 - PR #63 مدمج في `main` بالالتزام `38ec3fcc2067fef99f382b95f75aca06fe18f326`، واختبار CI الخاص به [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3.
 - `LargeBackupRestoreHttpRoundTripTests` يشغّل `NotaryPro.Web` فعلياً على Loopback، يرسل backup مشفراً اصطناعياً ~60 MiB عبر JSON/Base64 إلى `/api/backup/restore`، ثم يسترجع المرفقات عبر جلسة مصادق عليها ويتحقق من أحجامها وبصمات SHA-256.
 - لا يغيّر PR الإنتاج أو Schema. لا يثبت streaming للتصدير أو USB أو انقطاع الشبكة/الطاقة أو filesystem فعلياً على جهاز Windows نظيف؛ لذلك M9 وYOU-103 تبقيان In Progress.
+
+
+## تحديث SEC-07 — PR #65 (10 ديسمبر 2026)
+
+- دُمج PR #65 في main بالالتزام `f905070aad95d8aad7bd23aae838814705b5fc17`؛ اختبار فقط.
+- يثبت الاختبار أن وسيط API يعيد رمي exception بعد تسجيل `IHttpResponseFeature.HasStarted` ويحافظ على الحالة والجسم الجزئي دون كتابة JSON بديل أو كشف النص الحساس.
+- CI للرأس النهائي [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3. هذا اختبار middleware عبر ResponseFeature اختبارية؛ ليس قبول Kestrel end-to-end شاملاً. تبقى YOU-106 مفتوحة.

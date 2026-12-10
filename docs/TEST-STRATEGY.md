@@ -2,7 +2,7 @@
 
 > شرط الدمج: **الاختبارات الكاملة خضراء قبل كل دمج** — لا الاكتفاء باختبارات الفرع الجديد.
 >
-> **آخر خط أساس برمجي/اختباري متحقق — 10 ديسمبر 2026:** `main=38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21 و57 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #63 يضيف اختبار Kestrel HTTP restore فقط دون تغيير إنتاجي أو Schema. CI الخاص بـPR #63 [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3؛ تشغيل main بعد الدمج [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) ناجح 3/3 (Linux وWindows وReact).
+> **آخر رأس main موثق — 10 ديسمبر 2026:** `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65 (اختبار فقط)، وخط الأساس البرمجي/الاختباري `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21 و59 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #65 يختبر استجابة API بعد البدء دون تغيير إنتاجي أو Schema. CI PR #65 [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3؛ CI main بعد الدمج [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) ناجح 3/3 على Linux وWindows وReact.
 
 ## 1. أنواع الاختبارات ومواقعها
 
@@ -188,3 +188,6 @@ CI PR #49 [48168062977](https://github.com/younestech31/SDC-OPN/actions/runs/481
 - **PR #63:** اختبار تكاملي لـKestrel HTTP restore لنسخة SQLCipher اصطناعية ~60 MiB مع استرجاع 3 مرفقات والتحقق من الحجم وSHA-256؛ CI للـPR [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3.
 - **CI main بعد PR #63:** [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) — Linux وWindows وReact ناجحة 3/3.
 - لا يغلق ذلك بوابات القبول اليدوي أو المستقل أو USB وWindows clean-install.
+
+
+- **PR #65:** اختبار `ApiExceptionMiddleware` بعد بدء الاستجابة؛ يحافظ على status/body ويعيد رمي الاستثناء دون تسريب الأسرار. CI #48652857952 ناجح 3/3. الاختبار وحدة middleware، لا يغطي كل مسارات HTTP end-to-end.
