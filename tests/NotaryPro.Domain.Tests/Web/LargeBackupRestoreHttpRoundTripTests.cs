@@ -114,7 +114,7 @@ public sealed class LargeBackupRestoreHttpRoundTripTests
             var listening = new TaskCompletionSource<Uri>(TaskCreationOptions.RunContinuationsAsynchronously);
             stdout = Task.Run(async () =>
             {
-                while (await server.StandardOutput.ReadLineAsync(Ct) is { } line)
+                while (await server.StandardOutput.ReadLineAsync(TestContext.Current.CancellationToken) is { } line)
                 {
                     const string marker = "Now listening on: ";
                     var markerIndex = line.IndexOf(marker, StringComparison.Ordinal);
@@ -125,7 +125,7 @@ public sealed class LargeBackupRestoreHttpRoundTripTests
                     }
                 }
             });
-            stderr = server.StandardError.ReadToEndAsync(Ct);
+            stderr = server.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
             var baseAddress = await listening.Task.WaitAsync(TimeSpan.FromSeconds(60), Ct);
             Assert.True(
                 IPAddress.TryParse(baseAddress.Host, out var ip) && IPAddress.IsLoopback(ip),
