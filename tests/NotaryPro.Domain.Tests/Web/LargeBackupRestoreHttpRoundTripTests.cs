@@ -106,7 +106,7 @@ public sealed class LargeBackupRestoreHttpRoundTripTests
             start.ArgumentList.Add(appDll);
             start.Environment["ASPNETCORE_URLS"] = "http://127.0.0.1:0";
             start.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
-            start.Environment["Logging__LogLevel__Default"] = "Warning";
+            start.Environment["Logging__LogLevel__Default"] = "Information";
             start.Environment["COMPTA_DB_PATH"] = destinationDatabasePath;
             start.Environment["COMPTA_BACKUP_DIR"] = Path.Combine(workspace, "backups");
 
@@ -251,7 +251,7 @@ public sealed class LargeBackupRestoreHttpRoundTripTests
                 break;
             hash.AppendData(buffer.AsSpan(0, count));
         }
-        return Convert.ToHexStringLower(hash.GetHashAndReset());
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     private static string FindRepositoryRoot()
