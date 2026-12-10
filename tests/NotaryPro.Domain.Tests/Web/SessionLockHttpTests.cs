@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using NotaryPro.Web.Services;
 
@@ -266,9 +267,32 @@ public sealed class SessionLockHttpTests
             Assert.Equal(HttpStatusCode.Unauthorized, wrongExport.StatusCode);
             using var export = await SendProtectedAsync(client, HttpMethod.Post, "/api/backup/export", first);
             Assert.Equal(HttpStatusCode.OK, export.StatusCode);
-            using var exported = JsonDocument.Parse(await export.Content.ReadAsStringAsync(Ct));
-            Assert.True(exported.RootElement.GetProperty("sizeBytes").GetInt64() > 0);
-            Assert.False(string.IsNullOrEmpty(exported.RootElement.GetProperty("base64Content").GetString()));
+            Assert.Equal("application/octet-stream", export.Content.Headers.ContentType?.MediaType);
+            Assert.True(export.Headers.TryGetValues("X-Backup-Size-Bytes", out var exportSizes));
+            var expectedExportSize = long.Parse(
+                Assert.Single(exportSizes!), System.Globalization.CultureInfo.InvariantCulture);
+            Assert.InRange(expectedExportSize, 4096, 64L * 1024 * 1024);
+            Assert.Equal(expectedExportSize, export.Content.Headers.ContentLength ?? -1L);
+            Assert.True(export.Headers.TryGetValues("X-Backup-SHA256", out var exportHashes));
+            var expectedExportHash = Assert.Single(exportHashes!);
+            Assert.Matches("^[0-9a-f]{64}$", expectedExportHash);
+
+            long actualExportSize = 0;
+            using var actualExportHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            await using (var exportStream = await export.Content.ReadAsStreamAsync(Ct))
+            {
+                var exportBuffer = new byte[64 * 1024];
+                while (true)
+                {
+                    var read = await exportStream.ReadAsync(exportBuffer.AsMemory(), Ct);
+                    if (read == 0)
+                        break;
+                    actualExportSize += read;
+                    actualExportHash.AppendData(exportBuffer.AsSpan(0, read));
+                }
+            }
+            Assert.Equal(expectedExportSize, actualExportSize);
+            Assert.Equal(expectedExportHash, Convert.ToHexStringLower(actualExportHash.GetHashAndReset()));
 
             var profile = new { officeName = "SYN-OFFICE", notaryName = "SYN-NOTARY", address = "SYN-ADDRESS", wilaya = "SYN", taxId = "SYN" };
             using var unauthorizedProfile = await SendProtectedAsync(client, HttpMethod.Post, "/api/settings/office-profile", null, profile);
