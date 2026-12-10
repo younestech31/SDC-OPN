@@ -942,10 +942,18 @@ public sealed class MainWindowViewModel : ObservableObject
                 return;
             }
 
+            var occurredOn = DateOnly.FromDateTime(OpnDate.Value);
+            var money = Money.FromDinars(amount);
+            var candidates = await _opnLedger.ListByDirectionAmountAndDateAsync(
+                SelectedOpnDirection, money, occurredOn);
+            TreasuryEntryGuard.EnsureNoDuplicateOperation(
+                candidates, TreasuryAccountCode.OPN, SelectedOpnDirection,
+                money, occurredOn, OpnReference);
+
             var entry = await _opnLedger.RegisterPendingAsync(
                 SelectedOpnDirection,
-                Money.FromDinars(amount),
-                DateOnly.FromDateTime(OpnDate.Value),
+                money,
+                occurredOn,
                 OpnReference,
                 OpnNotes);
 
@@ -976,6 +984,15 @@ public sealed class MainWindowViewModel : ObservableObject
 
         try
         {
+            var pendingEntry = await _opnLedger.GetByIdAsync(id)
+                ?? throw new KeyNotFoundException("حركة OPN المحددة لم تعد موجودة.");
+            if (pendingEntry.Direction == LedgerDirection.Disbursement)
+            {
+                var postedBalance = await _opnLedger.GetPostedBalanceAsync();
+                TreasuryEntryGuard.EnsureDisbursementCovered(
+                    TreasuryAccountCode.OPN, postedBalance, pendingEntry.Amount);
+            }
+
             await _opnLedger.PostAsync(id, OpnEvidenceReference);
             OpnEvidenceReference = string.Empty;
             await RefreshAsync();
@@ -1003,10 +1020,18 @@ public sealed class MainWindowViewModel : ObservableObject
                 return;
             }
 
+            var occurredOn = DateOnly.FromDateTime(SdcDate.Value);
+            var money = Money.FromDinars(amount);
+            var candidates = await _sdcLedger.ListByDirectionAmountAndDateAsync(
+                SelectedSdcDirection, money, occurredOn);
+            TreasuryEntryGuard.EnsureNoDuplicateOperation(
+                candidates, TreasuryAccountCode.SDC, SelectedSdcDirection,
+                money, occurredOn, SdcReference);
+
             var entry = await _sdcLedger.RegisterPendingAsync(
                 SelectedSdcDirection,
-                Money.FromDinars(amount),
-                DateOnly.FromDateTime(SdcDate.Value),
+                money,
+                occurredOn,
                 SdcReference,
                 SdcNotes);
 
@@ -1037,6 +1062,15 @@ public sealed class MainWindowViewModel : ObservableObject
 
         try
         {
+            var pendingEntry = await _sdcLedger.GetByIdAsync(id)
+                ?? throw new KeyNotFoundException("حركة SDC المحددة لم تعد موجودة.");
+            if (pendingEntry.Direction == LedgerDirection.Disbursement)
+            {
+                var postedBalance = await _sdcLedger.GetPostedBalanceAsync();
+                TreasuryEntryGuard.EnsureDisbursementCovered(
+                    TreasuryAccountCode.SDC, postedBalance, pendingEntry.Amount);
+            }
+
             await _sdcLedger.PostAsync(id, SdcEvidenceReference);
             SdcEvidenceReference = string.Empty;
             await RefreshAsync();
