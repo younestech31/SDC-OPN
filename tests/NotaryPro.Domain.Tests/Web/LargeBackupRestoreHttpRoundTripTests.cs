@@ -165,12 +165,14 @@ public sealed class LargeBackupRestoreHttpRoundTripTests
             var responseRoot = responseJson.RootElement;
             var token = responseRoot.GetProperty("token").GetString()
                 ?? throw new InvalidOperationException("Restore endpoint did not return a session token.");
-            Assert.Equal(
-                backupSize,
-                responseRoot.GetProperty("restoreInfo").GetProperty("sizeBytes").GetInt64());
-            Assert.Equal(
-                await HashFileAsync(backupPath),
-                responseRoot.GetProperty("restoreInfo").GetProperty("sha256").GetString());
+            var restoredSize = new FileInfo(destinationDatabasePath).Length;
+            var restoreInfo = responseRoot.GetProperty("restoreInfo");
+            Assert.Equal(restoredSize, restoreInfo.GetProperty("sizeBytes").GetInt64());
+
+            // RestoreInfo.Sha256 describes the validated restored database on disk,
+            // not the encrypted backup container uploaded in the JSON request.
+            var restoredDatabaseSha256 = (await HashFileAsync(destinationDatabasePath)).ToLowerInvariant();
+            Assert.Equal(restoredDatabaseSha256, restoreInfo.GetProperty("sha256").GetString());
 
             // Retrieval uses the returned session token and the real attachment
             // content endpoint, proving the whole request/restore/serve journey.
