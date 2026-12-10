@@ -150,7 +150,7 @@
 
 ## 8. ما لا يزال غير مثبت — الحالة المتحققة 10 ديسمبر 2026
 
-- **النسخ والاستعادة:** PR #52 أثبت round-trip محلياً لنسخة SQLCipher اصطناعية بحجم يقارب 60 MiB (3 مرفقات ×20 MiB) مع SHA-256 ومطابقة البايتات؛ PR #53 أثبت رفض restore chunked بـ413 صريح على Windows/Linux؛ PR #56 أضاف اختبارات بقايا الانقطاع وأخطاء filesystem المقننة وقياس ذاكرة/قرص لجولة ~32 MiB. ما زال endpoint HTTP لنسخة صحيحة قريبة من 64 MiB مع JSON overhead، streaming للتصدير، قطع الشبكة/الطاقة الحقيقي، filesystem فعلي على Windows، USB وclean install مفتوحاً.
+- **النسخ والاستعادة:** PR #52 أثبت round-trip محلياً لنسخة SQLCipher اصطناعية بحجم يقارب 60 MiB (3 مرفقات ×20 MiB) مع SHA-256 ومطابقة البايتات؛ PR #53 أثبت رفض restore chunked بـ413 صريح على Windows/Linux؛ PR #56 أضاف اختبارات بقايا الانقطاع وأخطاء filesystem المقننة وقياس ذاكرة/قرص لجولة ~32 MiB. في وقت PR #56 كان endpoint HTTP لنسخة صحيحة قريبة من 64 MiB وstreaming للتصدير وقطع الشبكة/الطاقة وfilesystem Windows وUSB وclean install مفتوحاً؛ عالج PR #63 لاحقاً HTTP restore وعالج PR #66 التصدير الثنائي، وتبقى بوابات القبول الميداني.
 - **المصادقة:** PR #41 يغطي GET الـ15، وPR #38 DELETE الاثنين، وPR #48 missing/forged لكل POST الـ43، وPR #55 valid-token gate لكل POST الـ43. حالة valid تثبت عبور مصادقة المجموعة فقط ولا تثبت نجاح handler أو صلاحية payload. تبقى اختبارات الأعمال الإيجابية حسب المخاطر، browser/network/WebView2 ومراجعة الأمن المستقلة.
 - **انتهاء الجلسة:** PR #57 يغطي إعداد `COMPTA_SESSION_TTL` (الافتراضي 8 ساعات) والسياسة والمرشح وKestrel الحقيقي؛ هذا لا يثبت WebView2 أو interleavings واقعية.
 - **القبول التشغيلي:** CI على Windows runner لا يعادل clean install أو USB أو موافقة المكتب.
