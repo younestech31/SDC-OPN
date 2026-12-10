@@ -107,7 +107,7 @@ dotnet run --project src/NotaryPro.Desktop/NotaryPro.Desktop.csproj
 
 ## حدود الاستخدام
 
-**لا تدخل بيانات المكتب الحقيقية في النسخة الحالية.** مستودع `main` عند `d7d482ac60412fd508ff5880653eaa134a59b1a8` بعد دمج PR #61 بتاريخ 10 ديسمبر 2026؛ آخر تغيير سلوكي PR #61 (`TreasuryEntryGuard` المشترك بين Web وWPF الحالي)، وآخر تغيير توثيقي سابق PR #60. Schema v21، و55 PR مدمجة. اجتاز PR #61 CI [#48502262666](https://github.com/younestech31/SDC-OPN/actions/runs/48502262666) 3/3، بما فيها 400 اختبار .NET على Linux وWindows. CI ما بعد الدمج على main [#48503697253](https://github.com/younestech31/SDC-OPN/actions/runs/48503697253) ناجح 3/3 (Linux/Windows/React). لا يغلق الدمج بوابات USB أو الأمن المستقل أو Windows/WebView2 أو مطابقة إجراءات المكتب؛ أبقِ M9–M16 والقبول البشري مفتوحة قبل أي بيانات حقيقية.
+**لا تدخل بيانات المكتب الحقيقية في النسخة الحالية.** آخر خط أساس برمجي/اختباري متحقق على `main` هو `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد دمج PR #63 بتاريخ 10 ديسمبر 2026؛ Schema v21 و57 PR مدمجة. آخر تغيير سلوكي هو PR #61 (`TreasuryEntryGuard` المشترك بين Web وWPF الحالي)، أما PR #63 فيضيف اختبار Kestrel HTTP لاستعادة نسخة SQLCipher اصطناعية ~60 MiB والتحقق من المرفقات دون تغيير الإنتاج أو Schema. CI الخاص بـPR #63 [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3. CI بعد الدمج على main [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) ناجح 3/3 (Linux وWindows وReact). PR #64 يزامن ثمانية مراجع توثيقية ولا يغير السلوك. لا يغلق أي من ذلك بوابات USB أو الأمن المستقل أو Windows/WebView2 أو مطابقة إجراءات المكتب؛ أبقِ M9–M16 والقبول البشري مفتوحة قبل أي بيانات حقيقية.
 
 تسجيل شيك المرقي أو تسليمه حدث مرجعي فقط. لا يثبت الصرف إلا بربط حدث الصرف بقيد دفع SDC مرحّل؛ ولا يمثل ذلك تكاملاً مصرفياً أو إثبات تحصيل من البنك. كما أن طباعة التقرير لا تعني اعتماده وثيقة رسمية.
 
@@ -123,7 +123,7 @@ SQLite3MC تنفيذ متوافق مع صيغة SQLCipher 4، وليس إصدا�
 - PR #46 يضع حارساً في الواجهة قبل FileReader لملفات restore الأكبر من 64 MiB، مع اختبارات الحدود والسباقات؛ ليس بديلاً عن تحقق الخادم.
 
 
-## أدلة M12 بعد PR #51 — 8 ديسمبر 2026
+## سجل تاريخي — أدلة M12 بعد PR #51 (8 ديسمبر 2026)
 
 - `reports-account-isolation.test.tsx` يثبت أن تقرير OPN لا يعرض مراجع/إثباتات SDC والعكس، باستخدام بيانات اصطناعية مختلفة.
 - `OfficeDepositTests.SdcDeposit_RequiresExactPostedReceipt_AndPreventsReceiptReuse` يحاول تغيير `original_amount_centimes` مباشرة في SQLite بعد ربط مصدر قبض SDC؛ trigger يرفض التغيير ويثبت الاختبار بقاء المبلغ الأصلي.
