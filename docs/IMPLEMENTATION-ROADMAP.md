@@ -2,7 +2,7 @@
 
 > **المرجع التنفيذي:** [مشروع Linear SDC-OPN — التطوير والتحسين](`https://linear.app/younesrahal/project/sdc-opn-alttwyr-walthsyn-b186fab3428f`).
 > **المصدر البرمجي:** [younestech31/SDC-OPN](https://github.com/younestech31/SDC-OPN), `main`.
-> **رأس main الحالي وخط الأساس البرمجي/الاختباري:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21، 61 PR مدمجة. PR #66 آخر تغيير سلوكي: تصدير النسخ كملف SQLCipher ثنائي عبر HTTP بدلاً من JSON/Base64. CI للرأس النهائي PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI بعد الدمج على main [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان قيد التنفيذ عند آخر تحقق (React ناجح وLinux/Windows جاريان). CI بعد PR #67 على main [#48658273693](https://github.com/younestech31/SDC-OPN/actions/runs/48658273693) ناجح 3/3.
+> **رأس main الحالي وخط الأساس البرمجي/الاختباري:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21، 61 PR مدمجة. PR #66 آخر تغيير سلوكي: تصدير النسخ كملف SQLCipher ثنائي عبر HTTP بدلاً من JSON/Base64. CI للرأس النهائي PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI بعد الدمج على main [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) اكتمل بنجاح 3/3 على Linux وWindows وReact. CI بعد PR #67 على main [#48658273693](https://github.com/younestech31/SDC-OPN/actions/runs/48658273693) ناجح 3/3.
 
 ## المبدأ
 
@@ -125,13 +125,13 @@ PR #57 يجعل مدة جلسة الخمول قابلة للضبط عبر `COMPT
 - دُمج PR #66 بالالتزام `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32`؛ غيّر `POST /api/backup/export` إلى ملف ثنائي `application/octet-stream` عبر `Results.File` مع الحفاظ على مصادقة Bearer وقفل دورة الحياة أثناء إنشاء اللقطة وفحصها وحد 64 MiB وSHA-256 والحجم والتاريخ.
 - موضعي تنزيل React (نافذة النسخ وإعدادات الأمان) يستخدمان `Blob` مباشرةً؛ أُزيلت تحويلات Base64 إلى `Uint8Array`.
 - اختبار Kestrel يقرأ التنزيل على دفعات، يطابق الحجم وSHA-256، ويفتح الملف بـSQLCipher ويتحقق من `integrity_check` وعدد المرفقات. كما حُدث `SessionLockHttpTests` للعقد الثنائي.
-- CI للرأس النهائي PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3. CI على main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان قيد التنفيذ عند تحديث الخطة؛ React ناجح وLinux/Windows قيد التنفيذ.
+- CI للرأس النهائي PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3. CI على main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) اكتمل بنجاح 3/3 على Linux وWindows وReact.
 - المتبقي M9: قياس الذاكرة والزمن، انقطاع حقيقي، أخطاء filesystem حقيقية على Windows، USB وclean install والقبول المستقل.
 
 
 ## تحديث M8/M9 — بعد PR #66 (10 ديسمبر 2026)
 
 - رأس main وخط الأساس البرمجي/الاختباري `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21، 61 PR مدمجة. PR #66 آخر تغيير سلوكي.
-- PR #66 يرسل النسخة المشفرة كملف ثنائي عبر HTTP بدلاً من JSON/Base64؛ CI الخاص بالرأس النهائي [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3. CI بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان قيد التنفيذ عند آخر تحقق.
+- PR #66 يرسل النسخة المشفرة كملف ثنائي عبر HTTP بدلاً من JSON/Base64؛ CI الخاص بالرأس النهائي [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3. CI بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) اكتمل بنجاح 3/3 على Linux وWindows وReact.
 - M9 لم تعد تنتظر تنفيذ streaming؛ المتبقي قياس الذاكرة والزمن، انقطاع الشبكة/الطاقة الفعلي، filesystem فعلي على Windows، USB، clean install والقبول المستقل.
 - PR #68 مزامنة وثائقية مطلوبة بعد تغير عقد التصدير؛ لا تغييرات إنتاجية إضافية في هذا التحديث.
