@@ -1,6 +1,8 @@
 # استراتيجية الاختبار — SDC-OPN
 
 > شرط الدمج: **الاختبارات الكاملة خضراء قبل كل دمج** — لا الاكتفاء باختبارات الفرع الجديد.
+>
+> **آخر تغيير مدمج — 10 ديسمبر 2026:** `main=d7d482ac60412fd508ff5880653eaa134a59b1a8` بعد PR #61؛ اجتاز PR CI [#48502262666](https://github.com/younestech31/SDC-OPN/actions/runs/48502262666) بنجاح 3/3، مع 400 اختبار .NET ناجح على Linux و400 على Windows وReact/Vitest. CI ما بعد الدمج على main [#48503697253](https://github.com/younestech31/SDC-OPN/actions/runs/48503697253) ناجح 3/3.
 
 ## 1. أنواع الاختبارات ومواقعها
 
@@ -138,7 +140,7 @@
 فشلت أربع حالات `session-response-race.test.ts` محلياً قبل الإصلاح ثم نجحت سبع حالات: جسم JSON وblob مؤجلان، رد نجاح أو خطأ متأخر، خطأ شبكة، إعادة تعيين الرمز نفسه، واستثناء مسار دورة الحياة. فشل `session-response-ui.test.tsx` أيضاً عند استخدام عميل `649dcfd`: حل رقم 777 الاصطناعي من الاستجابة القديمة محل رقم 200 للجلسة الجديدة، ونجح مع `7023aa2`. هذه جدولة اصطناعية داخل jsdom ولا تختبر شبكة حقيقية، ولا تحسم نافذة ما بعد تحقق العميل أو مسارات دورة الحياة أو الطلبات المعلقة. انظر #25.
 
 
-## 7. اختبارات HTTP وحدود النسخ بعد PR #43–#46
+## 7. سجل تاريخي — اختبارات HTTP وحدود النسخ بعد PR #43–#46
 
 - **PR #43 / SEC-02:** اختبارات Kestrel تضيف forged-token لـoffice-profile، وتغطي missing/forged/valid لمسارات POST إشعارات refresh/read/read-all على Workspace اصطناعي. هذه ليست تغطية شاملة لطلبات POST الـ43.
 - **PR #44 / SEC-05:** `RequestBodySizeLimitKestrelTests` يرسل JSON body فعلياً chunked عبر HTTP/1.1 دون Content-Length لمسار attachment، ويتجاوز حد 36 MiB ببایت واحد. الجلسة صحيحة حتى يختبر HTTP body limit وليس المصادقة. لا يثبت الاستعادة بحجم 64 MiB أو streaming للنسخة.
@@ -146,9 +148,12 @@
 - **PR #46 / SEC-05:** اختبارات React تتحقق من رفض ملف restore أكبر من 64 MiB قبل FileReader في النافذتين، ومعالجة سباق اختيار الملف؛ وتتحقق من قبول ملف يساوي حد العميل. لا تمثل فحصاً خادمياً أو round-trip restore.
 - أحدث CI على main: [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) اجتاز Linux .NET/SQLCipher، Windows Full Solution، وReact/Vitest 3/3؛ وتتضمن وظيفة Linux إعداد fixtures تاريخية اصطناعية وفحوص PDF الآلية.
 
-## 8. ما لا يزال غير مثبت
+## 8. ما لا يزال غير مثبت — الحالة المتحققة 10 ديسمبر 2026
 
-لا يوجد بعد اختبار restore فعلي متكامل قريب من 64 MiB، أو قياس ذاكرة/قرص، أو انقطاع شبكة/طاقة أثناء الاستبدال، أو filesystem failure فعلي على Windows، أو USB، أو تثبيت Windows نظيف. لا يُعد CI على Windows runner قبولاً لجهاز المكتب. تبقى تغطية بقية POST، browser/WebView2 والمراجعة الأمنية المستقلة مفتوحة.
+- **النسخ والاستعادة:** PR #52 أثبت round-trip محلياً لنسخة SQLCipher اصطناعية بحجم يقارب 60 MiB (3 مرفقات ×20 MiB) مع SHA-256 ومطابقة البايتات؛ PR #53 أثبت رفض restore chunked بـ413 صريح على Windows/Linux؛ PR #56 أضاف اختبارات بقايا الانقطاع وأخطاء filesystem المقننة وقياس ذاكرة/قرص لجولة ~32 MiB. ما زال endpoint HTTP لنسخة صحيحة قريبة من 64 MiB مع JSON overhead، streaming للتصدير، قطع الشبكة/الطاقة الحقيقي، filesystem فعلي على Windows، USB وclean install مفتوحاً.
+- **المصادقة:** PR #41 يغطي GET الـ15، وPR #38 DELETE الاثنين، وPR #48 missing/forged لكل POST الـ43، وPR #55 valid-token gate لكل POST الـ43. حالة valid تثبت عبور مصادقة المجموعة فقط ولا تثبت نجاح handler أو صلاحية payload. تبقى اختبارات الأعمال الإيجابية حسب المخاطر، browser/network/WebView2 ومراجعة الأمن المستقلة.
+- **انتهاء الجلسة:** PR #57 يغطي إعداد `COMPTA_SESSION_TTL` (الافتراضي 8 ساعات) والسياسة والمرشح وKestrel الحقيقي؛ هذا لا يثبت WebView2 أو interleavings واقعية.
+- **القبول التشغيلي:** CI على Windows runner لا يعادل clean install أو USB أو موافقة المكتب.
 
 
 ## 10. حد restore على HTTP chunked — PR #49
@@ -171,3 +176,13 @@ CI PR #49 [48168062977](https://github.com/younestech31/SDC-OPN/actions/runs/481
 - PR #52 أضاف round-trip محلي لنسخة مشفرة 60 MiB (ثلاثة مرفقات 20 MiB) مع مقارنة الحجم وSHA-256 والبايتات؛ CI 3/3.
 - PR #53 أصلح portability لاختبار Kestrel chunked restore على Windows؛ الاختبار يشترط status 413 صريحاً ويقبل إغلاق جهة الرفع فقط إذا وصل رد الرفض؛ CI 3/3.
 - هذه اختبارات تلقائية ولا تغلق مراجعة التقارير يدوياً أو اختبار USB أو قبول Windows clean-install أو اعتماد المكتب.
+
+
+## 13. أدلة CI الجديدة — PR #52–#57
+
+- **PR #52:** round-trip مشفر محلي ~60 MiB مع SHA-256 ومطابقة بايتات المرفقات بعد الاستعادة؛ بيانات اصطناعية.
+- **PR #53:** اختبار TCP HTTP/1.1 chunked للـrestore يشترط 413 صريحاً ويعمل على Windows/Linux.
+- **PR #55:** valid-token gate لكل POST محمي (43/43)؛ payload ناقص عمداً، لذلك هذا اختبار مصادقة لا اختبار نجاح أعمال.
+- **PR #56:** 6 حالات بقايا interruption/filesystem مقننة وقياسات الذاكرة/القرص لجولة قاعدة ~32 MiB.
+- **PR #57:** انتهاء جلسة قابل للضبط بافتراضي 8 ساعات، 16 حالة عبر 9 methods في configuration/policy/Kestrel.
+- **CI main بعد PR #60:** [#48496888265](https://github.com/younestech31/SDC-OPN/actions/runs/48496888265) ناجح 3/3. لا يغلق ذلك بوابات القبول اليدوي أو المستقل.

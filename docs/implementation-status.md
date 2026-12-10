@@ -3,9 +3,9 @@
 > **مرجع الحالة الحالي المُتحقَّق منه: [`docs/PROJECT-BASELINE.md`](PROJECT-BASELINE.md).**
 > هذا الملف يُحفظ الوصف الوظيفي التفصيلي؛ أي تعارض رقمي مع خط الأساس يُعتمد فيه خط الأساس.
 
-**آخر مراجعة:** 8 ديسمبر 2026  
-**آخر HEAD على main:** `dbcb742a515656cf5fb43c8c6c18da1df467fe0d` بعد PR #54. آخر تغيير على سلوك التطبيق PR #57 (`a36ac49`، إضافة `COMPTA_SESSION_TTL` بلا تغيير للافتراضي 8 ساعات). Schema v21؛ 200 commit و53 PR مدمجة. CI على main بعد PR #54 [#48339428088](https://github.com/younestech31/SDC-OPN/actions/runs/48339428088) ناجح 3/3.  
-**الدمجات الأخيرة:** PR #42 مزامن الوثائق عند PR #41؛ PR #43 وسع اختبارات Kestrel لـoffice-profile والإشعارات POST؛ PR #44 اختبر جسم attachments chunked فعلياً فوق 36 MiB؛ PR #45 قيد synthetic UAT seed؛ PR #46 منع قراءة ملفات restore الأكبر من 64 MiB في الواجهة. أحدث CI على HEAD [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) ناجح 3/3 Linux/Windows/React.
+**آخر مراجعة:** 10 ديسمبر 2026  
+**آخر HEAD على main:** `d7d482ac60412fd508ff5880653eaa134a59b1a8` بعد PR #61. آخر تغيير سلوكي PR #61 (`TreasuryEntryGuard` المشترك في Application بين Web وWPF الحالي). Schema v21؛ 55 PR مدمجة. CI الخاص بـPR #61 [#48502262666](https://github.com/younestech31/SDC-OPN/actions/runs/48502262666) ناجح 3/3؛ 400 اختبار .NET على Linux وWindows. CI ما بعد الدمج على main [#48503697253](https://github.com/younestech31/SDC-OPN/actions/runs/48503697253) ناجح 3/3.  
+**الدمجات الحديثة:** PR #52 round-trip ~60 MiB؛ #53 chunked restore حتمي على Windows؛ #55 valid-token gate للـ43 POST؛ #56 interruption/filesystem/resource metrics؛ #57 expiry configurable؛ #58 تصحيح عدد اختبارات TTL؛ #59 لا يضيف محتوى جديداً؛ #60 مزامنة وثائقية؛ #61 حواجز مالية مشتركة لنقاط الدخول التشغيلية Web/WPF. لا تُغلق M9/M10/M11/M12/M16 بسبب نجاح CI وحده.
 
 > **تنبيه حول الأرقام التاريخية والحالية:** الإشارات إلى PR #30/#31 والالتزام `12819950` في سياق YOU-100/YOU-101 وميزة DepositNet داخل السجل القديم تخص مستودع ComptaOPN السابق. أما PR #30 في SDC-OPN فهو FIN-R05 للبحث والترقيم الخادمي وقد دُمج؛ وPR #31 تحديث وثائق M8 وقد دُمج؛ وPR #32 إصلاح جزئي لحدود النسخ والاستعادة وقد دُمج. لا تخلط بين هذه الأرقام الحالية وبين السجل التاريخي لمستودع ComptaOPN السابق.
 >
@@ -190,7 +190,7 @@ SQLite3MC متوافق مع تنسيق SQLCipher 4، لكنه ليس إصدار 
 main عند `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، 187 commit، 40 PR مدمجة متاحة، Schema v21، وCI [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) أخضر 3/3. لا يُثبت نجاح Windows CI قبول تطبيق WPF على جهاز نظيف أو قبول WebView2: مشروع WPF الحالي ما زال مستقلاً، وM11 غير منفذة. M9 وM10 وM12 وM16 تبقى مفتوحة بحسب معاييرها.
 
 
-## تحديث M9/M10/M12 — 8 ديسمبر 2026
+## سجل تاريخي — تحديث M9/M10/M12 (8 ديسمبر 2026)
 
 - main عند `0cf16c682dcd05edc0e51c558c7fd22d21474525`، 190 commit و43 PR مدمجة، Schema v21؛ آخر تغيير سلوك التطبيق PR #46.
 - PR #49 يختبر حد restore 90 MiB بجسم HTTP/1.1 chunked بلا Content-Length ويؤكد 413 قبل معالج الاستعادة؛ لا يثبت round-trip صالحاً قرب 64 MiB.
@@ -208,14 +208,14 @@ main عند `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، 187 commit، 40 PR مد
 - اختبار تقرير React يثبت أن مخرجات كشف حساب OPN لا تعرض مرجع/إثبات SDC، والعكس صحيح.
 - اختبار SQLite مباشر يثبت رفض تعديل مبلغ أصل الوديعة بعد ربط مصدر قبض SDC، مع التحقق من بقاء القيمة الأصلية.
 - CI PR #51 [48172527136](https://github.com/younestech31/SDC-OPN/actions/runs/48172527136) ناجح 3/3. تبقى مراجعة إجراءات المكتب وFIN-10 والمراجعة المستقلة مفتوحة.
-## تحديث M9 — PR #56 — 9 ديسمبر 2026
+## سجل تاريخي — تحديث M9 PR #56 (9 ديسمبر 2026)
 
 - فرع المهمة `arena/21aa8215-sdc-opn` على `5fc7ab8` يضيف اختبارين فقط بلا أي تغيير في كود الإنتاج أو المخطط أو الاعتمادات.
 - `BackupInterruptionAndFilesystemTests` (6 اختبارات): بقايا `.partial`/`.restore-partial` من عملية منتهية بائتة وغير معرقلة، قفل الوجهة أو المصدر يفشل بـ `IOException` دون مساس بالوجهة أو إنشاء staging أو swap مسبق، WAL sidecar مزروع يوقف الاستعادة مع حفظ الملفين، رفض overwrite وإلغاء توكن مسبق مع بقاء بوابة الـgate صالحة.
 - `BackupResourceMeasurementTests` (اختبار واحد): جولة ~32 MiB بمرفقتين 16 MiB من بايتات مشفّرة حقيقية، حصيلة استعادة دقيقة بما فيها `office.db.pre-restore-*.db` ببايتات أصلية ما زالت تفتح، وتخصيص GC لكل مرحلة يبقى أقل من حجم الأرشيف مع طباعة القياسات الفعلية في سجل CI عبر سلسلة قياس `DisableParallelization`.
 - CI أخضر 3/3 على `54eb3b9` ([48280674379](https://github.com/younestech31/SDC-OPN/actions/runs/48280674379)) Linux وWindows معاً. تبقى M9 In Progress: streaming لتصدير القاعدة، اختبار USB فعلي، وقبول جهاز نظيف (M16).
 
-## تحديث M10 — PR #57 — 9 ديسمبر 2026
+## سجل تاريخي — تحديث M10 PR #57 (9 ديسمبر 2026)
 
 - `SessionLifetimeConfiguration` + وسيط اختياري في `WorkspaceVaultManager`: مدة جلسة الخمول تُقرأ من `COMPTA_SESSION_TTL` (افتراضي8 ساعات؛ قيمة فاسدة أو غير موجبة توقف الإقلاع برسالة تسمّي المتغيّر) وتُمرَّر إلى إصدار الرمز وتجديد المهلة.
 - 16 حالة اختبار جديدة عبر 9 طرق: `SessionLifetimeConfigurationTests` (12 حالة: افتراضي، قراءات صالحة بما فيها بصيغة الأيام، وقيم فاسدة/سالبة تفشل مع اسم المتغيّر)، `SessionExpiryPolicyTests` (3: predicate المرشح `ValidateSessionTokenAsync` عند حدّ الانتهاء مع `GetAuthStatus`، نافذة التمرير — حية عند +14 ساعة وماتت حصراً عند حدّها المجدّد، واستبدال الرمز بعد unlock والرمز القديم يبقى ميتاً)، `SessionExpiryHttpTests` (Kestrel حقيقي مع `COMPTA_SESSION_TTL=00:00:10`: GET/POST يعبران مبدئياً ثم401 بعد المهلة على الوجهتين، `isUnlocked=false`، مفقود/مزور401، unlock يصدر رمزاً جديداً يعبر والقديم يبقى مرفوضاً).
