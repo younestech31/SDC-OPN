@@ -1,7 +1,7 @@
 # خط الأساس المشروع — SDC-OPN
 
 > **مرجع الحالة الوحيد.** كل وثيقة أخرى تتبع هذا الملف ولا تناقضه.
-> **رأس main الحالي وخط الأساس البرمجي/الاختباري:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21 و61 PR مدمجة. آخر تغيير سلوكي PR #66 (تصدير النسخ كملف ثنائي متدفق). CI PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان قيد التنفيذ؛ CI main بعد PR #67 [#48658273693](https://github.com/younestech31/SDC-OPN/actions/runs/48658273693) ناجح 3/3.
+> **رأس main الحالي وخط الأساس البرمجي/الاختباري:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21 و61 PR مدمجة. آخر تغيير سلوكي PR #66 (تصدير النسخ كملف ثنائي متدفق). CI PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) اكتمل بنجاح 3/3 على Linux وWindows وReact؛ CI main بعد PR #67 [#48658273693](https://github.com/younestech31/SDC-OPN/actions/runs/48658273693) ناجح 3/3.
 > **المصدر البرمجي الوحيد:** https://github.com/younestech31/SDC-OPN
 
 ## 1. الهوية والحالة
@@ -32,7 +32,7 @@
 | CI PR #65 النهائي | [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) — ناجح 3/3 |
 | CI بعد دمج PR #65 على main | [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) — ناجح 3/3 (Linux وWindows وReact) |
 | CI PR #66 النهائي | [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) — ناجح 3/3 |
-| CI بعد دمج PR #66 على main | [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) — قيد التنفيذ عند آخر تحديث |
+| CI بعد دمج PR #66 على main | [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) — اكتمل بنجاح 3/3 على Linux وWindows وReact|
 | CI بعد PR #67 على main | [#48658273693](https://github.com/younestech31/SDC-OPN/actions/runs/48658273693) — ناجح 3/3 |
 | جرد SEC-02 | `docs/SEC-02-ROUTE-INVENTORY.md` — 60 protected route (15 GET/43 POST/2 DELETE)؛ #41 يغطي GET الـ15، #48 missing/forged لكل POST الـ43، #55 valid-token gate لكل POST، #38 يغطي DELETE الاثنين؛ تبقى browser/WebView2 والمراجعة المستقلة |
 | Schema | v21 |
@@ -213,5 +213,5 @@ HEAD الحالي `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، Schema v21. أح�
 ## تحديث خط الأساس بعد PR #66 — 10 ديسمبر 2026
 
 - رأس main وخط الأساس البرمجي/الاختباري: `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32`؛ Schema v21 و61 PR مدمجة. PR #66 آخر تغيير سلوكي.
-- CI الخاص بالرأس النهائي [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3. CI بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان قيد التنفيذ وقت التحديث؛ CI بعد PR #67 [#48658273693](https://github.com/younestech31/SDC-OPN/actions/runs/48658273693) ناجح 3/3.
+- CI الخاص بالرأس النهائي [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3. CI بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) اكتمل بنجاح 3/3 على Linux وWindows وReact؛ CI بعد PR #67 [#48658273693](https://github.com/younestech31/SDC-OPN/actions/runs/48658273693) ناجح 3/3.
 - PR #66 يحول التصدير إلى `application/octet-stream` مع metadata وبصمة SHA-256، والاختبار يتحقق من صلاحية الملف المشفر بعد التنزيل. لا يغلق هذا القبول الميداني أو USB أو الانقطاع الحقيقي.
