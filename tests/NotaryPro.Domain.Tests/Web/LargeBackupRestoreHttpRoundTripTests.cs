@@ -114,7 +114,7 @@ public sealed class LargeBackupRestoreHttpRoundTripTests
             var listening = new TaskCompletionSource<Uri>(TaskCreationOptions.RunContinuationsAsynchronously);
             stdout = Task.Run(async () =>
             {
-                while (await server.StandardOutput.ReadLineAsync() is { } line)
+                while (await server.StandardOutput.ReadLineAsync(Ct) is { } line)
                 {
                     const string marker = "Now listening on: ";
                     var markerIndex = line.IndexOf(marker, StringComparison.Ordinal);
@@ -125,7 +125,7 @@ public sealed class LargeBackupRestoreHttpRoundTripTests
                     }
                 }
             });
-            stderr = server.StandardError.ReadToEndAsync();
+            stderr = server.StandardError.ReadToEndAsync(Ct);
             var baseAddress = await listening.Task.WaitAsync(TimeSpan.FromSeconds(60), Ct);
             Assert.True(
                 IPAddress.TryParse(baseAddress.Host, out var ip) && IPAddress.IsLoopback(ip),
@@ -163,8 +163,8 @@ public sealed class LargeBackupRestoreHttpRoundTripTests
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             using var responseJson = JsonDocument.Parse(await response.Content.ReadAsStreamAsync(Ct));
             var responseRoot = responseJson.RootElement;
-            var token = responseRoot.GetProperty("token").GetString();
-            Assert.False(string.IsNullOrWhiteSpace(token));
+            var token = responseRoot.GetProperty("token").GetString()
+                ?? throw new InvalidOperationException("Restore endpoint did not return a session token.");
             Assert.Equal(
                 backupSize,
                 responseRoot.GetProperty("restoreInfo").GetProperty("sizeBytes").GetInt64());
@@ -174,7 +174,7 @@ public sealed class LargeBackupRestoreHttpRoundTripTests
 
             // Retrieval uses the returned session token and the real attachment
             // content endpoint, proving the whole request/restore/serve journey.
-            using var authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            var authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
             foreach (var item in expected)
             {
                 using var getRequest = new HttpRequestMessage(
