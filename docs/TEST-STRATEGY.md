@@ -2,7 +2,7 @@
 
 > شرط الدمج: **الاختبارات الكاملة خضراء قبل كل دمج** — لا الاكتفاء باختبارات الفرع الجديد.
 >
-> **آخر تغيير مدمج — 10 ديسمبر 2026:** `main=d7d482ac60412fd508ff5880653eaa134a59b1a8` بعد PR #61؛ اجتاز PR CI [#48502262666](https://github.com/younestech31/SDC-OPN/actions/runs/48502262666) بنجاح 3/3، مع 400 اختبار .NET ناجح على Linux و400 على Windows وReact/Vitest. CI ما بعد الدمج على main #48503697253 قيد التنفيذ.
+> **آخر تغيير مدمج — 10 ديسمبر 2026:** `main=d7d482ac60412fd508ff5880653eaa134a59b1a8` بعد PR #61؛ اجتاز PR CI [#48502262666](https://github.com/younestech31/SDC-OPN/actions/runs/48502262666) بنجاح 3/3، مع 400 اختبار .NET ناجح على Linux و400 على Windows وReact/Vitest. CI ما بعد الدمج على main [#48503697253](https://github.com/younestech31/SDC-OPN/actions/runs/48503697253) ناجح 3/3.
 
 ## 1. أنواع الاختبارات ومواقعها
 
