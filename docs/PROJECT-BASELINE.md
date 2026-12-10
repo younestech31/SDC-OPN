@@ -1,7 +1,7 @@
 # خط الأساس المشروع — SDC-OPN
 
 > **مرجع الحالة الوحيد.** كل وثيقة أخرى تتبع هذا الملف ولا تناقضه.
-> **آخر HEAD على main:** `5193f46c4bdb8576e658f62bf985172c87004bb1` بعد PR #60 بتاريخ 10 ديسمبر 2026؛ Schema v21. **آخر تغيير توثيقي:** PR #60؛ **آخر تغيير على سلوك التطبيق:** PR #57، commit `a36ac496ea3a49f104f3d0ee4deebe07931c7abc` (`COMPTA_SESSION_TTL`، الافتراضي 8 ساعات). 54 PR مدمجة. CI على main [#48496888265](https://github.com/younestech31/SDC-OPN/actions/runs/48496888265) ناجح 3/3 (Linux/Windows/React). الأقسام المؤرخة اللاحقة سجل تاريخي؛ الحالة الراهنة في هذا الرأس والجدول التالي.
+> **آخر HEAD على main:** `d7d482ac60412fd508ff5880653eaa134a59b1a8` بعد PR #61 بتاريخ 10 ديسمبر 2026؛ Schema v21، 55 PR مدمجة. **آخر تغيير سلوكي:** PR #61، حواجز OPN/SDC التشغيلية المشتركة في Application لواجهتي Web وWPF الحاليتين دون تغيير الخدمات/المستودعات منخفضة المستوى أو المخطط. **آخر تغيير توثيقي:** PR #60. اجتاز PR #61 CI [#48502262666](https://github.com/younestech31/SDC-OPN/actions/runs/48502262666) 3/3 (400 اختبار .NET على Linux و400 على Windows وReact). CI ما بعد الدمج على main [#48503697253](https://github.com/younestech31/SDC-OPN/actions/runs/48503697253) قيد التنفيذ؛ آخر CI أخضر على main قبل PR #61 هو #48496888265. الأقسام المؤرخة اللاحقة سجل تاريخي؛ الحالة الراهنة في هذا الرأس والجدول التالي.
 > **المصدر البرمجي الوحيد:** https://github.com/younestech31/SDC-OPN
 
 ## 1. الهوية والحالة
@@ -11,7 +11,7 @@
 | المنتج | SDC-OPN |
 | المستودع | younestech31/SDC-OPN |
 | الفرع | main |
-| آخر HEAD على main | `5193f46c4bdb8576e658f62bf985172c87004bb1` — دمج PR #60 بتاريخ 10 ديسمبر 2026؛ آخر تغيير على سلوك التطبيق PR #57 |
+| آخر HEAD على main | `d7d482ac60412fd508ff5880653eaa134a59b1a8` — دمج PR #61 بتاريخ 10 ديسمبر 2026؛ آخر تغيير سلوكي PR #61 |
 | CI PR #30 | [#48098113527](https://github.com/younestech31/SDC-OPN/actions/runs/48098113527) — Linux .NET/SQLCipher وWindows وReact: 3/3 ناجحة |
 | CI بعد PR #34 على main | [#48104776924](https://github.com/younestech31/SDC-OPN/actions/runs/48104776924) — مكتمل وناجح 3/3 |
 | CI بعد PR #35 على main | [#48109957867](https://github.com/younestech31/SDC-OPN/actions/runs/48109957867) — مكتمل وناجح 3/3 |
@@ -21,12 +21,13 @@
 | CI PR #40 | [#48120680462](https://github.com/younestech31/SDC-OPN/actions/runs/48120680462) — Linux/Windows/React ناجحة 3/3 |
 | CI بعد PR #40 على main | [#48122398448](https://github.com/younestech31/SDC-OPN/actions/runs/48122398448) — مكتمل وناجح 3/3 |
 | CI PR #41 | [#48124986388](https://github.com/younestech31/SDC-OPN/actions/runs/48124986388) — Linux/Windows/React ناجحة 3/3 |
-| CI بعد PR #60 على main | [#48496888265](https://github.com/younestech31/SDC-OPN/actions/runs/48496888265) — ناجح Linux/Windows/React 3/3 |
+| CI PR #61 | [#48502262666](https://github.com/younestech31/SDC-OPN/actions/runs/48502262666) — Linux/Windows/React 3/3؛ 400 اختبار .NET ناجح على كل من Linux وWindows |
+| CI بعد دمج PR #61 على main | [#48503697253](https://github.com/younestech31/SDC-OPN/actions/runs/48503697253) — قيد التنفيذ عند تحديث هذا الملف |
 | جرد SEC-02 | `docs/SEC-02-ROUTE-INVENTORY.md` — 60 protected route (15 GET/43 POST/2 DELETE)؛ #41 يغطي GET الـ15، #48 missing/forged لكل POST الـ43، #55 valid-token gate لكل POST، #38 يغطي DELETE الاثنين؛ تبقى browser/WebView2 والمراجعة المستقلة |
 | Schema | v21 |
 | النواة | .NET 10 / ASP.NET Core / SQLite + SQLCipher v4 |
 | الواجهة المرجعية | React 19 + Vite |
-| تطبيق Windows الحالي | WPF أصلي منفصل؛ WebView2-hosting لم ينفذ بعد (M11 / YOU-107) |
+| تطبيق Windows الحالي | WPF أصلي منفصل؛ WebView2-hosting لم ينفذ بعد (M11 / YOU-107)؛ PR #61 يطبق حواجز العمليات المالية في WPF الحالي كمعالجة انتقالية فقط |
 
 اسم الحل ComptaOPN.sln واسم الحزمة compta-opn تاريخيان موروثان، ولا يغيران هوية المستودع المعتمدة SDC-OPN. مستودع ComptaOPN القديم مستقل وليس مصدراً لحالة الشيفرة الحالية.
 
