@@ -233,7 +233,7 @@ public sealed class LargeBackupRestoreHttpRoundTripTests
             Assert.True(DateTimeOffset.TryParse(
                 Assert.Single(createdValues!),
                 System.Globalization.CultureInfo.InvariantCulture,
-                System.Globalization.DateTimeStyles.RoundtripKind,
+                System.Globalization.DateTimeStyles.None,
                 out _));
 
             var downloadName = (
