@@ -2,7 +2,7 @@
 
 > شرط الدمج: **الاختبارات الكاملة خضراء قبل كل دمج** — لا الاكتفاء باختبارات الفرع الجديد.
 >
-> **آخر رأس main موثق — 10 ديسمبر 2026:** `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65 (اختبار فقط)، وخط الأساس البرمجي/الاختباري `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21 و59 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #65 يختبر استجابة API بعد البدء دون تغيير إنتاجي أو Schema. CI PR #65 [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3؛ CI main بعد الدمج [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) ناجح 3/3 على Linux وWindows وReact.
+> **آخر رأس main موثق — 10 ديسمبر 2026:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21 و61 PR مدمجة. PR #66 آخر تغيير سلوكي؛ CI PR النهائي [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان قيد التنفيذ عند آخر تحقق.
 
 ## 1. أنواع الاختبارات ومواقعها
 
@@ -191,3 +191,6 @@ CI PR #49 [48168062977](https://github.com/younestech31/SDC-OPN/actions/runs/481
 
 
 - **PR #65:** اختبار `ApiExceptionMiddleware` بعد بدء الاستجابة؛ يحافظ على status/body ويعيد رمي الاستثناء دون تسريب الأسرار. CI #48652857952 ناجح 3/3. الاختبار وحدة middleware، لا يغطي كل مسارات HTTP end-to-end.
+
+
+- **PR #66 — M9 binary export:** Kestrel test ينزّل النسخة على دفعات، يثبت Content-Length ومطابقة الحجم وSHA-256، ثم يفتح الملف بـSQLCipher ويشغل `PRAGMA integrity_check` ويتحقق من عدد المرفقات. CI الخاص بالرأس النهائي #48657147618 ناجح 3/3؛ main CI بعد الدمج #48658963015 كان قيد التنفيذ عند آخر تحقق.
