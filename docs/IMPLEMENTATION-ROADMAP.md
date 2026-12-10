@@ -2,7 +2,7 @@
 
 > **المرجع التنفيذي:** [مشروع Linear SDC-OPN — التطوير والتحسين](`https://linear.app/younesrahal/project/sdc-opn-alttwyr-walthsyn-b186fab3428f`).
 > **المصدر البرمجي:** [younestech31/SDC-OPN](https://github.com/younestech31/SDC-OPN), `main`.
-> **رأس main الحالي:** `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65 (اختبار فقط؛ لا تغيير إنتاجي أو Schema). **خط الأساس البرمجي/الاختباري المتحقق:** `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21، 59 PR مدمجة. آخر تغيير سلوكي ما زال PR #61؛ PR #65 يضيف اختبار وسيط API فقط. CI للرأس النهائي لـPR #65 [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3؛ CI على main بعد الدمج [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) كان قيد التنفيذ عند هذا التحديث (React مكتمل، Linux وWindows قيد التنفيذ). لا يعني ذلك إغلاق M9 أو قبول USB/Windows.
+> **رأس main الحالي:** `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65 (اختبار فقط؛ لا تغيير إنتاجي أو Schema). **خط الأساس البرمجي/الاختباري المتحقق:** `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21، 59 PR مدمجة. آخر تغيير سلوكي ما زال PR #61؛ PR #65 يضيف اختبار وسيط API فقط. CI للرأس النهائي لـPR #65 [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3؛ CI على main بعد الدمج [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) ناجح 3/3 على Linux وWindows وReact.
 
 ## المبدأ
 
@@ -116,5 +116,5 @@ PR #57 يجعل مدة جلسة الخمول قابلة للضبط عبر `COMPT
 
 - رأس main الحالي: `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65؛ تغيير اختبار فقط ولا يغيّر الإنتاج أو Schema.
 - PR #65 يضيف اختباراً يثبت أن `ApiExceptionMiddleware` يعيد رمي الاستثناء بعد بدء الاستجابة ولا يستبدل الجسم الجزئي أو يكشف نصاً حساساً. CI للرأس النهائي [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3.
-- خط الأساس البرمجي/الاختباري يبقى `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21، 59 PR مدمجة. CI بعد دمج #65 على main [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) كان قيد التنفيذ عند تحديث هذا الملف.
+- خط الأساس البرمجي/الاختباري يبقى `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21، 59 PR مدمجة. CI بعد دمج #65 على main [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) ناجح 3/3 على Linux وWindows وReact.
 - لا يغلق PR #65 مراجعة API كاملة أو مراجعة أمنية مستقلة؛ تبقى YOU-106 In Progress.
