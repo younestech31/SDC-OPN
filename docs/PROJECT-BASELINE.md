@@ -1,7 +1,7 @@
 # خط الأساس المشروع — SDC-OPN
 
 > **مرجع الحالة الوحيد.** كل وثيقة أخرى تتبع هذا الملف ولا تناقضه.
-> **رأس main الحالي:** `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65 (اختبار فقط). **خط الأساس البرمجي/الاختباري المتحقق:** `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21، 59 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #63 اختبار restore تكاملي وPR #65 اختبار middleware فقط. CI PR #65 [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3؛ CI بعد دمجه على main [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) ناجح 3/3 على Linux وWindows وReact.
+> **رأس main الحالي وخط الأساس البرمجي/الاختباري:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21 و61 PR مدمجة. آخر تغيير سلوكي PR #66 (تصدير النسخ كملف ثنائي متدفق). CI PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان قيد التنفيذ؛ CI main بعد PR #67 [#48658273693](https://github.com/younestech31/SDC-OPN/actions/runs/48658273693) ناجح 3/3.
 > **المصدر البرمجي الوحيد:** https://github.com/younestech31/SDC-OPN
 
 ## 1. الهوية والحالة
@@ -11,9 +11,9 @@
 | المنتج | SDC-OPN |
 | المستودع | younestech31/SDC-OPN |
 | الفرع | main |
-| رأس main الحالي | `f905070aad95d8aad7bd23aae838814705b5fc17` — بعد PR #65 الاختباري |
+| رأس main الحالي وخط الأساس البرمجي/الاختباري | `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` — بعد PR #66؛ Schema v21؛ 61 PR مدمجة؛ آخر تغيير سلوكي PR #66 |
 | آخر خط أساس برمجي/اختباري | `38ec3fcc2067fef99f382b95f75aca06fe18f326` — بعد PR #63؛ آخر تغيير سلوكي PR #61 وآخر اختبار تكاملي كبير PR #63 |
-| عدد PRs المدمجة | 59 — يشمل PR #64 الوثائقي وPR #65 الاختباري |
+| عدد PRs المدمجة | 61 — حتى PR #66 |
 | CI PR #30 | [#48098113527](https://github.com/younestech31/SDC-OPN/actions/runs/48098113527) — Linux .NET/SQLCipher وWindows وReact: 3/3 ناجحة |
 | CI بعد PR #34 على main | [#48104776924](https://github.com/younestech31/SDC-OPN/actions/runs/48104776924) — مكتمل وناجح 3/3 |
 | CI بعد PR #35 على main | [#48109957867](https://github.com/younestech31/SDC-OPN/actions/runs/48109957867) — مكتمل وناجح 3/3 |
@@ -31,6 +31,9 @@
 | CI بعد دمج PR #64 على main | [#48650801136](https://github.com/younestech31/SDC-OPN/actions/runs/48650801136) — ناجح 3/3 |
 | CI PR #65 النهائي | [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) — ناجح 3/3 |
 | CI بعد دمج PR #65 على main | [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) — ناجح 3/3 (Linux وWindows وReact) |
+| CI PR #66 النهائي | [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) — ناجح 3/3 |
+| CI بعد دمج PR #66 على main | [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) — قيد التنفيذ عند آخر تحديث |
+| CI بعد PR #67 على main | [#48658273693](https://github.com/younestech31/SDC-OPN/actions/runs/48658273693) — ناجح 3/3 |
 | جرد SEC-02 | `docs/SEC-02-ROUTE-INVENTORY.md` — 60 protected route (15 GET/43 POST/2 DELETE)؛ #41 يغطي GET الـ15، #48 missing/forged لكل POST الـ43، #55 valid-token gate لكل POST، #38 يغطي DELETE الاثنين؛ تبقى browser/WebView2 والمراجعة المستقلة |
 | Schema | v21 |
 | النواة | .NET 10 / ASP.NET Core / SQLite + SQLCipher v4 |
@@ -117,7 +120,7 @@ PR #20–#25 ليست PRs مدمجة؛ هذه أرقام Issues أمنية مف�
 
 ## 6. فجوات العمل المفتوحة — المصدر: خارطة Linear M8–M16
 
-1. **P0 — النسخ والاستعادة SEC-05:** PR #32 وضع حدود 40/36/90 MiB وسقف تصدير 64 MiB؛ PR #52 أثبت round-trip محلياً لنسخة SQLCipher اصطناعية ~60 MiB؛ PR #53 يثبت رفض restore chunked مع 413؛ PR #56 يغطي الانقطاع وأخطاء filesystem المقننة وقياسات الموارد؛ PR #63 (مدمج) يثبت round-trip عبر Kestrel HTTP لنسخة SQLCipher اصطناعية تقارب 60 MiB ثم استرجاع المرفقات والتحقق من الحجم وSHA-256. المتبقي: قياس الذاكرة/زمن النقل وstreaming للتصدير، قطع اتصال/طاقة فعلي، filesystem حقيقي على Windows، USB وclean install وقبول مستقل (YOU-103/96).
+1. **P0 — النسخ والاستعادة SEC-05:** حدود HTTP 40/36/90 MiB وسقف تصدير 64 MiB؛ PR #52 SQLCipher round-trip محلي ~60 MiB؛ #53 رفض chunked 413؛ #56 interruption/filesystem/resource tests؛ #63 HTTP restore ~60 MiB؛ #66 تصدير ثنائي متدفق والتحقق من الملف بعد التنزيل. المتبقي: قياس الذاكرة/الزمن تحت حمل، قطع شبكة/طاقة فعلي، filesystem فعلي Windows، USB وclean install وقبول مستقل (YOU-103/96).
 2. **P0 — الجلسات SEC-02:** PR #41 يغطي GET المحمية الـ15، وPR #38 يغطي DELETE الاثنين، وPR #48 يثبت رفض missing/forged لكل POST المحمية الـ43، وPR #55 valid-token gate لجميع POST الـ43 (لا يثبت نجاح كل business handler). PR #57 يثبت expiry/config عبر policy/filter/Kestrel مع `COMPTA_SESSION_TTL` والافتراضي 8 ساعات. تبقى browser/WebView2 وinterleavings واقعية ومراجعة rekey/restore وWAL/SHM وYOU-105/106 والمراجعة المستقلة (YOU-104).
 3. **P0 — معمارية Windows:** WPF الحالي واجهة مالية أصلية منفصلة ولا يتضمن WebView2. هدف MVP هو WPF مضيف رقيق لواجهة React نفسها. Linear YOU-107.
 4. **P0 — السلامة المالية:** مراجعة مستقلة لـ FIN-01..FIN-17، سجل الأثر والتصحيحات والحجوزات والتكرار، وأي تحويل داخلي معتمد بين الحسابين يجب ألا يصنف إيراداً/مصروفاً أو يدمج الأرصدة. Linear YOU-108 وYOU-94/95.
@@ -205,3 +208,10 @@ HEAD الحالي `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، Schema v21. أح�
 - رأس main: `f905070aad95d8aad7bd23aae838814705b5fc17`; PR #65 اختبار فقط، لا يغيّر كود الإنتاج أو Schema.
 - PR #65 يختبر إعادة رمي الاستثناء عند `Response.HasStarted` مع الحفاظ على الجسم الجزئي وعدم تسريب التفاصيل الحساسة؛ CI [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3.
 - خط الأساس البرمجي/الاختباري يبقى `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63. CI بعد دمج PR #65 على main [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) ناجح 3/3 على Linux وWindows وReact.
+
+
+## تحديث خط الأساس بعد PR #66 — 10 ديسمبر 2026
+
+- رأس main وخط الأساس البرمجي/الاختباري: `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32`؛ Schema v21 و61 PR مدمجة. PR #66 آخر تغيير سلوكي.
+- CI الخاص بالرأس النهائي [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3. CI بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان قيد التنفيذ وقت التحديث؛ CI بعد PR #67 [#48658273693](https://github.com/younestech31/SDC-OPN/actions/runs/48658273693) ناجح 3/3.
+- PR #66 يحول التصدير إلى `application/octet-stream` مع metadata وبصمة SHA-256، والاختبار يتحقق من صلاحية الملف المشفر بعد التنزيل. لا يغلق هذا القبول الميداني أو USB أو الانقطاع الحقيقي.
