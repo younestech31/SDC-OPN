@@ -4,8 +4,8 @@
 > هذا الملف يُحفظ الوصف الوظيفي التفصيلي؛ أي تعارض رقمي مع خط الأساس يُعتمد فيه خط الأساس.
 
 **آخر مراجعة:** 10 ديسمبر 2026  
-**آخر HEAD على main:** `5193f46c4bdb8576e658f62bf985172c87004bb1` بعد PR #60. آخر تغيير سلوكي PR #57 (`a36ac49`، `COMPTA_SESSION_TTL` مع الافتراضي 8 ساعات). Schema v21؛ 54 PR مدمجة. CI على main [#48496888265](https://github.com/younestech31/SDC-OPN/actions/runs/48496888265) ناجح 3/3.  
-**الدمجات الحديثة:** PR #52 round-trip لنسخة ~60 MiB؛ #53 اختبار chunked restore حتمي على Windows؛ #55 valid-token gate لجميع POST الـ43؛ #56 interruption/filesystem/resource metrics؛ #57 expiry configurable؛ #58 تصحيح عدد اختبارات TTL؛ #59 no-op بعد دمجات #56–#58؛ #60 مزامنة وثائقية. لا تُغلق M9/M10/M11/M12/M16 بسبب نجاح CI وحده.
+**آخر HEAD على main:** `d7d482ac60412fd508ff5880653eaa134a59b1a8` بعد PR #61. آخر تغيير سلوكي PR #61 (`TreasuryEntryGuard` المشترك في Application بين Web وWPF الحالي). Schema v21؛ 55 PR مدمجة. CI الخاص بـPR #61 [#48502262666](https://github.com/younestech31/SDC-OPN/actions/runs/48502262666) ناجح 3/3؛ 400 اختبار .NET على Linux وWindows. CI ما بعد الدمج على main [#48503697253](https://github.com/younestech31/SDC-OPN/actions/runs/48503697253) قيد التنفيذ عند التحديث.  
+**الدمجات الحديثة:** PR #52 round-trip ~60 MiB؛ #53 chunked restore حتمي على Windows؛ #55 valid-token gate للـ43 POST؛ #56 interruption/filesystem/resource metrics؛ #57 expiry configurable؛ #58 تصحيح عدد اختبارات TTL؛ #59 لا يضيف محتوى جديداً؛ #60 مزامنة وثائقية؛ #61 حواجز مالية مشتركة لنقاط الدخول التشغيلية Web/WPF. لا تُغلق M9/M10/M11/M12/M16 بسبب نجاح CI وحده.
 
 > **تنبيه حول الأرقام التاريخية والحالية:** الإشارات إلى PR #30/#31 والالتزام `12819950` في سياق YOU-100/YOU-101 وميزة DepositNet داخل السجل القديم تخص مستودع ComptaOPN السابق. أما PR #30 في SDC-OPN فهو FIN-R05 للبحث والترقيم الخادمي وقد دُمج؛ وPR #31 تحديث وثائق M8 وقد دُمج؛ وPR #32 إصلاح جزئي لحدود النسخ والاستعادة وقد دُمج. لا تخلط بين هذه الأرقام الحالية وبين السجل التاريخي لمستودع ComptaOPN السابق.
 >
