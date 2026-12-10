@@ -19,6 +19,14 @@ public interface ISdcLedgerService
         string evidenceReference,
         CancellationToken cancellationToken = default);
 
+    Task<LedgerEntry?> GetByIdAsync(Guid entryId, CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<LedgerEntry>> ListByDirectionAmountAndDateAsync(
+        LedgerDirection direction,
+        Money amount,
+        DateOnly occurredOn,
+        CancellationToken cancellationToken = default);
+
     Task<IReadOnlyList<LedgerEntry>> ListRecentAsync(
         int take,
         CancellationToken cancellationToken = default);
