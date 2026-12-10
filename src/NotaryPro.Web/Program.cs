@@ -334,10 +334,28 @@ static string SanitizeFileName(string value)
     return string.IsNullOrWhiteSpace(sanitized) ? "document" : sanitized.ToLowerInvariant();
 }
 
-api.MapPost("/backup/export", async (SessionBoundWorkspace vault, CancellationToken ct) =>
+api.MapPost("/backup/export", async (
+    HttpContext context,
+    SessionBoundWorkspace vault,
+    CancellationToken ct) =>
 {
-    var exported = await vault.ExportBackupAsync(ct);
-    return Results.Ok(exported);
+    var exported = await vault.ExportBackupFileAsync(ct);
+
+    // The backup was fully created, integrity-checked and hashed while the
+    // request's authenticated session held the lifecycle gate. Stream the
+    // immutable file directly; never materialize the encrypted payload as
+    // Base64 or a second in-memory byte array.
+    context.Response.Headers["X-Backup-SHA256"] = exported.Sha256.ToLowerInvariant();
+    context.Response.Headers["X-Backup-Size-Bytes"] =
+        exported.SizeBytes.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    context.Response.Headers["X-Backup-Created-At-UTC"] =
+        exported.CreatedAtUtc.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
+    context.Response.Headers["Cache-Control"] = "no-store";
+
+    return Results.File(
+        exported.FilePath,
+        contentType: "application/octet-stream",
+        fileDownloadName: Path.GetFileName(exported.FilePath));
 });
 
 api.MapGet("/workspace", async (SessionBoundWorkspace vault, CancellationToken ct) =>
