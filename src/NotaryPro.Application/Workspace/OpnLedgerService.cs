@@ -42,6 +42,18 @@ public sealed class OpnLedgerService(
         return entry;
     }
 
+    public Task<LedgerEntry?> GetByIdAsync(
+        Guid entryId,
+        CancellationToken cancellationToken = default) =>
+        _repository.GetByIdAsync(entryId, cancellationToken);
+
+    public Task<IReadOnlyList<LedgerEntry>> ListByDirectionAmountAndDateAsync(
+        LedgerDirection direction,
+        Money amount,
+        DateOnly occurredOn,
+        CancellationToken cancellationToken = default) =>
+        _repository.ListByDirectionAmountAndDateAsync(direction, amount, occurredOn, cancellationToken);
+
     public Task<IReadOnlyList<LedgerEntry>> ListRecentAsync(
         int take,
         CancellationToken cancellationToken = default) =>
