@@ -272,15 +272,19 @@ public sealed class WorkspaceVaultManager : IDisposable
         string? bearerToken, CancellationToken cancellationToken = default) =>
         ExecuteWithSessionAsync(bearerToken, ExportBackupCoreAsync, cancellationToken);
 
+    /// <summary>
+    /// Creates an immutable encrypted snapshot for a streamed HTTP download.
+    /// The session and lifecycle gate are held until the file is fully created
+    /// and hashed; the resulting file no longer depends on the live database.
+    /// </summary>
+    public Task<EncryptedDatabaseBackupInfo> ExportBackupFileWithSessionAsync(
+        string? bearerToken, CancellationToken cancellationToken = default) =>
+        ExecuteWithSessionAsync(bearerToken, ExportBackupFileCoreAsync, cancellationToken);
+
     private async Task<BackupExportResponse> ExportBackupCoreAsync(
         UnlockedWorkspaceRuntime runtime, CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(_backupsDirectory);
-        var timestamp = _clock.UtcNow.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
-        var fileName = $"comptaopn-{timestamp}.db.enc";
-        var fullPath = Path.Combine(_backupsDirectory, fileName);
-
-        var info = await runtime.Database.CreateEncryptedBackupAsync(fullPath, cancellationToken, MaximumApiBackupBytes);
+        var info = await ExportBackupFileCoreAsync(runtime, cancellationToken);
         var bytes = await File.ReadAllBytesAsync(info.FilePath, cancellationToken);
         return new BackupExportResponse(
             FileName: Path.GetFileName(info.FilePath),
@@ -288,6 +292,17 @@ public sealed class WorkspaceVaultManager : IDisposable
             Sha256: info.Sha256.ToLowerInvariant(),
             CreatedAtUtc: info.CreatedAtUtc.ToString("O", CultureInfo.InvariantCulture),
             Base64Content: Convert.ToBase64String(bytes));
+    }
+
+    private async Task<EncryptedDatabaseBackupInfo> ExportBackupFileCoreAsync(
+        UnlockedWorkspaceRuntime runtime, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(_backupsDirectory);
+        var timestamp = _clock.UtcNow.ToString("yyyyMMdd-HHmmss-fff", CultureInfo.InvariantCulture);
+        var fileName = $"comptaopn-{timestamp}.db.enc";
+        var fullPath = Path.Combine(_backupsDirectory, fileName);
+        return await runtime.Database.CreateEncryptedBackupAsync(
+            fullPath, cancellationToken, MaximumApiBackupBytes);
     }
 
     internal Task<(string Token, BackupRestoreInfoDto RestoreInfo, UnlockedWorkspaceRuntime Runtime)> RestoreFromBase64Async(
