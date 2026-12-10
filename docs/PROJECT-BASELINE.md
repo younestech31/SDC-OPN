@@ -1,7 +1,7 @@
 # خط الأساس المشروع — SDC-OPN
 
 > **مرجع الحالة الوحيد.** كل وثيقة أخرى تتبع هذا الملف ولا تناقضه.
-> **آخر خط أساس برمجي/اختباري متحقق على main:** `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد دمج PR #63 بتاريخ 10 ديسمبر 2026؛ Schema v21، 57 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #63 اختبار تكاملي فقط لاستعادة HTTP والتحقق من المرفقات. CI الخاص بـPR #63 [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3؛ CI بعد الدمج على main [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) كان قيد التنفيذ عند التحديث. الأقسام المؤرخة اللاحقة سجل تاريخي؛ الحالة الراهنة في هذا الرأس والجدول التالي.
+> **آخر خط أساس برمجي/اختباري متحقق على main:** `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد دمج PR #63 بتاريخ 10 ديسمبر 2026؛ Schema v21، 57 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #63 اختبار تكاملي فقط لاستعادة HTTP والتحقق من المرفقات. CI الخاص بـPR #63 [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3؛ CI بعد الدمج على main [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) ناجح 3/3. الأقسام المؤرخة اللاحقة سجل تاريخي؛ الحالة الراهنة في هذا الرأس والجدول التالي.
 > **المصدر البرمجي الوحيد:** https://github.com/younestech31/SDC-OPN
 
 ## 1. الهوية والحالة
@@ -24,7 +24,7 @@
 | CI PR #61 | [#48502262666](https://github.com/younestech31/SDC-OPN/actions/runs/48502262666) — Linux/Windows/React 3/3؛ 400 اختبار .NET ناجح على كل من Linux وWindows |
 | CI بعد دمج PR #61 على main | [#48503697253](https://github.com/younestech31/SDC-OPN/actions/runs/48503697253) — ناجح 3/3 |
 | CI PR #63 | [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) — Linux/Windows/React ناجحة 3/3 |
-| CI بعد دمج PR #63 على main | [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) — كان قيد التنفيذ عند آخر تحديث؛ يلزم التحقق قبل إغلاق M9 |
+| CI بعد دمج PR #63 على main | [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) — ناجح 3/3 |
 | جرد SEC-02 | `docs/SEC-02-ROUTE-INVENTORY.md` — 60 protected route (15 GET/43 POST/2 DELETE)؛ #41 يغطي GET الـ15، #48 missing/forged لكل POST الـ43، #55 valid-token gate لكل POST، #38 يغطي DELETE الاثنين؛ تبقى browser/WebView2 والمراجعة المستقلة |
 | Schema | v21 |
 | النواة | .NET 10 / ASP.NET Core / SQLite + SQLCipher v4 |
@@ -191,4 +191,4 @@ HEAD الحالي `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، Schema v21. أح�
 ## تحديث خط الأساس — 10 ديسمبر 2026 بعد PR #63
 
 - خط الأساس البرمجي/الاختباري: `38ec3fcc2067fef99f382b95f75aca06fe18f326`؛ Schema v21؛ 57 PR مدمجة. PR #63 اختبار فقط ولا يغير كود الإنتاج أو المخطط.
-- CI الخاص بالـPR [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3. تشغيل main بعد الدمج [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) كان قيد التنفيذ عند تحديث الملف.
+- CI الخاص بالـPR [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3. تشغيل main بعد الدمج [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) ناجح 3/3.
