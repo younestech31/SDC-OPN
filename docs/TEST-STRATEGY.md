@@ -2,7 +2,7 @@
 
 > شرط الدمج: **الاختبارات الكاملة خضراء قبل كل دمج** — لا الاكتفاء باختبارات الفرع الجديد.
 >
-> **آخر خط أساس برمجي/اختباري متحقق — 10 ديسمبر 2026:** `main=38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21 و57 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #63 يضيف اختبار Kestrel HTTP restore فقط دون تغيير إنتاجي أو Schema. CI الخاص بـPR #63 [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3؛ تشغيل main بعد الدمج [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) كان قيد التنفيذ عند آخر تحقق (React وLinux ناجحان، Windows قيد التنفيذ).
+> **آخر خط أساس برمجي/اختباري متحقق — 10 ديسمبر 2026:** `main=38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21 و57 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #63 يضيف اختبار Kestrel HTTP restore فقط دون تغيير إنتاجي أو Schema. CI الخاص بـPR #63 [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3؛ تشغيل main بعد الدمج [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) ناجح 3/3 (Linux وWindows وReact).
 
 ## 1. أنواع الاختبارات ومواقعها
 
@@ -186,5 +186,5 @@ CI PR #49 [48168062977](https://github.com/younestech31/SDC-OPN/actions/runs/481
 - **PR #56:** 6 حالات بقايا interruption/filesystem مقننة وقياسات الذاكرة/القرص لجولة قاعدة ~32 MiB.
 - **PR #57:** انتهاء جلسة قابل للضبط بافتراضي 8 ساعات، 16 حالة عبر 9 methods في configuration/policy/Kestrel.
 - **PR #63:** اختبار تكاملي لـKestrel HTTP restore لنسخة SQLCipher اصطناعية ~60 MiB مع استرجاع 3 مرفقات والتحقق من الحجم وSHA-256؛ CI للـPR [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3.
-- **CI main بعد PR #63:** [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) — React وLinux ناجحان؛ Windows كان قيد التنفيذ عند آخر تحقق.
+- **CI main بعد PR #63:** [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) — Linux وWindows وReact ناجحة 3/3.
 - لا يغلق ذلك بوابات القبول اليدوي أو المستقل أو USB وWindows clean-install.
