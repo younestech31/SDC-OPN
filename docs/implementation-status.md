@@ -227,7 +227,7 @@ main عند `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، 187 commit، 40 PR مد
 
 - PR #63 مدمج في `main` بالالتزام `38ec3fcc2067fef99f382b95f75aca06fe18f326`، واختبار CI الخاص به [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3.
 - `LargeBackupRestoreHttpRoundTripTests` يشغّل `NotaryPro.Web` فعلياً على Loopback، يرسل backup مشفراً اصطناعياً ~60 MiB عبر JSON/Base64 إلى `/api/backup/restore`، ثم يسترجع المرفقات عبر جلسة مصادق عليها ويتحقق من أحجامها وبصمات SHA-256.
-- لا يغيّر PR الإنتاج أو Schema. لا يثبت streaming للتصدير أو USB أو انقطاع الشبكة/الطاقة أو filesystem فعلياً على جهاز Windows نظيف؛ لذلك M9 وYOU-103 تبقيان In Progress.
+- **حدود PR #63 وقت دمجه فقط:** لم يغيّر الإنتاج أو Schema، ولم يثبت حينها streaming للتصدير أو USB أو انقطاع الشبكة/الطاقة أو filesystem فعلياً على جهاز Windows نظيف. عالج PR #66 لاحقاً مسار التصدير الثنائي؛ أما بقية فجوات M9 فتظل مفتوحة.
 
 
 ## تحديث SEC-07 — PR #65 (10 ديسمبر 2026)
