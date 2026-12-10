@@ -155,7 +155,7 @@
 
 ### تحديث M9 — PR #63 (10 ديسمبر 2026)
 
-دمج PR #63 اختبار HTTP تكاملياً فعلياً لـ`POST /api/backup/restore` بملف SQLCipher اصطناعي قرب 60 MiB، ثم تنزيل المرفقات من endpoint محمي والتحقق من الحجم وSHA-256. اجتاز CI الخاص بالـPR 3/3؛ تشغيل main بعد الدمج [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) ناجح 3/3. لا يُغلق SEC-05: لا يزال streaming للتصدير وUSB والانقطاع الفعلي وWindows clean install والقبول المستقل مفتوحاً.
+دمج PR #63 اختبار HTTP تكاملياً فعلياً لـ`POST /api/backup/restore` بملف SQLCipher اصطناعي قرب 60 MiB، ثم تنزيل المرفقات من endpoint محمي والتحقق من الحجم وSHA-256. اجتاز CI الخاص بالـPR 3/3؛ تشغيل main بعد الدمج [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) ناجح 3/3. كان streaming للتصدير وUSB والانقطاع الفعلي وWindows clean install مفتوحاً **في وقت PR #63**؛ نفّذ PR #66 لاحقاً التصدير الثنائي. تبقى USB والانقطاع الفعلي وWindows clean install والقبول المستقل مفتوحة.
 
 
 ### SEC-07 — PR #65 (10 ديسمبر 2026)
