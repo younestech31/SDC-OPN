@@ -4,8 +4,8 @@
 > هذا الملف يُحفظ الوصف الوظيفي التفصيلي؛ أي تعارض رقمي مع خط الأساس يُعتمد فيه خط الأساس.
 
 **آخر مراجعة:** 10 ديسمبر 2026  
-**رأس main الحالي:** `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65 (اختبار فقط). **خط الأساس البرمجي/الاختباري:** `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21 و59 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #63 اختبار restore تكاملي وPR #65 اختبار middleware فقط. CI PR #65 [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3؛ CI main بعد PR #65 [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) ناجح 3/3 على Linux وWindows وReact.
-**الدمجات الحديثة:** PR #52 round-trip محلي ~60 MiB؛ #53 chunked restore حتمي على Windows؛ #55 valid-token gate للـ43 POST؛ #56 interruption/filesystem/resource metrics؛ #57 expiry configurable؛ #58 تصحيح عدد اختبارات TTL؛ #60 مزامنة وثائقية؛ #61 حواجز مالية مشتركة لنقاط الدخول التشغيلية Web/WPF؛ #63 اختبار استعادة HTTP والتحقق من المرفقات؛ #64 مزامنة وثائقية لثمانية مراجع؛ #65 اختبار middleware فقط بعد بدء الاستجابة. لا تُغلق M9/M10/M11/M12/M16 بسبب نجاح CI وحده.
+**رأس main الحالي وخط الأساس البرمجي/الاختباري:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21 و61 PR مدمجة. آخر تغيير سلوكي PR #66. CI PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI main بعد PR #66 [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان قيد التنفيذ؛ CI بعد PR #67 على main [#48658273693](https://github.com/younestech31/SDC-OPN/actions/runs/48658273693) ناجح 3/3.
+**الدمجات الحديثة:** PR #52 round-trip محلي ~60 MiB؛ #53 chunked restore حتمي على Windows؛ #55 valid-token gate للـ43 POST؛ #56 interruption/filesystem/resource metrics؛ #57 expiry configurable؛ #58 تصحيح عدد اختبارات TTL؛ #60 مزامنة وثائقية؛ #61 حواجز مالية مشتركة لنقاط الدخول التشغيلية Web/WPF؛ #63 اختبار استعادة HTTP والتحقق من المرفقات؛ #64 مزامنة وثائقية لثمانية مراجع؛ #65 اختبار middleware فقط بعد بدء الاستجابة؛ #66 تصدير نسخة احتياطية ثنائي متدفق واختبارات SQLCipher. لا تُغلق M9/M10/M11/M12/M16 بسبب نجاح CI وحده.
 
 > **تنبيه حول الأرقام التاريخية والحالية:** الإشارات إلى PR #30/#31 والالتزام `12819950` في سياق YOU-100/YOU-101 وميزة DepositNet داخل السجل القديم تخص مستودع ComptaOPN السابق. أما PR #30 في SDC-OPN فهو FIN-R05 للبحث والترقيم الخادمي وقد دُمج؛ وPR #31 تحديث وثائق M8 وقد دُمج؛ وPR #32 إصلاح جزئي لحدود النسخ والاستعادة وقد دُمج. لا تخلط بين هذه الأرقام الحالية وبين السجل التاريخي لمستودع ComptaOPN السابق.
 >
@@ -235,3 +235,11 @@ main عند `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، 187 commit، 40 PR مد
 - دُمج PR #65 في main بالالتزام `f905070aad95d8aad7bd23aae838814705b5fc17`؛ اختبار فقط.
 - يثبت الاختبار أن وسيط API يعيد رمي exception بعد تسجيل `IHttpResponseFeature.HasStarted` ويحافظ على الحالة والجسم الجزئي دون كتابة JSON بديل أو كشف النص الحساس.
 - CI للرأس النهائي [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3. هذا اختبار middleware عبر ResponseFeature اختبارية؛ ليس قبول Kestrel end-to-end شاملاً. تبقى YOU-106 مفتوحة.
+
+
+## تحديث M9 — PR #66 (10 ديسمبر 2026)
+
+- PR #66 مدمج: `POST /api/backup/export` يعيد ملف SQLCipher ثنائياً؛ خادم .NET يبث الملف، والعميل يستخدم Blob دون JSON/Base64 أو نسخ Uint8Array إضافية.
+- يحافظ المسار على Bearer auth وlifecycle gate أثناء إنشاء النسخة وفحصها، وحد 64 MiB وترويسات الحجم وSHA-256.
+- اختبار Kestrel ينزّل على دفعات، يطابق الحجم والبصمة، ويفتح SQLCipher للتحقق من `integrity_check` وعدد المرفقات. CI PR [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان جارياً عند التحديث.
+- تبقى M9 مفتوحة لقياس الذاكرة والزمن، انقطاع الشبكة/الطاقة، filesystem Windows، USB، clean install والقبول المستقل.
