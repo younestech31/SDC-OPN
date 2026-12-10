@@ -161,6 +161,119 @@ public sealed class SqliteOpnLedgerRepositoryTests
     }
 
     [Fact]
+    public async Task DirectRepositoryWrites_RejectDuplicateOperationsAcrossDatabaseInstances()
+    {
+        var path = NewDatabasePath();
+        var now = new DateTimeOffset(2026, 12, 10, 8, 0, 0, TimeSpan.Zero);
+        var occurredOn = new DateOnly(2026, 12, 10);
+
+        try
+        {
+            using var firstDatabase = new SqliteOfficeDatabase(path, Key);
+            using var secondDatabase = new SqliteOfficeDatabase(path, Key);
+            await firstDatabase.InitializeAsync(CancellationToken);
+            await secondDatabase.InitializeAsync(CancellationToken);
+
+            var first = new OpnLedgerService(
+                new SqliteOpnLedgerRepository(firstDatabase), new FixedClock(now));
+            var second = new OpnLedgerService(
+                new SqliteOpnLedgerRepository(secondDatabase), new FixedClock(now));
+
+            await first.RegisterPendingAsync(
+                LedgerDirection.Receipt, Money.FromDinars(125m), occurredOn,
+                "SYN-REPOSITORY-DUPLICATE", null, CancellationToken);
+
+            // This call bypasses the Web TreasuryOperationGuard and uses a
+            // separately constructed database/runtime, like the WPF code path.
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                second.RegisterPendingAsync(
+                    LedgerDirection.Receipt, Money.FromDinars(125m), occurredOn,
+                    "  syn-repository-duplicate  ", null, CancellationToken));
+
+            Assert.Contains("مطابقة مسبقاً", error.Message, StringComparison.Ordinal);
+            Assert.Single(await second.ListRecentAsync(10, CancellationToken));
+        }
+        finally
+        {
+            DeleteDatabaseFiles(path);
+        }
+    }
+
+    [Fact]
+    public async Task DirectRepositoryPosting_RejectsOverdraftAndSerializesConcurrentWriters()
+    {
+        var path = NewDatabasePath();
+        var now = new DateTimeOffset(2026, 12, 10, 8, 0, 0, TimeSpan.Zero);
+        var occurredOn = new DateOnly(2026, 12, 10);
+
+        try
+        {
+            using var firstDatabase = new SqliteOfficeDatabase(path, Key);
+            using var secondDatabase = new SqliteOfficeDatabase(path, Key);
+            await firstDatabase.InitializeAsync(CancellationToken);
+            await secondDatabase.InitializeAsync(CancellationToken);
+
+            var first = new OpnLedgerService(
+                new SqliteOpnLedgerRepository(firstDatabase), new FixedClock(now));
+            var second = new OpnLedgerService(
+                new SqliteOpnLedgerRepository(secondDatabase), new FixedClock(now));
+
+            var receipt = await first.RegisterPendingAsync(
+                LedgerDirection.Receipt, Money.FromDinars(10000m), occurredOn,
+                "SYN-REPOSITORY-BALANCE", null, CancellationToken);
+            await first.PostAsync(receipt.Id, "SYN-REPOSITORY-RECEIPT-EVIDENCE", CancellationToken);
+
+            var excessive = await second.RegisterPendingAsync(
+                LedgerDirection.Disbursement, Money.FromDinars(10000.01m), occurredOn,
+                "SYN-REPOSITORY-OVERDRAFT", null, CancellationToken);
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                second.PostAsync(excessive.Id, "SYN-REPOSITORY-OVERDRAFT-EVIDENCE", CancellationToken));
+
+            Assert.Contains("ممنوع السالب", error.Message, StringComparison.Ordinal);
+            Assert.Equal(LedgerEntryStatus.PendingEvidence,
+                (await second.GetByIdAsync(excessive.Id, CancellationToken))!.Status);
+            Assert.Equal(1_000_000L, (await first.GetPostedBalanceAsync(CancellationToken)).Centimes);
+
+            // Competing disbursements each fit the original balance but not both.
+            // The write transaction must re-read the balance after acquiring the
+            // SQLite writer lock, even when the calls use separate DB instances.
+            var firstDisbursement = await first.RegisterPendingAsync(
+                LedgerDirection.Disbursement, Money.FromDinars(7000m), occurredOn,
+                "SYN-REPOSITORY-RACE-A", null, CancellationToken);
+            var secondDisbursement = await second.RegisterPendingAsync(
+                LedgerDirection.Disbursement, Money.FromDinars(7000m), occurredOn,
+                "SYN-REPOSITORY-RACE-B", null, CancellationToken);
+
+            async Task<bool> TryPostAsync(Func<Task<LedgerEntry>> post)
+            {
+                try
+                {
+                    await post();
+                    return true;
+                }
+                catch (InvalidOperationException)
+                {
+                    return false;
+                }
+            }
+
+            var outcomes = await Task.WhenAll(
+                TryPostAsync(() => first.PostAsync(
+                    firstDisbursement.Id, "SYN-REPOSITORY-RACE-EVIDENCE-A", CancellationToken)),
+                TryPostAsync(() => second.PostAsync(
+                    secondDisbursement.Id, "SYN-REPOSITORY-RACE-EVIDENCE-B", CancellationToken)));
+
+            Assert.Single(outcomes.Where(posted => posted));
+            Assert.Single(outcomes.Where(posted => !posted));
+            Assert.Equal(300_000L, (await first.GetPostedBalanceAsync(CancellationToken)).Centimes);
+        }
+        finally
+        {
+            DeleteDatabaseFiles(path);
+        }
+    }
+
+    [Fact]
     public async Task ExistingVersionTwoDatabase_UpgradesToLatestAndPreservesOfficeFiles()
     {
         var path = NewDatabasePath();
