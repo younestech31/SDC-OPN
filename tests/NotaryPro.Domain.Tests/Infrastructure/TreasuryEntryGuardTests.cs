@@ -60,7 +60,7 @@ public sealed class TreasuryEntryGuardTests
     }
 
     [Fact]
-    public void DuplicateOperation_AllowsDifferentAccountScopeOrDifferentOperationFields()
+    public void DuplicateOperation_AllowsDifferentOperationFieldsWithinTheQueriedAccount()
     {
         var existing = LedgerEntry.CreatePending(
             Guid.NewGuid(),
