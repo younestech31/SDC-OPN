@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -60,6 +61,57 @@ public sealed class ApiExceptionMiddlewareTests
         context.Request.Path = "/assets/test";
         var middleware = new ApiExceptionMiddleware(_ => throw new IOException(Sensitive), NullLogger<ApiExceptionMiddleware>.Instance);
         await Assert.ThrowsAsync<IOException>(() => middleware.InvokeAsync(context));
+    }
+
+    [Fact]
+    public async Task ApiFailure_WhenResponseFeatureReportsStarted_IsRethrownWithoutReplacingTheResponse()
+    {
+        var body = new MemoryStream();
+        var responseFeature = new StartedResponseFeature(body);
+        var context = new DefaultHttpContext();
+        context.Features.Set<IHttpResponseFeature>(responseFeature);
+        context.Request.Path = "/api/stream";
+        context.Response.Body = body;
+        context.RequestServices = new ServiceCollection().AddOptions().BuildServiceProvider();
+
+        var middleware = new ApiExceptionMiddleware(
+            async httpContext =>
+            {
+                httpContext.Response.StatusCode = StatusCodes.Status202Accepted;
+                await httpContext.Response.WriteAsync(
+                    "partial-response", TestContext.Current.CancellationToken);
+                responseFeature.MarkStarted();
+                throw new InvalidOperationException(Sensitive);
+            },
+            NullLogger<ApiExceptionMiddleware>.Instance);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => middleware.InvokeAsync(context));
+
+        Assert.True(context.Response.HasStarted);
+        Assert.Equal(StatusCodes.Status202Accepted, context.Response.StatusCode);
+        body.Position = 0;
+        using var reader = new StreamReader(body);
+        var responseBody = await reader.ReadToEndAsync(TestContext.Current.CancellationToken);
+        Assert.Equal("partial-response", responseBody);
+        Assert.DoesNotContain("SYN-SECRET", responseBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("Data Source", responseBody, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private sealed class StartedResponseFeature(Stream body) : IHttpResponseFeature
+    {
+        private bool _hasStarted;
+
+        public int StatusCode { get; set; } = StatusCodes.Status200OK;
+        public string? ReasonPhrase { get; set; }
+        public IHeaderDictionary Headers { get; set; } = new HeaderDictionary();
+        public Stream Body { get; set; } = body;
+        public bool HasStarted => _hasStarted;
+
+        public void MarkStarted() => _hasStarted = true;
+
+        public void OnStarting(Func<object, Task> callback, object state) { }
+
+        public void OnCompleted(Func<object, Task> callback, object state) { }
     }
 
     [Fact]
