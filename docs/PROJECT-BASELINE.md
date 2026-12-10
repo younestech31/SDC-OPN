@@ -1,7 +1,7 @@
 # خط الأساس المشروع — SDC-OPN
 
 > **مرجع الحالة الوحيد.** كل وثيقة أخرى تتبع هذا الملف ولا تناقضه.
-> **آخر خط أساس برمجي/اختباري متحقق على main:** `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد دمج PR #63 بتاريخ 10 ديسمبر 2026؛ Schema v21، 57 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #63 اختبار تكاملي فقط لاستعادة HTTP والتحقق من المرفقات. CI الخاص بـPR #63 [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3؛ CI بعد الدمج على main [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) ناجح 3/3. الأقسام المؤرخة اللاحقة سجل تاريخي؛ الحالة الراهنة في هذا الرأس والجدول التالي.
+> **رأس main الحالي:** `7d67c27b03de7092a71c598241cb9c4a761f7ac9` بعد PR #64 (توثيق فقط؛ بلا تغيير إنتاجي أو اختبارات أو Schema). **خط الأساس البرمجي/الاختباري المتحقق:** `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21، 58 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #63 اختبار تكاملي فقط لاستعادة HTTP والتحقق من المرفقات. CI PR #63 [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) وCI للرأس النهائي PR #64 [#48649118886](https://github.com/younestech31/SDC-OPN/actions/runs/48649118886) وCI main بعد الدمج [#48650801136](https://github.com/younestech31/SDC-OPN/actions/runs/48650801136) ناجحة 3/3. الأقسام المؤرخة اللاحقة سجل تاريخي؛ الحالة الراهنة في هذا الرأس والجدول التالي.
 > **المصدر البرمجي الوحيد:** https://github.com/younestech31/SDC-OPN
 
 ## 1. الهوية والحالة
@@ -11,7 +11,9 @@
 | المنتج | SDC-OPN |
 | المستودع | younestech31/SDC-OPN |
 | الفرع | main |
-| آخر خط أساس برمجي/اختباري على main | `38ec3fcc2067fef99f382b95f75aca06fe18f326` — بعد PR #63 بتاريخ 10 ديسمبر 2026؛ آخر تغيير سلوكي PR #61 وآخر اختبار تكاملي PR #63 |
+| رأس main الحالي | `7d67c27b03de7092a71c598241cb9c4a761f7ac9` — بعد PR #64 الوثائقي |
+| آخر خط أساس برمجي/اختباري | `38ec3fcc2067fef99f382b95f75aca06fe18f326` — بعد PR #63؛ آخر تغيير سلوكي PR #61 وآخر اختبار تكاملي PR #63 |
+| عدد PRs المدمجة | 58 — يتضمن PR #64 الوثائقي |
 | CI PR #30 | [#48098113527](https://github.com/younestech31/SDC-OPN/actions/runs/48098113527) — Linux .NET/SQLCipher وWindows وReact: 3/3 ناجحة |
 | CI بعد PR #34 على main | [#48104776924](https://github.com/younestech31/SDC-OPN/actions/runs/48104776924) — مكتمل وناجح 3/3 |
 | CI بعد PR #35 على main | [#48109957867](https://github.com/younestech31/SDC-OPN/actions/runs/48109957867) — مكتمل وناجح 3/3 |
@@ -25,6 +27,8 @@
 | CI بعد دمج PR #61 على main | [#48503697253](https://github.com/younestech31/SDC-OPN/actions/runs/48503697253) — ناجح 3/3 |
 | CI PR #63 | [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) — Linux/Windows/React ناجحة 3/3 |
 | CI بعد دمج PR #63 على main | [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) — ناجح 3/3 |
+| CI PR #64 النهائي | [#48649118886](https://github.com/younestech31/SDC-OPN/actions/runs/48649118886) — ناجح 3/3 |
+| CI بعد دمج PR #64 على main | [#48650801136](https://github.com/younestech31/SDC-OPN/actions/runs/48650801136) — ناجح 3/3 |
 | جرد SEC-02 | `docs/SEC-02-ROUTE-INVENTORY.md` — 60 protected route (15 GET/43 POST/2 DELETE)؛ #41 يغطي GET الـ15، #48 missing/forged لكل POST الـ43، #55 valid-token gate لكل POST، #38 يغطي DELETE الاثنين؛ تبقى browser/WebView2 والمراجعة المستقلة |
 | Schema | v21 |
 | النواة | .NET 10 / ASP.NET Core / SQLite + SQLCipher v4 |
@@ -190,5 +194,5 @@ HEAD الحالي `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، Schema v21. أح�
 
 ## تحديث خط الأساس — 10 ديسمبر 2026 بعد PR #63
 
-- خط الأساس البرمجي/الاختباري: `38ec3fcc2067fef99f382b95f75aca06fe18f326`؛ Schema v21؛ 57 PR مدمجة. PR #63 اختبار فقط ولا يغير كود الإنتاج أو المخطط.
-- CI الخاص بالـPR [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3. تشغيل main بعد الدمج [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) ناجح 3/3.
+- رأس main بعد PR #64: `7d67c27b03de7092a71c598241cb9c4a761f7ac9` (توثيق فقط). خط الأساس البرمجي/الاختباري: `38ec3fcc2067fef99f382b95f75aca06fe18f326`؛ Schema v21؛ 58 PR مدمجة. PR #63 اختبار فقط ولا يغير كود الإنتاج أو المخطط.
+- CI الخاص بـPR #63 [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402)، وPR #64 [#48649118886](https://github.com/younestech31/SDC-OPN/actions/runs/48649118886)، وmain بعد PR #64 [#48650801136](https://github.com/younestech31/SDC-OPN/actions/runs/48650801136) ناجحة جميعها 3/3.
