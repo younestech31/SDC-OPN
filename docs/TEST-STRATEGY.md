@@ -2,7 +2,7 @@
 
 > شرط الدمج: **الاختبارات الكاملة خضراء قبل كل دمج** — لا الاكتفاء باختبارات الفرع الجديد.
 >
-> **آخر خط أساس برمجي/اختباري متحقق — 10 ديسمبر 2026:** `main=38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21 و57 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #63 يضيف اختبار Kestrel HTTP restore فقط دون تغيير إنتاجي أو Schema. CI الخاص بـPR #63 [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) ناجح 3/3؛ تشغيل main بعد الدمج [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) ناجح 3/3 (Linux وWindows وReact).
+> **آخر رأس main موثق — 10 ديسمبر 2026:** `7d67c27b03de7092a71c598241cb9c4a761f7ac9` بعد PR #64 (توثيق فقط)، وخط الأساس البرمجي/الاختباري `38ec3fcc2067fef99f382b95f75aca06fe18f326`؛ Schema v21 و58 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #63 يضيف اختبار Kestrel HTTP restore فقط دون تغيير إنتاجي أو Schema. CI للرأس النهائي لـPR #64 [#48649118886](https://github.com/younestech31/SDC-OPN/actions/runs/48649118886) وCI main بعد الدمج [#48650801136](https://github.com/younestech31/SDC-OPN/actions/runs/48650801136) ناجحان 3/3 (Linux وWindows وReact).
 
 ## 1. أنواع الاختبارات ومواقعها
 
