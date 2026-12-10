@@ -209,6 +209,89 @@ public sealed class LargeBackupRestoreHttpRoundTripTests
                 Assert.Equal(item.Sha256, Convert.ToHexStringLower(hash.GetHashAndReset()));
             }
 
+            // Export the restored workspace through the production HTTP endpoint.
+            // The response must be a binary file stream, not a JSON/Base64 envelope.
+            using var exportRequest = new HttpRequestMessage(HttpMethod.Post, "/api/backup/export");
+            exportRequest.Headers.Authorization =
+                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            using var exportResponse = await client.SendAsync(
+                exportRequest, HttpCompletionOption.ResponseHeadersRead, Ct);
+            Assert.Equal(HttpStatusCode.OK, exportResponse.StatusCode);
+            Assert.Equal("application/octet-stream", exportResponse.Content.Headers.ContentType?.MediaType);
+
+            Assert.True(exportResponse.Headers.TryGetValues("X-Backup-SHA256", out var shaValues));
+            var expectedExportSha256 = Assert.Single(shaValues!);
+            Assert.Matches("^[0-9a-f]{64}$", expectedExportSha256);
+
+            Assert.True(exportResponse.Headers.TryGetValues("X-Backup-Size-Bytes", out var sizeValues));
+            var expectedExportSize = long.Parse(
+                Assert.Single(sizeValues!), System.Globalization.CultureInfo.InvariantCulture);
+            Assert.InRange(expectedExportSize, AttachmentCount * (long)BytesPerAttachment, ExportLimitBytes);
+            Assert.Equal(expectedExportSize, exportResponse.Content.Headers.ContentLength ?? -1L);
+
+            Assert.True(exportResponse.Headers.TryGetValues("X-Backup-Created-At-UTC", out var createdValues));
+            Assert.True(DateTimeOffset.TryParse(
+                Assert.Single(createdValues!),
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None,
+                out _));
+
+            var downloadName = (
+                exportResponse.Content.Headers.ContentDisposition?.FileNameStar
+                ?? exportResponse.Content.Headers.ContentDisposition?.FileName)?.Trim('"')
+                ?? throw new InvalidOperationException("Streaming export did not provide a download filename.");
+            Assert.Matches("^comptaopn-[0-9]{8}-[0-9]{6}-[0-9]{3}[.]db[.]enc$", downloadName);
+            Assert.Equal(downloadName, Path.GetFileName(downloadName));
+
+            var exportedBackupPath = Path.Combine(media, downloadName);
+            long downloadedBytes = 0;
+            using var exportHash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var exportBuffer = new byte[128 * 1024];
+            await using (var destination = new FileStream(
+                exportedBackupPath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                exportBuffer.Length,
+                FileOptions.Asynchronous | FileOptions.SequentialScan))
+            await using (var sourceStream = await exportResponse.Content.ReadAsStreamAsync(Ct))
+            {
+                while (true)
+                {
+                    var count = await sourceStream.ReadAsync(exportBuffer.AsMemory(), Ct);
+                    if (count == 0)
+                        break;
+                    downloadedBytes += count;
+                    exportHash.AppendData(exportBuffer.AsSpan(0, count));
+                    await destination.WriteAsync(exportBuffer.AsMemory(0, count), Ct);
+                }
+
+                await destination.FlushAsync(Ct);
+            }
+
+            Assert.Equal(expectedExportSize, downloadedBytes);
+            Assert.Equal(expectedExportSha256, Convert.ToHexStringLower(exportHash.GetHashAndReset()));
+
+            // Reopen the streamed download as SQLCipher and verify both integrity
+            // and the three original attachment records, not only the HTTP headers.
+            using (var exportedConnection = SqlCipherRuntimeGuard.OpenExistingEncryptedDatabaseReadOnly(
+                exportedBackupPath, Passphrase))
+            {
+                using var integrityCommand = exportedConnection.CreateCommand();
+                integrityCommand.CommandText = "PRAGMA integrity_check;";
+                Assert.Equal("ok", Convert.ToString(
+                    integrityCommand.ExecuteScalar(),
+                    System.Globalization.CultureInfo.InvariantCulture));
+
+                using var attachmentCountCommand = exportedConnection.CreateCommand();
+                attachmentCountCommand.CommandText = "SELECT count(*) FROM attachments;";
+                Assert.Equal(
+                    AttachmentCount,
+                    Convert.ToInt32(
+                        attachmentCountCommand.ExecuteScalar(),
+                        System.Globalization.CultureInfo.InvariantCulture));
+            }
+
             Assert.True(File.Exists(destinationDatabasePath));
             Assert.True(new FileInfo(destinationDatabasePath).Length > backupSize / 2);
         }

@@ -28,6 +28,14 @@ export function setSessionToken(token: string | null): void {
   sessionGeneration++;
 }
 
+export interface StreamingBackupDownloadResult {
+  blob: Blob;
+  fileName: string;
+  sizeBytes: number;
+  sha256: string;
+  createdAtUtc: string;
+}
+
 class StaleSessionResponseError extends Error {
   constructor() {
     super('وصل رد لطلب من جلسة سابقة بعد تغيير الجلسة؛ قد تكون العملية قد نُفذت. تحقق من الحالة قبل تكرارها.');
@@ -146,14 +154,6 @@ async function requestFinancialSnapshot(url: string, options: RequestInit, requi
   return result as { id?: string; snapshot: WorkspaceSnapshotDto };
 }
 
-export interface BackupDownloadResult {
-  fileName: string;
-  sizeBytes: number;
-  sha256: string;
-  createdAtUtc: string;
-  base64Content: string;
-}
-
 export interface RestoreResponse {
   token: string;
   restoreInfo: {
@@ -180,8 +180,7 @@ export const comptaApi = {
   lockDatabase: () =>
     request<{ locked: boolean }>('/api/auth/lock', { method: 'POST' }),
 
-  exportBackup: () =>
-    request<BackupDownloadResult>('/api/backup/export', { method: 'POST' }),
+  exportBackup: () => requestBackupDownload(),
   restoreBackup: async (passphrase: string, fileBase64: string): Promise<RestoreResponse> => {
     // Restore UI reports its own outcome. In particular, an incomplete 2xx
     // response must not generate a success toast or install a bogus session.
@@ -511,6 +510,81 @@ export const comptaApi = {
     request<{ deleted: boolean }>(`/api/attachments/${id}`, { method: 'DELETE' }),
   getAttachmentContent: (id: string) => requestBlob(`/api/attachments/${id}/content`),
 };
+
+// --- Encrypted backup download (SEC-05 streaming export) ---
+async function requestBackupDownload(): Promise<StreamingBackupDownloadResult> {
+  const headers = new Headers();
+  if (memoryBearerToken) {
+    headers.set('Authorization', `Bearer ${memoryBearerToken}`);
+  }
+  const generation = sessionGeneration;
+
+  try {
+    const response = await fetch('/api/backup/export', { method: 'POST', headers });
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as { error?: string } | null;
+      ensureCurrentSession(generation);
+      throw new Error(payload?.error || `خطأ في الطلب (${response.status})`);
+    }
+
+    ensureCurrentSession(generation);
+    const contentType = response.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase();
+    if (contentType !== 'application/octet-stream') {
+      throw new Error('استجابة النسخة الاحتياطية ليست ملفاً ثنائياً صالحاً.');
+    }
+
+    const sha256 = response.headers.get('X-Backup-SHA256')?.trim().toLowerCase() ?? '';
+    const sizeHeader = response.headers.get('X-Backup-Size-Bytes');
+    const sizeBytes = sizeHeader ? Number(sizeHeader) : Number.NaN;
+    const createdAtUtc = response.headers.get('X-Backup-Created-At-UTC')?.trim() ?? '';
+    const contentLengthHeader = response.headers.get('Content-Length');
+    const contentLength = contentLengthHeader ? Number(contentLengthHeader) : Number.NaN;
+    const dispositionParts = (response.headers.get('Content-Disposition') ?? '')
+      .split(';')
+      .map(part => part.trim());
+    const extendedPart = dispositionParts.find(part => part.toLowerCase().startsWith('filename*='));
+    const plainPart = dispositionParts.find(part => part.toLowerCase().startsWith('filename='));
+    const extendedValue = extendedPart?.slice(extendedPart.indexOf("''") + 2);
+    const plainValue = plainPart?.slice('filename='.length);
+    let fileName = (extendedValue ?? plainValue ?? '').trim().replace(/^"|"$/g, '');
+    try {
+      fileName = decodeURIComponent(fileName);
+    } catch {
+      throw new Error('اسم ملف النسخة الاحتياطية في الاستجابة غير صالح.');
+    }
+
+    const expectedName = new RegExp('^comptaopn-[0-9]{8}-[0-9]{6}-[0-9]{3}[.]db[.]enc$', 'i');
+    if (!/^[0-9a-f]{64}$/.test(sha256) ||
+        !Number.isSafeInteger(sizeBytes) ||
+        sizeBytes < 4096 ||
+        sizeBytes > 64 * 1024 * 1024 ||
+        !Number.isSafeInteger(contentLength) ||
+        contentLength !== sizeBytes ||
+        !createdAtUtc ||
+        !Number.isFinite(Date.parse(createdAtUtc)) ||
+        !expectedName.test(fileName)) {
+      throw new Error('بيانات التحقق من النسخة الاحتياطية غير مكتملة أو غير متطابقة.');
+    }
+
+    // Fetch consumes the response as a Blob without creating a Base64 string
+    // or an additional Uint8Array copy of the whole encrypted backup.
+    const blob = await response.blob();
+    ensureCurrentSession(generation);
+    if (blob.size !== sizeBytes) {
+      throw new Error('حجم النسخة المنزّلة لا يطابق الحجم الذي سجله الخادم.');
+    }
+
+    toast.success(mutationSuccessTitle('/api/backup/export', 'POST'));
+    return { blob, fileName, sizeBytes, sha256, createdAtUtc };
+  } catch (error) {
+    ensureCurrentSession(generation);
+    const message = error instanceof Error ? error.message : 'فشل تنزيل النسخة الاحتياطية المشفّرة.';
+    if (!(error instanceof StaleSessionResponseError)) {
+      toast.error('تعذّر تصدير النسخة الاحتياطية', message);
+    }
+    throw error;
+  }
+}
 
 // --- Attachments (schema v20, SEC-06) ---
 async function requestBlob(url: string): Promise<Blob> {

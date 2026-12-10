@@ -1,3 +1,4 @@
+using NotaryPro.Infrastructure.Persistence;
 using NotaryPro.Web.Contracts;
 
 namespace NotaryPro.Web.Services;
@@ -26,4 +27,7 @@ public sealed class SessionBoundWorkspace(WorkspaceVaultManager vault, string? b
 
     public Task<BackupExportResponse> ExportBackupAsync(CancellationToken cancellationToken = default) =>
         _vault.ExportBackupWithSessionAsync(_bearerToken, cancellationToken);
+
+    public Task<EncryptedDatabaseBackupInfo> ExportBackupFileAsync(CancellationToken cancellationToken = default) =>
+        _vault.ExportBackupFileWithSessionAsync(_bearerToken, cancellationToken);
 }

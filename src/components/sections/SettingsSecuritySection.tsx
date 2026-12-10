@@ -81,16 +81,14 @@ export const SettingsSecuritySection: React.FC<Props> = ({ snapshot, onUpdated, 
     setExporting(true);
     try {
       const result = await comptaApi.exportBackup();
-      const binary = Uint8Array.from(atob(result.base64Content), (c) => c.charCodeAt(0));
-      const blob = new Blob([binary], { type: 'application/octet-stream' });
-      const url = URL.createObjectURL(blob);
+      const url = URL.createObjectURL(result.blob);
       const anchor = document.createElement('a');
       anchor.href = url;
       anchor.download = result.fileName;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
       onError((err as Error).message);
     } finally {
