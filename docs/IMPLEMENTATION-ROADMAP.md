@@ -2,7 +2,7 @@
 
 > **المرجع التنفيذي:** [مشروع Linear SDC-OPN — التطوير والتحسين](`https://linear.app/younesrahal/project/sdc-opn-alttwyr-walthsyn-b186fab3428f`).
 > **المصدر البرمجي:** [younestech31/SDC-OPN](https://github.com/younestech31/SDC-OPN), `main`.
-> **رأس main الحالي:** `7d67c27b03de7092a71c598241cb9c4a761f7ac9` بعد PR #64 (توثيق فقط؛ بلا تغيير إنتاجي أو اختبارات أو Schema). **خط الأساس البرمجي/الاختباري المتحقق:** `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21، 58 PR مدمجة. آخر تغيير سلوكي ما زال PR #61، وآخر اختبار تكاملي كبير هو PR #63 (HTTP restore لنسخة SQLCipher اصطناعية تقارب 60 MiB والتحقق من المرفقات). CI للرأس النهائي لـPR #64 [#48649118886](https://github.com/younestech31/SDC-OPN/actions/runs/48649118886) ناجح 3/3، وCI على main بعد الدمج [#48650801136](https://github.com/younestech31/SDC-OPN/actions/runs/48650801136) ناجح 3/3 على Linux وWindows وReact. لا يعني ذلك إغلاق M9 أو قبول USB/Windows.
+> **رأس main الحالي:** `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65 (اختبار فقط؛ لا تغيير إنتاجي أو Schema). **خط الأساس البرمجي/الاختباري المتحقق:** `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21، 59 PR مدمجة. آخر تغيير سلوكي ما زال PR #61؛ PR #65 يضيف اختبار وسيط API فقط. CI للرأس النهائي لـPR #65 [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3؛ CI على main بعد الدمج [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) كان قيد التنفيذ عند هذا التحديث (React مكتمل، Linux وWindows قيد التنفيذ). لا يعني ذلك إغلاق M9 أو قبول USB/Windows.
 
 ## المبدأ
 
@@ -16,7 +16,7 @@
 
 | الترتيب | المرحلة | المهمة/التذكرة | الأولوية | بوابة الخروج |
 | --- | --- | --- | --- | --- |
-| 1 | M8 — تثبيت خط الأساس والمراجع | YOU-117 (بعد YOU-102 التاريخية) | P0 | PR #64 مزامن ودمج ثمانية مراجع؛ رأس main `7d67c27`، خط الأساس البرمجي/الاختباري `38ec3fc`، Schema v21، 58 PR مدمجة. CI بعد PR #64 على main [#48650801136] ناجح 3/3؛ يغلق YOU-117 بعد المراجعة الأخيرة للمراجع/Linear |
+| 1 | M8 — تثبيت خط الأساس والمراجع | YOU-117 (بعد YOU-102 التاريخية) | P0 | PR #64 مزامن وPR #65 اختباري مدمجان؛ رأس main `f905070`، خط الأساس البرمجي/الاختباري `38ec3fc`، Schema v21، 59 PR مدمجة. CI PR #65 [#48652857952] ناجح 3/3؛ يغلق YOU-117 بعد PR #67 ومراجعة المراجع ثم CI على main بعده |
 | 2 | M9 — موثوقية النسخ والاستعادة | PR #32/#39/#44/#46/#49/#52/#53/#56 + YOU-103 وYOU-96 | P0 | #52 يثبت round-trip محلياً لنسخة ~60 MiB، و#56 يغطي بقايا الانقطاع وأخطاء filesystem المقننة وقياسات الموارد، و#63 يثبت round-trip عبر Kestrel HTTP مع استرجاع المرفقات والتحقق من أحجامها وSHA-256؛ المتبقي streaming للتصدير، انقطاع شبكة/طاقة فعلي، USB فعلي، filesystem فعلي على Windows، وقبول جهاز نظيف ومراجعة مستقلة |
 | 3 | M10 — أمن الجلسات ودورة الحياة | YOU-104، YOU-105، YOU-106 | P0 | #41/#38 تغطي GET الـ15 وDELETE الاثنين، #48 رفض missing/forged لكل POST الـ43، #55 valid-token لكل POST، #57 يثبت انتهاء الجلسة (predicate المرشح، نافذة التمرير، Kestrel مع `COMPTA_SESSION_TTL`)؛ تبقى browser/WebView2 والمراجعة المستقلة وYOU-105 (WAL/SHM) وYOU-106 (أخطاء API) |
 | 4 | M11 — توحيد Windows وReact | YOU-107 | P0 | WPF يستضيف React عبر WebView2 ولا توجد واجهة مالية موازية |
@@ -110,3 +110,11 @@ PR #57 يجعل مدة جلسة الخمول قابلة للضبط عبر `COMPT
 - خط الأساس البرمجي/الاختباري على `main`: `38ec3fcc2067fef99f382b95f75aca06fe18f326`؛ آخر تغيير سلوكي PR #61، وPR #63 يضيف اختباراً فقط دون تغيير إنتاجي أو Schema.
 - PR #63 اختبار استعادة HTTP قرب 60 MiB مدمج؛ CI الخاص به [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402) أخضر 3/3. CI بعد الدمج [#48647014151](https://github.com/younestech31/SDC-OPN/actions/runs/48647014151) اكتمل ونجح 3/3 على Linux وWindows وReact.
 - لا يغلق PR #63 وحده M9: تبقى export streaming، الشبكة/الطاقة، USB، Windows clean install ومراجعة القبول المستقلة.
+
+
+## تحديث 10 ديسمبر 2026 — PR #65 بعد PR #64
+
+- رأس main الحالي: `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65؛ تغيير اختبار فقط ولا يغيّر الإنتاج أو Schema.
+- PR #65 يضيف اختباراً يثبت أن `ApiExceptionMiddleware` يعيد رمي الاستثناء بعد بدء الاستجابة ولا يستبدل الجسم الجزئي أو يكشف نصاً حساساً. CI للرأس النهائي [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3.
+- خط الأساس البرمجي/الاختباري يبقى `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21، 59 PR مدمجة. CI بعد دمج #65 على main [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) كان قيد التنفيذ عند تحديث هذا الملف.
+- لا يغلق PR #65 مراجعة API كاملة أو مراجعة أمنية مستقلة؛ تبقى YOU-106 In Progress.
