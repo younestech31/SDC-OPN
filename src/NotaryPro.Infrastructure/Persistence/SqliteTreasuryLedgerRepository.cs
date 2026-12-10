@@ -1,4 +1,3 @@
-using System.Data;
 using Microsoft.EntityFrameworkCore;
 using NotaryPro.Application.Abstractions;
 using NotaryPro.Application.Workspace.Models;
@@ -37,44 +36,14 @@ public class SqliteTreasuryLedgerRepository : ITreasuryLedgerRepository
 
         return _database.WithContextAsync(async (context, token) =>
         {
-            // The repository is the shared write boundary for WPF and Web. Hold a
-            // serializable SQLite write transaction across the duplicate check and
-            // INSERT so another process/runtime cannot pass the same preflight.
-            await using var transaction = await context.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable, token);
-
             var accountId = await GetAccountIdAsync(context, token);
             if (entry.TreasuryAccountId != accountId)
                 throw new InvalidOperationException($"The {_accountCode} ledger cannot accept an entry belonging to another treasury account.");
             if (entry.Status != LedgerEntryStatus.PendingEvidence)
                 throw new InvalidOperationException("A new ledger entry must await evidence before posting.");
 
-            var normalizedReference = NormalizeReference(entry.Reference);
-            var candidates = await context.LedgerEntries.AsNoTracking()
-                .Where(item => item.TreasuryAccountId == accountId
-                    && item.Direction == entry.Direction
-                    && item.AmountCentimes == entry.Amount.Centimes
-                    && item.OccurredOn == entry.OccurredOn)
-                .Select(item => new { item.Id, item.Reference })
-                .ToListAsync(token);
-            var duplicate = candidates.FirstOrDefault(item =>
-                string.Equals(
-                    NormalizeReference(item.Reference),
-                    normalizedReference,
-                    StringComparison.OrdinalIgnoreCase));
-
-            if (duplicate is not null)
-            {
-                var accountLabel = _accountCode == TreasuryAccountCode.OPN ? "OPN" : "SDC";
-                var directionLabel = entry.Direction == LedgerDirection.Receipt ? "قبض" : "دفع";
-                throw new InvalidOperationException(
-                    $"توجد حركة {directionLabel} مطابقة مسبقاً في حساب {accountLabel} بنفس المبلغ والتاريخ والمرجع " +
-                    $"(قيد {duplicate.Id:D})؛ رُفض تسجيل العملية المكررة.");
-            }
-
             context.LedgerEntries.Add(ToRecord(entry));
             await context.SaveChangesAsync(token);
-            await transaction.CommitAsync(token);
         }, cancellationToken);
     }
 
@@ -84,12 +53,6 @@ public class SqliteTreasuryLedgerRepository : ITreasuryLedgerRepository
 
         return _database.WithContextAsync(async (context, token) =>
         {
-            // Re-check the disbursement against the current posted balance in the
-            // same serializable transaction that changes PendingEvidence to Posted.
-            // This is authoritative for every caller, not only the Web API.
-            await using var transaction = await context.Database.BeginTransactionAsync(
-                IsolationLevel.Serializable, token);
-
             var accountId = await GetAccountIdAsync(context, token);
             if (entry.TreasuryAccountId != accountId)
                 throw new InvalidOperationException($"The {_accountCode} ledger cannot update an entry belonging to another treasury account.");
@@ -104,32 +67,10 @@ public class SqliteTreasuryLedgerRepository : ITreasuryLedgerRepository
             if (record.Status != LedgerEntryStatus.PendingEvidence)
                 throw new InvalidOperationException("A ledger entry can only be posted once.");
 
-            if (record.Direction == LedgerDirection.Disbursement)
-            {
-                var postedBalanceCentimes = await context.LedgerEntries.AsNoTracking()
-                    .Where(item => item.TreasuryAccountId == accountId
-                        && item.Status == LedgerEntryStatus.Posted)
-                    .Select(item => item.Direction == LedgerDirection.Receipt
-                        ? item.AmountCentimes
-                        : -item.AmountCentimes)
-                    .SumAsync(token);
-
-                if (postedBalanceCentimes < record.AmountCentimes)
-                {
-                    var accountLabel = _accountCode == TreasuryAccountCode.OPN ? "OPN" : "SDC";
-                    var balanceDinars = postedBalanceCentimes / 100m;
-                    var amountDinars = record.AmountCentimes / 100m;
-                    throw new InvalidOperationException(
-                        $"رصيد حساب {accountLabel} المحصل ({balanceDinars:0.##} دج) لا يكفي لترحيل دفع بمبلغ {amountDinars:0.##} دج؛ " +
-                        "ممنوع السالب — رُفض الترحيل.");
-                }
-            }
-
             record.Status = entry.Status;
             record.EvidenceReference = entry.EvidenceReference;
             record.PostedAtUtcUnixMs = entry.PostedAtUtc?.ToUnixTimeMilliseconds();
             await context.SaveChangesAsync(token);
-            await transaction.CommitAsync(token);
         }, cancellationToken);
     }
 
@@ -402,9 +343,6 @@ public class SqliteTreasuryLedgerRepository : ITreasuryLedgerRepository
             ? throw new InvalidOperationException($"The {_accountCode} treasury account is missing or inactive.")
             : accountId;
     }
-
-    private static string? NormalizeReference(string? reference) =>
-        string.IsNullOrWhiteSpace(reference) ? null : reference.Trim();
 
     private static LedgerEntryRecord ToRecord(LedgerEntry entry) => new()
     {
