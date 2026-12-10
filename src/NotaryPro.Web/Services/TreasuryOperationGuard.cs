@@ -1,3 +1,4 @@
+using NotaryPro.Application.Workspace;
 using NotaryPro.Domain.Treasury;
 using NotaryPro.Domain.ValueObjects;
 
@@ -32,27 +33,8 @@ public static class TreasuryOperationGuard
             ? await runtime.OpnLedgerRepository.ListByDirectionAmountAndDateAsync(direction, amount, occurredOn, cancellationToken)
             : await runtime.SdcLedgerRepository.ListByDirectionAmountAndDateAsync(direction, amount, occurredOn, cancellationToken);
 
-        var normalizedReference = string.IsNullOrWhiteSpace(reference)
-            ? null
-            : reference.Trim();
-
-        var duplicate = entries.FirstOrDefault(entry =>
-            entry.Direction == direction
-            && entry.Amount.Centimes == amount.Centimes
-            && entry.OccurredOn == occurredOn
-            && string.Equals(
-                string.IsNullOrWhiteSpace(entry.Reference) ? null : entry.Reference.Trim(),
-                normalizedReference,
-                StringComparison.OrdinalIgnoreCase));
-
-        if (duplicate is not null)
-        {
-            var accountLabel = accountCode == TreasuryAccountCode.OPN ? "OPN" : "SDC";
-            var directionLabel = direction == LedgerDirection.Receipt ? "قبض" : "دفع";
-            throw new InvalidOperationException(
-                $"توجد حركة {directionLabel} مطابقة مسبقاً في حساب {accountLabel} بنفس المبلغ والتاريخ والمرجع " +
-                $"(قيد {duplicate.Id:D})؛ رُفض تسجيل العملية المكررة.");
-        }
+        TreasuryEntryGuard.EnsureNoDuplicateOperation(
+            entries, accountCode, direction, amount, occurredOn, reference);
     }
 
     /// <summary>
@@ -70,14 +52,6 @@ public static class TreasuryOperationGuard
             ? await runtime.OpnLedger.GetPostedBalanceAsync(cancellationToken)
             : await runtime.SdcLedger.GetPostedBalanceAsync(cancellationToken);
 
-        if (balance.Centimes < amount.Centimes)
-        {
-            var accountLabel = accountCode == TreasuryAccountCode.OPN ? "OPN" : "SDC";
-            var balanceDinars = balance.Centimes / 100m;
-            var amountDinars = amount.Centimes / 100m;
-            throw new InvalidOperationException(
-                $"رصيد حساب {accountLabel} المحصل ({balanceDinars:0.##} دج) لا يكفي لترحيل دفع بمبلغ {amountDinars:0.##} دج؛ " +
-                "ممنوع السالب — رُفض الترحيل.");
-        }
+        TreasuryEntryGuard.EnsureDisbursementCovered(accountCode, balance, amount);
     }
 }
