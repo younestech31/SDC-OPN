@@ -528,11 +528,7 @@ async function requestBackupDownload(): Promise<BackupDownloadResult> {
   const generation = sessionGeneration;
 
   try {
-    const response = await fetch('/api/backup/export', {
-      method: 'POST',
-      headers,
-    });
-
+    const response = await fetch('/api/backup/export', { method: 'POST', headers });
     if (!response.ok) {
       const payload = (await response.json().catch(() => ({}))) as { error?: string } | null;
       ensureCurrentSession(generation);
@@ -540,7 +536,6 @@ async function requestBackupDownload(): Promise<BackupDownloadResult> {
     }
 
     ensureCurrentSession(generation);
-
     const contentType = response.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase();
     if (contentType !== 'application/octet-stream') {
       throw new Error('استجابة النسخة الاحتياطية ليست ملفاً ثنائياً صالحاً.');
@@ -552,17 +547,21 @@ async function requestBackupDownload(): Promise<BackupDownloadResult> {
     const createdAtUtc = response.headers.get('X-Backup-Created-At-UTC')?.trim() ?? '';
     const contentLengthHeader = response.headers.get('Content-Length');
     const contentLength = contentLengthHeader ? Number(contentLengthHeader) : Number.NaN;
-    const disposition = response.headers.get('Content-Disposition') ?? '';
-    const extendedName = disposition.match(/filename\\*\\s*=\\s*UTF-8''([^;]+)/i)?.[1];
-    const quotedName = disposition.match(/filename\\s*=\\s*"([^"]+)"/i)?.[1];
-    const plainName = disposition.match(/filename\\s*=\\s*([^;]+)/i)?.[1];
-    let fileName = extendedName ?? quotedName ?? plainName ?? '';
+    const dispositionParts = (response.headers.get('Content-Disposition') ?? '')
+      .split(';')
+      .map(part => part.trim());
+    const extendedPart = dispositionParts.find(part => part.toLowerCase().startsWith('filename*='));
+    const plainPart = dispositionParts.find(part => part.toLowerCase().startsWith('filename='));
+    const extendedValue = extendedPart?.slice(extendedPart.indexOf("''") + 2);
+    const plainValue = plainPart?.slice('filename='.length);
+    let fileName = (extendedValue ?? plainValue ?? '').trim().replace(/^"|"$/g, '');
     try {
-      fileName = decodeURIComponent(fileName.trim().replace(/^"|"$/g, ''));
+      fileName = decodeURIComponent(fileName);
     } catch {
       throw new Error('اسم ملف النسخة الاحتياطية في الاستجابة غير صالح.');
     }
 
+    const expectedName = new RegExp('^comptaopn-[0-9]{8}-[0-9]{6}-[0-9]{3}[.]db[.]enc$', 'i');
     if (!/^[0-9a-f]{64}$/.test(sha256) ||
         !Number.isSafeInteger(sizeBytes) ||
         sizeBytes < 4096 ||
@@ -570,7 +569,7 @@ async function requestBackupDownload(): Promise<BackupDownloadResult> {
         (Number.isFinite(contentLength) && contentLength !== sizeBytes) ||
         !createdAtUtc ||
         !Number.isFinite(Date.parse(createdAtUtc)) ||
-        !/^comptaopn-\\d{8}-\\d{6}-\\d{3}\\.db\\.enc$/i.test(fileName)) {
+        !expectedName.test(fileName)) {
       throw new Error('بيانات التحقق من النسخة الاحتياطية غير مكتملة أو غير متطابقة.');
     }
 
