@@ -1,7 +1,7 @@
 # SEC-02 — جرد مسارات HTTP والجلسات ودورة حياة الخزينة
 
-**الحالة:** جرد ساكن أولي لمصدر main، وليس قبولاً أمنياً مستقلاً.  
-**خط الأساس:** تعريفات routes في `Program.cs` دون تغيير وظيفي منذ `517da582`؛ آخر HEAD على `main` هو `24db8209` بعد PR #41 (Kestrel auth tests لكل أنماط GET المحمية الـ15)، 8 ديسمبر 2026. PR #33 أضاف الجرد، وPR #34/#38 اختبرا فئات سابقة، وPR #41 أضاف missing/forged/valid coverage لكل GET محمي. PR #41 اختبار فقط ولا يغير عدد المسارات أو التنفيذ. 
+**الحالة:** جرد ساكن لمسارات `Program.cs` مع أدلة Kestrel حتى 10 ديسمبر 2026؛ ليس قبولاً أمنياً مستقلاً.  
+**خط الأساس الحالي:** `main=5193f46c4bdb8576e658f62bf985172c87004bb1` بعد PR #60، Schema v21. تعريفات المسارات لا تزال 60 محمياً (15 GET و43 POST و2 DELETE) و7 عامة/دورة حياة. الأدلة: PR #41 يغطي GET الـ15، PR #38 يغطي DELETE الاثنين، PR #48 missing/forged لكل POST الـ43، PR #55 valid-token gate لكل POST الـ43 (الـpayload غير مكتمل عمداً، فلا يثبت نجاح business handler)، وPR #57 يختبر انتهاء الجلسة عند policy/filter/Kestrel. CI على main [#48496888265](https://github.com/younestech31/SDC-OPN/actions/runs/48496888265) ناجح 3/3. يبقى هذا جرداً واختبارات بوابة مصادقة؛ browser/WebView2 والمراجعة المستقلة واختبارات الأعمال الإيجابية حسب المخاطر مفتوحة. 
 **المستودع:** https://github.com/younestech31/SDC-OPN  
 **Linear:** M10 / YOU-104.
 
@@ -14,7 +14,7 @@
 | الصفحة الرئيسية / | 1 | تسليم واجهة التطبيق؛ ليست API مالية |
 | مجموع المجموعة المحمية | 60 | 15 GET، و43 POST، و2 DELETE |
 
-الأعداد مستخرجة من تعريفات MapGet/MapPost/MapDelete في `Program.cs`: 60 route محمياً (15 GET و43 POST و2 DELETE)، و7 مسارات عامة/دورة حياة (2 GET و5 POST). يحرس PR #35 هذا الجرد ساكناً داخل CI. أضاف PR #41 اختبارات Kestrel لكل أنماط GET المحمية الـ15 بحالات missing/forged/valid. لا تمثل هذه الاختبارات تغطية للـ43 POST أو الـ2 DELETE ولا مراجعة مستقلة.
+الأعداد مستخرجة من تعريفات MapGet/MapPost/MapDelete في `Program.cs`: 60 route محمياً (15 GET و43 POST و2 DELETE)، و7 مسارات عامة/دورة حياة (2 GET و5 POST). يحرس PR #35 هذا الجرد ساكناً داخل CI. اختبارات Kestrel: #41 يغطي GET الـ15، #38 يغطي DELETE الاثنين، #48 يرفض missing/forged على POST الـ43، و#55 يثبت أن valid token لا يُرفض عند بوابة المصادقة على POST الـ43. في #55 payload غير مكتمل عمداً؛ لا يثبت نجاح handler أو صحة contract الأعمال ولا يستبدل tests متخصصة لكل workflow. لا تثبت هذه الاختبارات browser/WebView2 أو مراجعة مستقلة.
 
 ## 2. مسارات عامة ودورة الحياة
 
@@ -70,7 +70,7 @@
 
 أصبحت هذه الخمس `internal` في PR #37 (CI 3/3)، مع الاحتفاظ بها لاختبارات التجميعة عبر `InternalsVisibleTo`. يستمر HTTP في استخدام `SessionBoundWorkspace` والواجهات المقيدة بالجلسة. لا نحذف wrappers حتى لا نكسر اختبارات lifecycle/restore؛ يبقى فحص أي APIs أخرى عامة وتقييم التهديدات المنفصلة لـ rekey/restore.
 
-اختبارات Kestrel الحالية في `SessionLockHttpTests.cs`: جميع أنماط GET المحمية الـ15 مغطاة بحالات missing/forged/valid bearer token؛ ويظل الاختبار يشمل أيضاً PDF، attachment content/list، ledger OPN/SDC، وحالة 410 القديمة. بعض الموارد بمعرفات اصطناعية تعطي 404 مع جلسة صحيحة. PR #41 CI 3/3. لم تُغطَّ POST handlers الـ43 تغطية منهجية؛ يوجد اختبار كامل لـbackup export وtemplate render (410)، واختبار missing/valid فقط لـoffice-profile؛ DELETE الاثنان لهما missing/forged/valid في PR #38. لا تغطي الاختبارات browser/network/WebView2 أو المراجعة المستقلة.
+اختبارات Kestrel في `SessionLockHttpTests.cs`: GET المحمية الـ15 بحالات missing/forged/valid؛ PDF وattachment content/list وledger OPN/SDC و410. PR #41 CI 3/3. DELETE الاثنان بحالات missing/forged/valid في PR #38. POST المحمية الـ43: PR #48 يثبت 401 للـmissing/forged، وPR #55 يثبت أن valid token يتجاوز auth gate دون 401 باستخدام JSON ناقص عمداً؛ لذلك لا يثبت تنفيذ handler أو نجاح العملية. PR #57 يختبر expired token عبر configuration/policy/HTTP. تبقى اختبارات business workflow الإيجابية بحسب المخاطر، browser/network/WebView2، races واقعية والمراجعة المستقلة.
 
 ## 6. نقاط مراجعة مفتوحة
 
