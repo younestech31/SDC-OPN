@@ -24,7 +24,7 @@
 - [إجراء النسخ والاستعادة](docs/operations/backup-restore-procedure.md).
 - [اختبارات القبول](tests/acceptance.md) — سيناريوهات قبول أوسع، ولا تعني أن جميعها منفذة.
 
-## الحالة الوظيفية الحالية — 8 ديسمبر 2026
+## الحالة الوظيفية الحالية — 10 ديسمبر 2026
 
 يتضمن الفرع الرئيسي حالياً:
 
@@ -81,8 +81,8 @@ npm test
 
 ## ما لم يكتمل بعد — بوابات تمنع الاستخدام الفعلي
 
-- **النسخ والاستعادة SEC-05:** PR #32 وضع حدود HTTP (40 MiB عام، 36 MiB للمرفقات، 90 MiB للاستعادة) وسقف تصدير 64 MiB. PR #39 يختبر حدود Content-Length على Kestrel فقط؛ لا يرسل body فعلياً. ما زال رفع/استعادة ملف اصطناعي كامل قرب 64 MiB، واختبار Transfer-Encoding: chunked دون Content-Length، وstreaming/multipart، وقطع الاتصال، وأخطاء filesystem والتنظيف على Windows، وقبول USB مفتوحاً (GitHub #21/#23/#24؛ Linear YOU-103/96).
-- **أمن الجلسات SEC-02:** جرد 60 route محمياً (15 GET و43 POST و2 DELETE) و7 مسارات عامة. بعد PR #41 أصبحت أنماط GET المحمية الـ15 مغطاة عبر Kestrel بحالات missing/forged/valid. PR #43 أضاف حالات POST محددة، وPR #48 يختبر رفض missing/forged على جميع POST المحمية الـ43 (لا يختبر valid-path لكل handler). PR #44 يثبت رفض attachments chunked فوق 36 MiB، وPR #49 يثبت رفض restore chunked فوق 90 MiB دون Content-Length؛ لا يثبتان round-trip لنسخة 64 MiB. PR #45 يقيد seed الاصطناعي، وPR #46 يمنع القراءة المسبقة لملف restore أكبر من 64 MiB في الواجهة. تبقى expiry/concurrency وbrowser/WebView2 والمراجعة المستقلة وrestore round-trip مفتوحة. راجع Linear YOU-103/104.
+- **النسخ والاستعادة SEC-05:** PR #32 يحدد حدود HTTP (40 MiB عام، 36 MiB للمرفقات، 90 MiB للاستعادة) وسقف تصدير 64 MiB. PR #52 أثبت round-trip فعلياً لنسخة SQLCipher اصطناعية بحجم يقارب 60 MiB مع SHA-256 ومطابقة البايتات. PR #53 يثبت رفض restore chunked مع 413 صريح على Windows/Linux. PR #56 أضاف اختبارات البقايا المقاطعة وأخطاء filesystem المقننة وقياسات الذاكرة/القرص لقاعدة ~32 MiB. المتبقي: HTTP round-trip لنسخة قرب 64 MiB مع JSON overhead، انقطاع الشبكة/الطاقة الحقيقي، filesystem فعلي على Windows، USB وclean install وقبول تشغيلي (YOU-103/96).
+- **أمن الجلسات SEC-02:** جرد 60 route محمياً (15 GET و43 POST و2 DELETE) و7 مسارات عامة. PR #41 يغطي GET المحمية الـ15، وPR #38 يغطي DELETE الاثنين. PR #48 يثبت رفض missing/forged لجميع POST المحمية الـ43، وPR #55 يثبت valid-token gate لكل POST (بوابة مصادقة فقط لا نجاح business handler). PR #57 يضيف `COMPTA_SESSION_TTL` مع إبقاء الافتراضي 8 ساعات واختبارات expiry عبر policy/filter/Kestrel. تبقى browser/WebView2، interleavings الشبكية الواقعية، مراجعة rekey/restore، YOU-105/106 والمراجعة المستقلة مفتوحة (YOU-104).
 - **معمارية Windows:** الواجهة الحالية WPF أصلية وليست مضيف WebView2 لواجهة React. هذا اختلاف صريح عن معمارية MVP المستهدفة، tracked في Linear M11 / YOU-107.
 - **الأداء:** PERF-01 مدمج، وPR #30 أضاف البحث والتصفية والترقيم الخادمي لكامل سجل OPN/SDC مع totals وتجنب overflow. ما زالت قياسات cold/warm وP50/P95 وحجم payload على قواعد 0/1k/10k مفتوحة (Linear YOU-109).
 - **UX/UI:** إعادة تنظيم الودائع والمرقين، المطابقة ثنائية اللوحة، البحث والتنقل، واختبارات الوصول والتجاوب تحتاج استكمالاً (Linear YOU-110 إلى YOU-114).
@@ -107,14 +107,14 @@ dotnet run --project src/NotaryPro.Desktop/NotaryPro.Desktop.csproj
 
 ## حدود الاستخدام
 
-**لا تدخل بيانات المكتب الحقيقية في النسخة الحالية.** مستودع `main` عند `dbcb742a515656cf5fb43c8c6c18da1df467fe0d` بعد PR #54؛ آخر تغيير على سلوك التطبيق PR #57 (`a36ac49`، إضافة `COMPTA_SESSION_TTL` بلا تغيير للافتراضي 8 ساعات). المستودع يضم 200 commit و53 PR مدمجة، وSchema v21. CI على main بعد PR #54 [#48339428088](https://github.com/younestech31/SDC-OPN/actions/runs/48339428088) ناجح 3/3. هذا لا يغلق قبول النسخ والاستعادة أو الأمن المستقل أو Windows/WebView2 أو مطابقة الإجراء المهني. يجب إغلاق بوابات M9–M16 ومراجعة المستخدم قبل أي بيانات حقيقية.
+**لا تدخل بيانات المكتب الحقيقية في النسخة الحالية.** مستودع `main` عند `5193f46c4bdb8576e658f62bf985172c87004bb1` بعد PR #60 بتاريخ 10 ديسمبر 2026؛ آخر تغيير سلوكي PR #57 (`a36ac49`، `COMPTA_SESSION_TTL` والافتراضي ما زال 8 ساعات)، وآخر دمج PR #60 وثائقي. Schema v21، و54 PR مدمجة. CI على main [#48496888265](https://github.com/younestech31/SDC-OPN/actions/runs/48496888265) ناجح 3/3. لا يغلق ذلك بوابات النسخ/USB أو الأمن المستقل أو Windows/WebView2 أو مطابقة إجراءات المكتب؛ أبقِ M9–M16 والقبول البشري مفتوحة قبل أي بيانات حقيقية.
 
 تسجيل شيك المرقي أو تسليمه حدث مرجعي فقط. لا يثبت الصرف إلا بربط حدث الصرف بقيد دفع SDC مرحّل؛ ولا يمثل ذلك تكاملاً مصرفياً أو إثبات تحصيل من البنك. كما أن طباعة التقرير لا تعني اعتماده وثيقة رسمية.
 
 SQLite3MC تنفيذ متوافق مع صيغة SQLCipher 4، وليس إصدار Zetetic الرسمي ولا شهادة منه. لا تعتمد الوثائق الوظيفية أو نموذج النطاق بوصفهما رأياً محاسبياً أو قانونياً أو جبائياً معتمداً.
 
 
-## خط الأساس بعد PR #42–#46 — 8 ديسمبر 2026
+## سجل تاريخي — خط الأساس بعد PR #42–#46 (8 ديسمبر 2026)
 
 - HEAD: `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، Schema v21، 187 commit، و40 PR مدمجة متاحة.
 - CI على HEAD: [48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) — Linux .NET/SQLCipher وWindows Full Solution وReact/Vitest: 3/3.
