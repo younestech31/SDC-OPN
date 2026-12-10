@@ -558,7 +558,8 @@ async function requestBackupDownload(): Promise<StreamingBackupDownloadResult> {
         !Number.isSafeInteger(sizeBytes) ||
         sizeBytes < 4096 ||
         sizeBytes > 64 * 1024 * 1024 ||
-        (Number.isFinite(contentLength) && contentLength !== sizeBytes) ||
+        !Number.isSafeInteger(contentLength) ||
+        contentLength !== sizeBytes ||
         !createdAtUtc ||
         !Number.isFinite(Date.parse(createdAtUtc)) ||
         !expectedName.test(fileName)) {
