@@ -2,7 +2,7 @@
 
 > شرط الدمج: **الاختبارات الكاملة خضراء قبل كل دمج** — لا الاكتفاء باختبارات الفرع الجديد.
 >
-> **آخر رأس main موثق — 10 ديسمبر 2026:** `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65 (اختبار فقط)، وخط الأساس البرمجي/الاختباري `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21 و59 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #65 يختبر استجابة API بعد البدء دون تغيير إنتاجي أو Schema. CI PR #65 [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3؛ CI main بعد الدمج [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) قيد التنفيذ عند آخر تحقق.
+> **آخر رأس main موثق — 10 ديسمبر 2026:** `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65 (اختبار فقط)، وخط الأساس البرمجي/الاختباري `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21 و59 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #65 يختبر استجابة API بعد البدء دون تغيير إنتاجي أو Schema. CI PR #65 [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3؛ CI main بعد الدمج [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) ناجح 3/3 على Linux وWindows وReact.
 
 ## 1. أنواع الاختبارات ومواقعها
 
