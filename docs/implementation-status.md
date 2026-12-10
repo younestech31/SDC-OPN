@@ -4,7 +4,7 @@
 > هذا الملف يُحفظ الوصف الوظيفي التفصيلي؛ أي تعارض رقمي مع خط الأساس يُعتمد فيه خط الأساس.
 
 **آخر مراجعة:** 8 ديسمبر 2026  
-**آخر HEAD على main:** `89c2a7a556d5c0aa2d8fc30eb73937bbc8a88e55` بعد PR #51 (tests-only). آخر تغيير على سلوك التطبيق PR #46 (`e088cc85`). Schema v21؛ 192 commit و45 PR مدمجة. CI على main بعد PR #51 [#48174045762](https://github.com/younestech31/SDC-OPN/actions/runs/48174045762) كان جارياً.  
+**آخر HEAD على main:** `dbcb742a515656cf5fb43c8c6c18da1df467fe0d` بعد PR #54. آخر تغيير على سلوك التطبيق PR #57 (`a36ac49`، إضافة `COMPTA_SESSION_TTL` بلا تغيير للافتراضي 8 ساعات). Schema v21؛ 200 commit و53 PR مدمجة. CI على main بعد PR #54 [#48339428088](https://github.com/younestech31/SDC-OPN/actions/runs/48339428088) ناجح 3/3.  
 **الدمجات الأخيرة:** PR #42 مزامن الوثائق عند PR #41؛ PR #43 وسع اختبارات Kestrel لـoffice-profile والإشعارات POST؛ PR #44 اختبر جسم attachments chunked فعلياً فوق 36 MiB؛ PR #45 قيد synthetic UAT seed؛ PR #46 منع قراءة ملفات restore الأكبر من 64 MiB في الواجهة. أحدث CI على HEAD [#48161994480](https://github.com/younestech31/SDC-OPN/actions/runs/48161994480) ناجح 3/3 Linux/Windows/React.
 
 > **تنبيه حول الأرقام التاريخية والحالية:** الإشارات إلى PR #30/#31 والالتزام `12819950` في سياق YOU-100/YOU-101 وميزة DepositNet داخل السجل القديم تخص مستودع ComptaOPN السابق. أما PR #30 في SDC-OPN فهو FIN-R05 للبحث والترقيم الخادمي وقد دُمج؛ وPR #31 تحديث وثائق M8 وقد دُمج؛ وPR #32 إصلاح جزئي لحدود النسخ والاستعادة وقد دُمج. لا تخلط بين هذه الأرقام الحالية وبين السجل التاريخي لمستودع ComptaOPN السابق.
