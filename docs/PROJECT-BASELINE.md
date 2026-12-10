@@ -12,7 +12,7 @@
 | المستودع | younestech31/SDC-OPN |
 | الفرع | main |
 | رأس main الحالي وخط الأساس البرمجي/الاختباري | `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` — بعد PR #66؛ Schema v21؛ 61 PR مدمجة؛ آخر تغيير سلوكي PR #66 |
-| آخر خط أساس برمجي/اختباري | `38ec3fcc2067fef99f382b95f75aca06fe18f326` — بعد PR #63؛ آخر تغيير سلوكي PR #61 وآخر اختبار تكاملي كبير PR #63 |
+| آخر خط أساس برمجي/اختباري | `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` — بعد PR #66؛ آخر تغيير سلوكي PR #66 واختبار التصدير الثنائي المتدفق |
 | عدد PRs المدمجة | 61 — حتى PR #66 |
 | CI PR #30 | [#48098113527](https://github.com/younestech31/SDC-OPN/actions/runs/48098113527) — Linux .NET/SQLCipher وWindows وReact: 3/3 ناجحة |
 | CI بعد PR #34 على main | [#48104776924](https://github.com/younestech31/SDC-OPN/actions/runs/48104776924) — مكتمل وناجح 3/3 |
@@ -197,13 +197,13 @@ HEAD الحالي `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، Schema v21. أح�
 - CI أخضر 3/3 على `f415786` ([48295692268](https://github.com/younestech31/SDC-OPN/actions/runs/48295692268)). تبقى بوابات M10 البشرية مفتوحة: browser/WebView2 والمراجعة المستقلة.
 
 
-## تحديث خط الأساس — 10 ديسمبر 2026 بعد PR #63
+## سجل تاريخي — خط الأساس بعد PR #63 (10 ديسمبر 2026)
 
 - رأس main بعد PR #64: `7d67c27b03de7092a71c598241cb9c4a761f7ac9` (توثيق فقط). خط الأساس البرمجي/الاختباري: `38ec3fcc2067fef99f382b95f75aca06fe18f326`؛ Schema v21؛ 58 PR مدمجة. PR #63 اختبار فقط ولا يغير كود الإنتاج أو المخطط.
 - CI الخاص بـPR #63 [#48509726402](https://github.com/younestech31/SDC-OPN/actions/runs/48509726402)، وPR #64 [#48649118886](https://github.com/younestech31/SDC-OPN/actions/runs/48649118886)، وmain بعد PR #64 [#48650801136](https://github.com/younestech31/SDC-OPN/actions/runs/48650801136) ناجحة جميعها 3/3.
 
 
-## تحديث بعد PR #65 — 10 ديسمبر 2026
+## سجل تاريخي — تحديث PR #65 (10 ديسمبر 2026)
 
 - رأس main: `f905070aad95d8aad7bd23aae838814705b5fc17`; PR #65 اختبار فقط، لا يغيّر كود الإنتاج أو Schema.
 - PR #65 يختبر إعادة رمي الاستثناء عند `Response.HasStarted` مع الحفاظ على الجسم الجزئي وعدم تسريب التفاصيل الحساسة؛ CI [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3.
