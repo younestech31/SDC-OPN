@@ -63,6 +63,37 @@ public sealed class ApiExceptionMiddlewareTests
     }
 
     [Fact]
+    public async Task ApiFailure_AfterResponseStarted_IsRethrownWithoutReplacingTheResponse()
+    {
+        var body = new MemoryStream();
+        var context = new DefaultHttpContext();
+        context.Request.Path = "/api/stream";
+        context.Response.Body = body;
+        context.RequestServices = new ServiceCollection().AddOptions().BuildServiceProvider();
+
+        var middleware = new ApiExceptionMiddleware(
+            async httpContext =>
+            {
+                httpContext.Response.StatusCode = StatusCodes.Status202Accepted;
+                await httpContext.Response.StartAsync();
+                await httpContext.Response.WriteAsync("partial-response");
+                throw new InvalidOperationException(Sensitive);
+            },
+            NullLogger<ApiExceptionMiddleware>.Instance);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => middleware.InvokeAsync(context));
+
+        Assert.True(context.Response.HasStarted);
+        Assert.Equal(StatusCodes.Status202Accepted, context.Response.StatusCode);
+        body.Position = 0;
+        using var reader = new StreamReader(body);
+        var responseBody = await reader.ReadToEndAsync();
+        Assert.Equal("partial-response", responseBody);
+        Assert.DoesNotContain("SYN-SECRET", responseBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("Data Source", responseBody, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task ClientDisconnect_DoesNotWriteAnError()
     {
         using var cancellation = new CancellationTokenSource();
