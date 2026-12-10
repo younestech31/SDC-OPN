@@ -123,7 +123,7 @@ SQLite3MC تنفيذ متوافق مع صيغة SQLCipher 4، وليس إصدا�
 - PR #46 يضع حارساً في الواجهة قبل FileReader لملفات restore الأكبر من 64 MiB، مع اختبارات الحدود والسباقات؛ ليس بديلاً عن تحقق الخادم.
 
 
-## أدلة M12 بعد PR #51 — 8 ديسمبر 2026
+## سجل تاريخي — أدلة M12 بعد PR #51 (8 ديسمبر 2026)
 
 - `reports-account-isolation.test.tsx` يثبت أن تقرير OPN لا يعرض مراجع/إثباتات SDC والعكس، باستخدام بيانات اصطناعية مختلفة.
 - `OfficeDepositTests.SdcDeposit_RequiresExactPostedReceipt_AndPreventsReceiptReuse` يحاول تغيير `original_amount_centimes` مباشرة في SQLite بعد ربط مصدر قبض SDC؛ trigger يرفض التغيير ويثبت الاختبار بقاء المبلغ الأصلي.
