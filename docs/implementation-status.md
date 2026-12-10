@@ -241,5 +241,5 @@ main عند `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، 187 commit، 40 PR مد
 
 - PR #66 مدمج: `POST /api/backup/export` يعيد ملف SQLCipher ثنائياً؛ خادم .NET يبث الملف، والعميل يستخدم Blob دون JSON/Base64 أو نسخ Uint8Array إضافية.
 - يحافظ المسار على Bearer auth وlifecycle gate أثناء إنشاء النسخة وفحصها، وحد 64 MiB وترويسات الحجم وSHA-256.
-- اختبار Kestrel ينزّل على دفعات، يطابق الحجم والبصمة، ويفتح SQLCipher للتحقق من `integrity_check` وعدد المرفقات. CI PR [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان جارياً عند التحديث.
+- اختبار Kestrel ينزّل على دفعات، يطابق الحجم والبصمة، ويفتح SQLCipher للتحقق من `integrity_check` وعدد المرفقات. CI PR [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) وCI main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) ناجحان 3/3.
 - تبقى M9 مفتوحة لقياس الذاكرة والزمن، انقطاع الشبكة/الطاقة، filesystem Windows، USB، clean install والقبول المستقل.
