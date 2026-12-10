@@ -161,12 +161,12 @@
 
 ## تحديث SEC-05 — PR #52 و#53
 
-PR #52 مدمج: round-trip محلي فعلي لنسخة SQLCipher اصطناعية تحتوي ثلاثة مرفقات ×20 MiB مع مقارنة SHA-256 والبايتات. PR #53 مدمج: اختبار chunked restore يقرأ 413 بالتوازي مع البث ويجتاز Windows/Linux. PR #56 مدمج: stale partial/WAL، قفل المصدر/الوجهة، رفض overwrite، cancel وقياسات الموارد. CI على main [#48496888265](https://github.com/younestech31/SDC-OPN/actions/runs/48496888265) ناجح 3/3. المتبقي HTTP round-trip قريب 64 MiB، streaming للتصدير، انقطاع فعلي، Windows/USB وclean install ومراجعة مستقلة.
+PR #52 مدمج: round-trip محلي فعلي لنسخة SQLCipher اصطناعية تحتوي ثلاثة مرفقات ×20 MiB مع مقارنة SHA-256 والبايتات. PR #53 مدمج: اختبار chunked restore يقرأ 413 بالتوازي مع البث ويجتاز Windows/Linux. PR #56 مدمج: stale partial/WAL، قفل المصدر/الوجهة، رفض overwrite، cancel وقياسات الموارد. CI على main [#48496888265](https://github.com/younestech31/SDC-OPN/actions/runs/48496888265) ناجح 3/3. كان HTTP round-trip والـstreaming للتصدير مفتوحين في وقت تحديث PR #56؛ عالج PR #63 لاحقاً HTTP restore وعالج PR #66 التصدير الثنائي. تبقى القياسات والانقطاع الفعلي وWindows/USB وclean install ومراجعة مستقلة مفتوحة.
 
 
 ## تحديث SEC-05 — PR #63 (10 ديسمبر 2026)
 
-دُمج اختبار تكاملي يشغّل Kestrel فعلياً على Loopback ويرسل نسخة SQLCipher اصطناعية ~60 MiB عبر JSON/Base64 إلى endpoint الاستعادة، ثم يقرأ المرفقات عبر جلسة مصادق عليها ويتحقق من الحجم وبصمة SHA-256. لم يتغير كود الإنتاج أو Schema. يثبت ذلك HTTP restore صالحاً داخل سقف 64 MiB، لكنه لا يثبت streaming للتصدير أو USB أو انقطاع الشبكة/الطاقة أو filesystem فعلياً على Windows أو clean install. لذلك SEC-05 باقٍ مفتوحاً.
+دُمج اختبار تكاملي يشغّل Kestrel فعلياً على Loopback ويرسل نسخة SQLCipher اصطناعية ~60 MiB عبر JSON/Base64 إلى endpoint الاستعادة، ثم يقرأ المرفقات عبر جلسة مصادق عليها ويتحقق من الحجم وبصمة SHA-256. لم يتغير كود الإنتاج أو Schema. يثبت ذلك HTTP restore صالحاً داخل سقف 64 MiB، لم يكن PR #63 وقت دمجه يثبت streaming للتصدير أو USB أو انقطاع الشبكة/الطاقة أو filesystem فعلياً على Windows أو clean install؛ عالج PR #66 لاحقاً streaming للتصدير. لذلك SEC-05 باقٍ مفتوحاً لبقية بوابات القبول.
 
 
 ## SEC-07 — PR #65 (10 ديسمبر 2026)
