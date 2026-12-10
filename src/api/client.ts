@@ -28,7 +28,7 @@ export function setSessionToken(token: string | null): void {
   sessionGeneration++;
 }
 
-export interface BackupDownloadResult {
+export interface StreamingBackupDownloadResult {
   blob: Blob;
   fileName: string;
   sizeBytes: number;
@@ -154,7 +154,7 @@ async function requestFinancialSnapshot(url: string, options: RequestInit, requi
   return result as { id?: string; snapshot: WorkspaceSnapshotDto };
 }
 
-export interface BackupDownloadResult {
+export interface StreamingBackupDownloadResult {
   fileName: string;
   sizeBytes: number;
   sha256: string;
@@ -520,7 +520,7 @@ export const comptaApi = {
 };
 
 // --- Encrypted backup download (SEC-05 streaming export) ---
-async function requestBackupDownload(): Promise<BackupDownloadResult> {
+async function requestBackupDownload(): Promise<StreamingBackupDownloadResult> {
   const headers = new Headers();
   if (memoryBearerToken) {
     headers.set('Authorization', `Bearer ${memoryBearerToken}`);
