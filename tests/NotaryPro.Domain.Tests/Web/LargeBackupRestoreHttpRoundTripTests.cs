@@ -126,7 +126,8 @@ public sealed class LargeBackupRestoreHttpRoundTripTests
                 }
             });
             stderr = server.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
-            var baseAddress = await listening.Task.WaitAsync(TimeSpan.FromSeconds(60), Ct);
+            var baseAddress = await listening.Task.WaitAsync(
+                TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
             Assert.True(
                 IPAddress.TryParse(baseAddress.Host, out var ip) && IPAddress.IsLoopback(ip),
                 "The integration server must bind to loopback only.");
