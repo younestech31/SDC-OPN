@@ -1,7 +1,7 @@
 # SEC-02 — جرد مسارات HTTP والجلسات ودورة حياة الخزينة
 
 **الحالة:** جرد ساكن لمسارات `Program.cs` مع أدلة Kestrel حتى 10 ديسمبر 2026؛ ليس قبولاً أمنياً مستقلاً.  
-**رأس main الحالي:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21، 61 PR مدمجة. لا تغيّر PR #66 عداد المسارات (60 محمياً و7 عامة/دورة حياة)؛ يغيّر فقط تمثيل استجابة `POST /api/backup/export` من JSON إلى ملف ثنائي. آخر تغيير سلوكي PR #66. CI PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) اكتمل بنجاح 3/3 على Linux وWindows وReact.
+**رأس main الحالي:** `b911bcd09336a6100d82b3c3fd64ccb74a5bdeb0` بعد PR #68 الوثائقي؛ **خط الأساس البرمجي/الاختباري:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21 و62 PR مدمجة. لا يغير PR #68 عدد المسارات (60 محمياً و7 عامة/دورة حياة)؛ PR #66 غيّر فقط تمثيل استجابة `POST /api/backup/export` من JSON إلى ملف ثنائي. CI PR #68 [#48662604607](https://github.com/younestech31/SDC-OPN/actions/runs/48662604607) ناجح 3/3؛ CI main بعد الدمج [#48682818698](https://github.com/younestech31/SDC-OPN/actions/runs/48682818698) قيد التنفيذ عند آخر تحقق.
 **المستودع:** https://github.com/younestech31/SDC-OPN  
 **Linear:** M10 / YOU-104.
 

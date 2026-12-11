@@ -2,7 +2,7 @@
 
 > **المرجع التنفيذي:** [مشروع Linear SDC-OPN — التطوير والتحسين](`https://linear.app/younesrahal/project/sdc-opn-alttwyr-walthsyn-b186fab3428f`).
 > **المصدر البرمجي:** [younestech31/SDC-OPN](https://github.com/younestech31/SDC-OPN), `main`.
-> **رأس main الحالي وخط الأساس البرمجي/الاختباري:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21، 61 PR مدمجة. PR #66 آخر تغيير سلوكي: تصدير النسخ كملف SQLCipher ثنائي عبر HTTP بدلاً من JSON/Base64. CI للرأس النهائي PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI بعد الدمج على main [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) اكتمل بنجاح 3/3 على Linux وWindows وReact. CI بعد PR #67 على main [#48658273693](https://github.com/younestech31/SDC-OPN/actions/runs/48658273693) ناجح 3/3.
+> **رأس main الحالي:** `b911bcd09336a6100d82b3c3fd64ccb74a5bdeb0` بعد PR #68 (توثيق فقط). **آخر خط أساس برمجي/اختباري:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21 و62 PR مدمجة. PR #66 آخر تغيير سلوكي. CI للرأس النهائي PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) وmain بعده [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) ناجحان 3/3؛ CI PR #68 [#48662604607](https://github.com/younestech31/SDC-OPN/actions/runs/48662604607) ناجح 3/3؛ CI main بعد PR #68 [#48682818698](https://github.com/younestech31/SDC-OPN/actions/runs/48682818698) قيد التنفيذ عند آخر تحقق.
 
 ## المبدأ
 
@@ -16,7 +16,7 @@
 
 | الترتيب | المرحلة | المهمة/التذكرة | الأولوية | بوابة الخروج |
 | --- | --- | --- | --- | --- |
-| 1 | M8 — تثبيت خط الأساس والمراجع | YOU-117 (بعد YOU-102 التاريخية) | P0 | PR #67 دمج مزامنة 8 مراجع بعد PR #65؛ PR #66 غيّر خط الأساس البرمجي/الاختباري إلى `fc90c72` و61 PR مدمجة. PR #68 يزامن الثمانية مراجع مع عقد التصدير الجديد؛ يغلق YOU-117 بعد نجاح CI النهائي ودمج #68 وCI على main بعده والفحص النهائي |
+| 1 | M8 — تثبيت خط الأساس والمراجع | YOU-117 (بعد YOU-102 التاريخية) | P0 | PR #68 دمج مزامنة 8 مراجع بعد PR #66؛ رأس main `b911bcd`، خط الأساس البرمجي/الاختباري `fc90c72`، Schema v21، 62 PR مدمجة. CI PR #68 [#48662604607] ناجح 3/3؛ يبقى نجاح CI على main بعد #68 [#48682818698] ثم فحص stale references قبل إغلاق YOU-117 |
 | 2 | M9 — موثوقية النسخ والاستعادة | PR #32/#39/#44/#46/#49/#52/#53/#56/#63/#66 + YOU-103 وYOU-96 | P0 | #52 SQLCipher round-trip محلي ~60 MiB؛ #56 أخطاء filesystem/قياسات موارد مقننة؛ #63 Kestrel HTTP restore ~60 MiB؛ #66 تصدير ثنائي متدفق مع SHA-256 وفحص SQLCipher بعد التنزيل. المتبقي: قياس الذاكرة/الزمن، انقطاع شبكة/طاقة فعلي، filesystem فعلي Windows، USB، clean install وقبول مستقل |
 | 3 | M10 — أمن الجلسات ودورة الحياة | YOU-104، YOU-105، YOU-106 | P0 | #41/#38 تغطي GET الـ15 وDELETE الاثنين، #48 رفض missing/forged لكل POST الـ43، #55 valid-token لكل POST، #57 يثبت انتهاء الجلسة (predicate المرشح، نافذة التمرير، Kestrel مع `COMPTA_SESSION_TTL`)؛ تبقى browser/WebView2 والمراجعة المستقلة وYOU-105 (WAL/SHM) وYOU-106 (أخطاء API) |
 | 4 | M11 — توحيد Windows وReact | YOU-107 | P0 | WPF يستضيف React عبر WebView2 ولا توجد واجهة مالية موازية |
@@ -135,3 +135,10 @@ PR #57 يجعل مدة جلسة الخمول قابلة للضبط عبر `COMPT
 - PR #66 يرسل النسخة المشفرة كملف ثنائي عبر HTTP بدلاً من JSON/Base64؛ CI الخاص بالرأس النهائي [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3. CI بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) اكتمل بنجاح 3/3 على Linux وWindows وReact.
 - M9 لم تعد تنتظر تنفيذ streaming؛ المتبقي قياس الذاكرة والزمن، انقطاع الشبكة/الطاقة الفعلي، filesystem فعلي على Windows، USB، clean install والقبول المستقل.
 - PR #68 مزامنة وثائقية مطلوبة بعد تغير عقد التصدير؛ لا تغييرات إنتاجية إضافية في هذا التحديث.
+
+## تحديث M8 — بعد PR #68 (11 ديسمبر 2026)
+
+- دُمج PR #68 بالالتزام `b911bcd09336a6100d82b3c3fd64ccb74a5bdeb0` لتحديث ثمانية مراجع بعد تغيير التصدير في PR #66. التغيير وثائقي فقط.
+- رأس main `b911bcd09336a6100d82b3c3fd64ccb74a5bdeb0`؛ آخر خط أساس برمجي/اختباري `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32`؛ Schema v21 و62 PR مدمجة. آخر تغيير سلوكي يبقى PR #66.
+- CI PR #68 [#48662604607](https://github.com/younestech31/SDC-OPN/actions/runs/48662604607) ناجح 3/3. CI على main بعد الدمج [#48682818698](https://github.com/younestech31/SDC-OPN/actions/runs/48682818698) قيد التنفيذ عند آخر تحقق.
+- لا تُغلق YOU-117 حتى نجاح main CI بعد #68 وفحص عدم وجود مراجع حالية متقادمة.
