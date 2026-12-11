@@ -1,7 +1,7 @@
 # سجل المتطلبات — SDC-OPN
 
 > سجل التتبع الإلزامي (المرحلة 1.3): معرف فريد · أولوية · وصف · ملفات · اختبارات · حالة · PR/التزام.
-> **لا يُسجَّل «مكتمل» بكتابة الكود وحدها.** آخر تحديث: 10 ديسمبر 2026 (رأس main `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21، 61 PR مدمجة؛ PR #66 CI [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) اكتمل بنجاح 3/3 على Linux وWindows وReact.
+> **لا يُسجَّل «مكتمل» بكتابة الكود وحدها.** آخر تحديث: 11 ديسمبر 2026 (رأس main `b911bcd09336a6100d82b3c3fd64ccb74a5bdeb0` بعد PR #68 الوثائقي؛ خط الأساس البرمجي/الاختباري `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21، 62 PR مدمجة. CI PR #68 [#48662604607](https://github.com/younestech31/SDC-OPN/actions/runs/48662604607) ناجح 3/3؛ CI main بعد الدمج [#48682818698](https://github.com/younestech31/SDC-OPN/actions/runs/48682818698) قيد التنفيذ عند آخر تحقق).
 
 > ## ⚠️ فصل المعرّفات — إلزامي
 >
@@ -166,3 +166,8 @@
 ### SEC-05 — PR #66 (10 ديسمبر 2026)
 
 دُمج التصدير الثنائي المتدفق؛ لم يعد endpoint ينشئ JSON/Base64. الاختبار الفعلي لـKestrel يثبت Content-Type وContent-Length والحجم وSHA-256، ثم يفتح الملف بعميل SQLCipher read-only ويفحص integrity ووجود المرفقات. CI الخاص بالـPR [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) كان جارياً عند التحديث. لا تغلق SEC-05: القياسات والانقطاع الفعلي وUSB وWindows clean install والقبول المستقل مفتوحة.
+
+
+### تحديث M8 — PR #68 (11 ديسمبر 2026)
+
+PR #68 يزامن المراجع الثمانية بعد PR #66، وهو دمج وثائقي فقط. رأس main `b911bcd09336a6100d82b3c3fd64ccb74a5bdeb0`؛ خط الأساس البرمجي/الاختباري `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32`؛ Schema v21 و62 PR مدمجة. CI للـPR #68 [#48662604607](https://github.com/younestech31/SDC-OPN/actions/runs/48662604607) ناجح 3/3؛ CI main بعد الدمج [#48682818698](https://github.com/younestech31/SDC-OPN/actions/runs/48682818698) قيد التنفيذ. لا تُغلق YOU-117 قبل نجاحه وفحص المراجع الحالية.
