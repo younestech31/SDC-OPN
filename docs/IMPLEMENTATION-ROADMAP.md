@@ -2,7 +2,7 @@
 
 > **المرجع التنفيذي:** [مشروع Linear SDC-OPN — التطوير والتحسين](`https://linear.app/younesrahal/project/sdc-opn-alttwyr-walthsyn-b186fab3428f`).
 > **المصدر البرمجي:** [younestech31/SDC-OPN](https://github.com/younestech31/SDC-OPN), `main`.
-> **رأس main الحالي:** `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65 (اختبار فقط؛ لا تغيير إنتاجي أو Schema). **خط الأساس البرمجي/الاختباري المتحقق:** `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21، 59 PR مدمجة. آخر تغيير سلوكي ما زال PR #61؛ PR #65 يضيف اختبار وسيط API فقط. CI للرأس النهائي لـPR #65 [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3؛ CI على main بعد الدمج [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) ناجح 3/3 على Linux وWindows وReact.
+> **رأس main الحالي وخط الأساس البرمجي/الاختباري:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21، 61 PR مدمجة. PR #66 آخر تغيير سلوكي: تصدير النسخ كملف SQLCipher ثنائي عبر HTTP بدلاً من JSON/Base64. CI للرأس النهائي PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI بعد الدمج على main [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) اكتمل بنجاح 3/3 على Linux وWindows وReact. CI بعد PR #67 على main [#48658273693](https://github.com/younestech31/SDC-OPN/actions/runs/48658273693) ناجح 3/3.
 
 ## المبدأ
 
@@ -16,8 +16,8 @@
 
 | الترتيب | المرحلة | المهمة/التذكرة | الأولوية | بوابة الخروج |
 | --- | --- | --- | --- | --- |
-| 1 | M8 — تثبيت خط الأساس والمراجع | YOU-117 (بعد YOU-102 التاريخية) | P0 | PR #64 مزامن وPR #65 اختباري مدمجان؛ رأس main `f905070`، خط الأساس البرمجي/الاختباري `38ec3fc`، Schema v21، 59 PR مدمجة. CI PR #65 [#48652857952] ناجح 3/3؛ يغلق YOU-117 بعد PR #67 ومراجعة المراجع ثم CI على main بعده |
-| 2 | M9 — موثوقية النسخ والاستعادة | PR #32/#39/#44/#46/#49/#52/#53/#56 + YOU-103 وYOU-96 | P0 | #52 يثبت round-trip محلياً لنسخة ~60 MiB، و#56 يغطي بقايا الانقطاع وأخطاء filesystem المقننة وقياسات الموارد، و#63 يثبت round-trip عبر Kestrel HTTP مع استرجاع المرفقات والتحقق من أحجامها وSHA-256؛ المتبقي streaming للتصدير، انقطاع شبكة/طاقة فعلي، USB فعلي، filesystem فعلي على Windows، وقبول جهاز نظيف ومراجعة مستقلة |
+| 1 | M8 — تثبيت خط الأساس والمراجع | YOU-117 (بعد YOU-102 التاريخية) | P0 | PR #67 دمج مزامنة 8 مراجع بعد PR #65؛ PR #66 غيّر خط الأساس البرمجي/الاختباري إلى `fc90c72` و61 PR مدمجة. PR #68 يزامن الثمانية مراجع مع عقد التصدير الجديد؛ يغلق YOU-117 بعد نجاح CI النهائي ودمج #68 وCI على main بعده والفحص النهائي |
+| 2 | M9 — موثوقية النسخ والاستعادة | PR #32/#39/#44/#46/#49/#52/#53/#56/#63/#66 + YOU-103 وYOU-96 | P0 | #52 SQLCipher round-trip محلي ~60 MiB؛ #56 أخطاء filesystem/قياسات موارد مقننة؛ #63 Kestrel HTTP restore ~60 MiB؛ #66 تصدير ثنائي متدفق مع SHA-256 وفحص SQLCipher بعد التنزيل. المتبقي: قياس الذاكرة/الزمن، انقطاع شبكة/طاقة فعلي، filesystem فعلي Windows، USB، clean install وقبول مستقل |
 | 3 | M10 — أمن الجلسات ودورة الحياة | YOU-104، YOU-105، YOU-106 | P0 | #41/#38 تغطي GET الـ15 وDELETE الاثنين، #48 رفض missing/forged لكل POST الـ43، #55 valid-token لكل POST، #57 يثبت انتهاء الجلسة (predicate المرشح، نافذة التمرير، Kestrel مع `COMPTA_SESSION_TTL`)؛ تبقى browser/WebView2 والمراجعة المستقلة وYOU-105 (WAL/SHM) وYOU-106 (أخطاء API) |
 | 4 | M11 — توحيد Windows وReact | YOU-107 | P0 | WPF يستضيف React عبر WebView2 ولا توجد واجهة مالية موازية |
 | 5 | M12 — سلامة المال والقبول المالي | YOU-72، YOU-108، YOU-92، YOU-93، YOU-94، YOU-95 | P0 | PR #51 يغطي FIN-04/FIN-15؛ PR #61 مدمج ويضيف `TreasuryEntryGuard` مشتركاً لنقاط دخول Web وWPF الحالية دون تغيير الخدمات/المستودعات أو Schema؛ المتبقي المراجعة المالية المستقلة، قرار المكتب، قبول التقارير/سجل الأثر واختبارات القبول البشرية. الحارس ليس ضماناً ذرياً ضد SQL خام أو عملية خارجية |
@@ -118,3 +118,20 @@ PR #57 يجعل مدة جلسة الخمول قابلة للضبط عبر `COMPT
 - PR #65 يضيف اختباراً يثبت أن `ApiExceptionMiddleware` يعيد رمي الاستثناء بعد بدء الاستجابة ولا يستبدل الجسم الجزئي أو يكشف نصاً حساساً. CI للرأس النهائي [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3.
 - خط الأساس البرمجي/الاختباري يبقى `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21، 59 PR مدمجة. CI بعد دمج #65 على main [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) ناجح 3/3 على Linux وWindows وReact.
 - لا يغلق PR #65 مراجعة API كاملة أو مراجعة أمنية مستقلة؛ تبقى YOU-106 In Progress.
+
+
+## تحديث M9 — PR #66 (10 ديسمبر 2026)
+
+- دُمج PR #66 بالالتزام `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32`؛ غيّر `POST /api/backup/export` إلى ملف ثنائي `application/octet-stream` عبر `Results.File` مع الحفاظ على مصادقة Bearer وقفل دورة الحياة أثناء إنشاء اللقطة وفحصها وحد 64 MiB وSHA-256 والحجم والتاريخ.
+- موضعي تنزيل React (نافذة النسخ وإعدادات الأمان) يستخدمان `Blob` مباشرةً؛ أُزيلت تحويلات Base64 إلى `Uint8Array`.
+- اختبار Kestrel يقرأ التنزيل على دفعات، يطابق الحجم وSHA-256، ويفتح الملف بـSQLCipher ويتحقق من `integrity_check` وعدد المرفقات. كما حُدث `SessionLockHttpTests` للعقد الثنائي.
+- CI للرأس النهائي PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3. CI على main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) اكتمل بنجاح 3/3 على Linux وWindows وReact.
+- المتبقي M9: قياس الذاكرة والزمن، انقطاع حقيقي، أخطاء filesystem حقيقية على Windows، USB وclean install والقبول المستقل.
+
+
+## تحديث M8/M9 — بعد PR #66 (10 ديسمبر 2026)
+
+- رأس main وخط الأساس البرمجي/الاختباري `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21، 61 PR مدمجة. PR #66 آخر تغيير سلوكي.
+- PR #66 يرسل النسخة المشفرة كملف ثنائي عبر HTTP بدلاً من JSON/Base64؛ CI الخاص بالرأس النهائي [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3. CI بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) اكتمل بنجاح 3/3 على Linux وWindows وReact.
+- M9 لم تعد تنتظر تنفيذ streaming؛ المتبقي قياس الذاكرة والزمن، انقطاع الشبكة/الطاقة الفعلي، filesystem فعلي على Windows، USB، clean install والقبول المستقل.
+- PR #68 مزامنة وثائقية مطلوبة بعد تغير عقد التصدير؛ لا تغييرات إنتاجية إضافية في هذا التحديث.

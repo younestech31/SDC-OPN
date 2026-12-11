@@ -2,7 +2,7 @@
 
 > شرط الدمج: **الاختبارات الكاملة خضراء قبل كل دمج** — لا الاكتفاء باختبارات الفرع الجديد.
 >
-> **آخر رأس main موثق — 10 ديسمبر 2026:** `f905070aad95d8aad7bd23aae838814705b5fc17` بعد PR #65 (اختبار فقط)، وخط الأساس البرمجي/الاختباري `38ec3fcc2067fef99f382b95f75aca06fe18f326` بعد PR #63؛ Schema v21 و59 PR مدمجة. آخر تغيير سلوكي PR #61؛ PR #65 يختبر استجابة API بعد البدء دون تغيير إنتاجي أو Schema. CI PR #65 [#48652857952](https://github.com/younestech31/SDC-OPN/actions/runs/48652857952) ناجح 3/3؛ CI main بعد الدمج [#48654177258](https://github.com/younestech31/SDC-OPN/actions/runs/48654177258) ناجح 3/3 على Linux وWindows وReact.
+> **آخر رأس main موثق — 10 ديسمبر 2026:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21 و61 PR مدمجة. PR #66 آخر تغيير سلوكي؛ CI PR النهائي [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) اكتمل بنجاح 3/3 على Linux وWindows وReact.
 
 ## 1. أنواع الاختبارات ومواقعها
 
@@ -150,7 +150,7 @@
 
 ## 8. ما لا يزال غير مثبت — الحالة المتحققة 10 ديسمبر 2026
 
-- **النسخ والاستعادة:** PR #52 أثبت round-trip محلياً لنسخة SQLCipher اصطناعية بحجم يقارب 60 MiB (3 مرفقات ×20 MiB) مع SHA-256 ومطابقة البايتات؛ PR #53 أثبت رفض restore chunked بـ413 صريح على Windows/Linux؛ PR #56 أضاف اختبارات بقايا الانقطاع وأخطاء filesystem المقننة وقياس ذاكرة/قرص لجولة ~32 MiB. ما زال endpoint HTTP لنسخة صحيحة قريبة من 64 MiB مع JSON overhead، streaming للتصدير، قطع الشبكة/الطاقة الحقيقي، filesystem فعلي على Windows، USB وclean install مفتوحاً.
+- **النسخ والاستعادة:** PR #52 أثبت round-trip محلياً لنسخة SQLCipher اصطناعية بحجم يقارب 60 MiB (3 مرفقات ×20 MiB) مع SHA-256 ومطابقة البايتات؛ PR #53 أثبت رفض restore chunked بـ413 صريح على Windows/Linux؛ PR #56 أضاف اختبارات بقايا الانقطاع وأخطاء filesystem المقننة وقياس ذاكرة/قرص لجولة ~32 MiB. في وقت PR #56 كان endpoint HTTP لنسخة صحيحة قريبة من 64 MiB وstreaming للتصدير وقطع الشبكة/الطاقة وfilesystem Windows وUSB وclean install مفتوحاً؛ عالج PR #63 لاحقاً HTTP restore وعالج PR #66 التصدير الثنائي، وتبقى بوابات القبول الميداني.
 - **المصادقة:** PR #41 يغطي GET الـ15، وPR #38 DELETE الاثنين، وPR #48 missing/forged لكل POST الـ43، وPR #55 valid-token gate لكل POST الـ43. حالة valid تثبت عبور مصادقة المجموعة فقط ولا تثبت نجاح handler أو صلاحية payload. تبقى اختبارات الأعمال الإيجابية حسب المخاطر، browser/network/WebView2 ومراجعة الأمن المستقلة.
 - **انتهاء الجلسة:** PR #57 يغطي إعداد `COMPTA_SESSION_TTL` (الافتراضي 8 ساعات) والسياسة والمرشح وKestrel الحقيقي؛ هذا لا يثبت WebView2 أو interleavings واقعية.
 - **القبول التشغيلي:** CI على Windows runner لا يعادل clean install أو USB أو موافقة المكتب.
@@ -191,3 +191,6 @@ CI PR #49 [48168062977](https://github.com/younestech31/SDC-OPN/actions/runs/481
 
 
 - **PR #65:** اختبار `ApiExceptionMiddleware` بعد بدء الاستجابة؛ يحافظ على status/body ويعيد رمي الاستثناء دون تسريب الأسرار. CI #48652857952 ناجح 3/3. الاختبار وحدة middleware، لا يغطي كل مسارات HTTP end-to-end.
+
+
+- **PR #66 — M9 binary export:** Kestrel test ينزّل النسخة على دفعات، يثبت Content-Length ومطابقة الحجم وSHA-256، ثم يفتح الملف بـSQLCipher ويشغل `PRAGMA integrity_check` ويتحقق من عدد المرفقات. CI الخاص بالرأس النهائي #48657147618 ناجح 3/3؛ main CI بعد الدمج #48658963015 اكتمل بنجاح 3/3 على Linux وWindows وReact.
