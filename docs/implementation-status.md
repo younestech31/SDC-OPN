@@ -4,7 +4,7 @@
 > هذا الملف يُحفظ الوصف الوظيفي التفصيلي؛ أي تعارض رقمي مع خط الأساس يُعتمد فيه خط الأساس.
 
 **آخر مراجعة:** 10 ديسمبر 2026  
-**رأس main الحالي وخط الأساس البرمجي/الاختباري:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66؛ Schema v21 و61 PR مدمجة. آخر تغيير سلوكي PR #66. CI PR #66 [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) ناجح 3/3؛ CI main بعد PR #66 [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) اكتمل بنجاح 3/3 على Linux وWindows وReact؛ CI بعد PR #67 على main [#48658273693](https://github.com/younestech31/SDC-OPN/actions/runs/48658273693) ناجح 3/3.
+**رأس main الحالي:** `b911bcd09336a6100d82b3c3fd64ccb74a5bdeb0` بعد PR #68 الوثائقي؛ **خط الأساس البرمجي/الاختباري:** `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66. Schema v21 و62 PR مدمجة؛ آخر تغيير سلوكي PR #66. CI PR #68 [#48662604607](https://github.com/younestech31/SDC-OPN/actions/runs/48662604607) ناجح 3/3؛ CI main بعد PR #68 [#48682818698](https://github.com/younestech31/SDC-OPN/actions/runs/48682818698) قيد التنفيذ عند آخر تحقق.
 **الدمجات الحديثة:** PR #52 round-trip محلي ~60 MiB؛ #53 chunked restore حتمي على Windows؛ #55 valid-token gate للـ43 POST؛ #56 interruption/filesystem/resource metrics؛ #57 expiry configurable؛ #58 تصحيح عدد اختبارات TTL؛ #60 مزامنة وثائقية؛ #61 حواجز مالية مشتركة لنقاط الدخول التشغيلية Web/WPF؛ #63 اختبار استعادة HTTP والتحقق من المرفقات؛ #64 مزامنة وثائقية لثمانية مراجع؛ #65 اختبار middleware فقط بعد بدء الاستجابة؛ #66 تصدير نسخة احتياطية ثنائي متدفق واختبارات SQLCipher. لا تُغلق M9/M10/M11/M12/M16 بسبب نجاح CI وحده.
 
 > **تنبيه حول الأرقام التاريخية والحالية:** الإشارات إلى PR #30/#31 والالتزام `12819950` في سياق YOU-100/YOU-101 وميزة DepositNet داخل السجل القديم تخص مستودع ComptaOPN السابق. أما PR #30 في SDC-OPN فهو FIN-R05 للبحث والترقيم الخادمي وقد دُمج؛ وPR #31 تحديث وثائق M8 وقد دُمج؛ وPR #32 إصلاح جزئي لحدود النسخ والاستعادة وقد دُمج. لا تخلط بين هذه الأرقام الحالية وبين السجل التاريخي لمستودع ComptaOPN السابق.
@@ -243,3 +243,10 @@ main عند `e088cc85c6f431de64bf8ddcc426010f3d2e58c7`، 187 commit، 40 PR مد
 - يحافظ المسار على Bearer auth وlifecycle gate أثناء إنشاء النسخة وفحصها، وحد 64 MiB وترويسات الحجم وSHA-256.
 - اختبار Kestrel ينزّل على دفعات، يطابق الحجم والبصمة، ويفتح SQLCipher للتحقق من `integrity_check` وعدد المرفقات. CI PR [#48657147618](https://github.com/younestech31/SDC-OPN/actions/runs/48657147618) وCI main بعد الدمج [#48658963015](https://github.com/younestech31/SDC-OPN/actions/runs/48658963015) ناجحان 3/3.
 - تبقى M9 مفتوحة لقياس الذاكرة والزمن، انقطاع الشبكة/الطاقة، filesystem Windows، USB، clean install والقبول المستقل.
+
+
+## تحديث M8 — PR #68 (11 ديسمبر 2026)
+
+- PR #68 مدمج في main بالالتزام `b911bcd09336a6100d82b3c3fd64ccb74a5bdeb0`؛ توثيق فقط ولا يغيّر الإنتاج أو Schema.
+- تم تحديث المراجع الثمانية بعد PR #66؛ CI PR #68 [#48662604607](https://github.com/younestech31/SDC-OPN/actions/runs/48662604607) ناجح 3/3.
+- خط الأساس البرمجي/الاختباري يبقى `fc90c728a56e0fc4d009a6b6a0d6f3464ed7ae32` بعد PR #66. CI main بعد PR #68 [#48682818698](https://github.com/younestech31/SDC-OPN/actions/runs/48682818698) قيد التنفيذ عند آخر تحقق.
